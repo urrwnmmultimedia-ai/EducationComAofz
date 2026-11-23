@@ -21,3 +21,20 @@ describe('ใบงานคาบ 2 แบบไกด์', () => {
     expect(html).toContain('ความรู้วิทยาศาสตร์')
   })
 })
+
+const raw3 = /\(3, 'กิจกรรม 1\.2 ยากแค่ไหนกว่าจะได้ใช้รถยนต์',[\s\S]*?'table', 3, 'work',\s*'[^']*',\s*'(\{[^']*\})', 1\)/.exec(sql)?.[1]
+
+describe('ใบงานคาบ 3 (รถยนต์ไฟฟ้า) แบบไกด์', () => {
+  it('config ใน seed อ่านได้ครบ', () => {
+    expect(raw3).toBeTruthy()
+    const config = parseTableConfig(JSON.parse(raw3 ?? '{}'))
+    expect(config.rowLabels).toHaveLength(4)
+    expect(config.topic?.choices?.length).toBeGreaterThan(0)
+    expect(config.example?.rows).toHaveLength(4)
+    expect(config.chips?.[1]?.length).toBeGreaterThan(0)
+    const html = renderToString(<GuidedWorksheet config={config} content={{}} locked={false} onChange={() => undefined} />).replace(/<!-- -->/g, '')
+    expect(html).toContain('แหล่งพลังงาน')
+    // 4 แถว × 2 ช่องที่กรอกได้ + ช่องเลือกเรื่อง = 9
+    expect(html).toContain('กรอกแล้ว 0/9 ช่อง')
+  })
+})

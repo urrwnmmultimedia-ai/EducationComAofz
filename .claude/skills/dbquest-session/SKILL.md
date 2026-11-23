@@ -1,0 +1,55 @@
+---
+name: dbquest-session
+description: Build one complete M.5 (ม.5) DB Quest session in the full format first finished for session 3 — 7 steps (เปิดคาบแบบไกด์, บทเรียนมีภารกิจ+ภาพเคลื่อนไหวเล่นเอง, ฝึกปฏิบัติแบบด่าน+เกมซ้อม, เกมประจำหน่วย, ใบงานทีละหน้า 5 คะแนน, สอบท้ายคาบ 10 ข้อเก็บคะแนนอัตโนมัติ, ปิดคาบ สรุป→ภารกิจ→ก่อน-หลังเรียน), plus answer keys, game deck, tests and the SQL/deploy steps. Use when the user asks to do "คาบที่ N ของ ม.5 / DB Quest", wants a ม.5 session to have งาน/ใบงาน and สอบ/ข้อสอบเพื่อเก็บคะแนน, or a new sNN.json.
+---
+
+# Build an M.5 DB Quest session (template: session 3)
+
+Reference implementation: `src/content/units/s03.json` + `supabase/answer_keys/s03.json` + `supabase/dbq_games/data-hierarchy-match.json`. Read them first and copy the shape. Session list/titles/units: `src/content/units/course.json`. Do **one session at a time**. Reply in Thai.
+
+## Rules (from the user)
+- Ask before `git commit` / push. Ask before using Chrome; test only in teacher mode (โหมดครู ส่งได้แต่ไม่บันทึก).
+- Live Supabase (project ref in `.env`) is **not** in the connected Supabase account — never assume you can run SQL; write files, tell the user which to run and what the check query returns.
+- Non-game animations play by themselves and loop, **no play/pause/stop button**; easy diagram on every card (see memory `lesson-animations-autoplay`).
+- Each step shows one thing at a time (ไม่ขึ้นมาพร้อมกันให้งง).
+- Content is AI draft: approximate numbers labelled as ค่าประมาณ.
+
+## Files to create/edit for session N (NN = 2-digit)
+1. `src/content/units/sNN.json` — content only, **no keys named answer/answers/correct/solution/key/keys** (`scripts/check-content.mjs` fails the build). Schema: `src/content/lesson.ts`.
+2. `supabase/answer_keys/sNN.json` — `{ session, unit, items[] }`, one item per graded question: `item_type` = `check` (card) | `practice` | `wrapup` (closing) | `quiz` | `worksheet`; `grade_type` matches the question `type` (`rubric` for worksheet). Answer formats: mcq `{choice}` (0-based) · multi `{choices[]}` · fill `{accept[]}` · order `{order[ids]}` · match/classify `{pairs{}}`. `hint` must not give the answer.
+3. `supabase/dbq_games/<slug>.json` — Memory Match deck `{game_key, title, instructions, time_limit_sec, pairs[6]{id,term,meaning}}`; `game.slug` in sNN.json = `game_key`.
+4. New widgets (if any) in `src/dbquest/lesson/widgets.tsx` → `DBQ_WIDGETS`, documented in the file header; need `dark:` classes. Shared look: `AutoFrame`/`AutoTimeline` from `src/components/diagram/AutoBits.tsx`, `useAutoCycle`/`useAutoStart` from `src/lib/useAutoPlay.ts`, big detail panel (icon tile + `text-xl` heading + `text-base sm:text-lg leading-relaxed`).
+5. Tests in `src/dbquest/lesson/widgets.test.tsx` (copy the `คาบ 3 DB Quest` + `สอบท้ายคาบ 3` describe blocks and change the session).
+
+## sNN.json checklist (all parts = full format)
+- `intro`: `bigQuestion`, `why`, `goals` (2–4), **`guide`** (2 slots — this switches the deluxe 3D look on), `recap` (explains the big question, shown at wrap-up).
+- `warmup` (≤3 questions) + `warmupGuide` index-aligned (2 slots each, `hint` = "เช่น …" sentence starter, never the answer).
+- `cards[]` (3–4): `id`, `title`, `icon`, `goal`, `blocks` (each card ≥1 visual: `flow` / `diagram` hub|layers|compare / `widget` / `table`), `check` question. A widget must not use the same data as the card's check (no free answers).
+- `practice` (3) + `practiceLevels` index-aligned (`icon,title,tip,widget?` helper) + `practiceBonus` drills (`groups` 2–4, every group used, item text must not appear in any graded question — test enforces).
+- `game` `{slug,title,description}`.
+- `worksheet` `{item_id: ws-sNN, title, instructions (numbered 1–5), type: text, max_score: 5, table:{minFields,maxFields,rows, why?|query?|hierarchy?}}` — the `table` flags add wizard pages (`src/dbquest/lesson/tableSheetModel.ts` + `WorksheetWizard.tsx`). If the session needs a new kind of page, add a flag + `SheetPage` id + missing parts + wizard page + teacher view (`TableWorksheetView`) + review page, like `hierarchy` was added for session 3. Old submissions must still load (`parseSheet` defaults). Rubric (5 × 1 point) + `sample` go in the answer key.
+- **`quiz` `{title, intro, questions[10]}`** — สอบท้ายคาบ: ids `sNN-q1…q10`, mix mcq/fill/multi/order, cover every card, **different prompts** from checks/practice/closing (test checks). Keys `item_type: "quiz"`.
+- `closing` `{title, blocks (reallife + table scenario), questions[4], levels[4]}`.
+- `summary` (exactly 3) and `recap {items, widget}`; `recap.widget` picks the visual in `RecapBoard` (`recap-table` s02, `recap-hierarchy` s03) — item order must match the visual's highlight order; add a new visual in `RecapBoard` if needed.
+
+## How the quiz/score system works (built for session 3 — reuse, don't rebuild)
+- Migration `supabase/migrations/20261028000027_dbquest_session_quiz.sql` (= `supabase/updates/dbquest_session_quiz.sql`): table `dbq_quiz_results`, step `quiz` appears automatically for any session with `item_type='quiz'` keys (`dbq_applicable_steps`), `dbq_submit_quiz(p_session, p_answers)` grades once (returns score + correct/wrong per item, never keys), `dbq_complete_step('quiz')`, `dbq_session_state.quiz`, reset clears quiz, gradebook `quizzes`/`quiz` columns.
+- Score: category `unit_quiz` (ทดสอบท้ายหน่วย) = average over sessions that have a quiz (not taken = 0) + teacher's manual unit_quiz as one more part. Per-session medals (`dbq_session_medals`) average worksheet + game + quiz of that session. Everything is keyed by `session_no`, so a new session's worksheet/game/quiz is picked up automatically — no SQL change.
+- Frontend: `QuizStep` in `DbqLessonPage.tsx` → `QuizExam.tsx` (intro → one question at a time → review + confirm → submit once → `ScoreRing` result). So a new session only needs `quiz` in sNN.json + keys — **no new SQL migration**.
+- Step minutes in `course.json` must total 120 (`content.test.ts`).
+
+## Build + verify
+```
+node scripts/build-dbquest-seed.mjs   # seed_dbquest.sql + seed/answer_keys.sql + updates/dbquest_content.sql
+node scripts/build-setup-sql.mjs
+node scripts/check-content.mjs
+npx tsc -b ; npx vitest run ; npm run build
+```
+Common test failures: drill text overlapping a graded prompt; recap order ≠ visual; SSR render shows "เล่นต่อเมื่อเลื่อนกลับมา" (inView is false on server) — assert on titles, not "กำลังเล่นอัตโนมัติ".
+
+## Tell the user (deploy order matters)
+1. **Push code to GitHub** (`main`, Vercel deploys from it). `git` may not be on PATH here — ask the user to commit/push via VS Code or GitHub Desktop, or to install Git. Nothing shows on the live site until this is done.
+2. If the quiz migration isn't installed yet: run `supabase/updates/dbquest_session_quiz.sql` (only after the new frontend is deployed — old frontend doesn't know step `quiz`).
+3. Run `supabase/updates/dbquest_content.sql` (content, worksheet, game deck, all keys incl. quiz).
+4. Teacher unlocks session N for the class in admin; open with Ctrl+F5.
+Check query: `select 'quiz' = any(public.dbq_applicable_steps(N)) as has_quiz_step, (select count(*) from public.dbq_answer_keys where session_no = N and item_type = 'quiz') as quiz_items;` → `true`, `10`.

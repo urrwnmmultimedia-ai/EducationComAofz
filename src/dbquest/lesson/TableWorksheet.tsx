@@ -1,5 +1,5 @@
 import { KeyRound, Plus, X } from 'lucide-react'
-import { addField, pkHasDuplicates, removeField, type TableSheet, type TableSheetConfig } from './tableSheetModel'
+import { addField, pickedValue, pkHasDuplicates, removeField, type TableSheet, type TableSheetConfig } from './tableSheetModel'
 
 // ใบงานแบบตาราง: ช่องกรอกสำหรับนักเรียน + มุมมองอ่านอย่างเดียวสำหรับครู
 
@@ -185,6 +185,16 @@ export function TableWorksheetView({ sheet }: { sheet: TableSheet }) {
           <span className="text-slate-500">คำถามสืบค้น (Query):</span> {sheet.query || '-'}
           <br />
           <span className="text-slate-500">คำตอบจากตาราง:</span> {sheet.queryResult || '-'}
+        </p>
+      )}
+      {(sheet.pick || sheet.bytes || sheet.files) && (
+        <p className="whitespace-pre-wrap">
+          <span className="text-slate-500">ข้อมูลที่เลือก (ลำดับชั้น):</span> {pickedValue(sheet) || '-'}
+          {sheet.pick && ` (เขตข้อมูล ${sheet.fields[sheet.pick[1]] || '-'} · ระเบียนที่ ${sheet.pick[0] + 1})`}
+          <br />
+          <span className="text-slate-500">นับไบต์/บิต:</span> {sheet.bytes || '-'}
+          <br />
+          <span className="text-slate-500">แฟ้มข้อมูลอื่นในฐานข้อมูล:</span> {sheet.files || '-'}
         </p>
       )}
     </div>

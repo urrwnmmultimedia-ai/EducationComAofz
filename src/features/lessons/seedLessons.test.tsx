@@ -37,3 +37,41 @@ describe('คาบ 2 (5G) มีภาพเคลื่อนไหวแล�
     expect(renderToString(<SegmentView segment={{ kind: 'widget', name: 'latency-brake' }} />)).toContain('ความหน่วงกับรถไร้คนขับ')
   })
 })
+
+describe('คาบ 3 (รถยนต์ไฟฟ้า) มีภาพเคลื่อนไหว แผนภาพ และกิจกรรม', () => {
+  const md = lessons[2] ?? ''
+  const cards = splitCards(md, 'x')
+  it('มีบล็อกครบและไม่มีบล็อกผิดรูปแบบ', () => {
+    const kinds = cards.flatMap((c) => c.segments.map((s) => s.kind))
+    for (const k of ['diagram', 'flip', 'sort', 'flow', 'bars', 'widget']) expect(kinds).toContain(k)
+    expect(kinds).not.toContain('think-fallback')
+    const types = cards.flatMap((c) => c.segments.flatMap((s) => (s.kind === 'diagram' ? [s.data.type] : [])))
+    expect(types).toEqual(expect.arrayContaining(['compare', 'hub']))
+  })
+  it('การ์ดส่วนใหญ่มีแผนภาพหรือกิจกรรม', () => {
+    const active = cards.filter((c) => c.segments.some((s) => ['diagram', 'flow', 'timeline', 'sort', 'flip', 'bars', 'order', 'widget'].includes(s.kind)))
+    expect(active.length).toBe(cards.length)
+  })
+  it('ทุกการ์ดเรนเดอร์ได้ และเครื่องคำนวณเวลาชาร์จคิดถูก', async () => {
+    const { SegmentView } = await import('./LessonCards')
+    for (const card of cards) {
+      for (const seg of card.segments) expect(() => renderToString(<SegmentView segment={seg} />)).not.toThrow()
+    }
+    const html = renderToString(<SegmentView segment={{ kind: 'widget', name: 'ev-charge' }} />).replace(/<!-- -->/g, '')
+    expect(html).toContain('ชาร์จรถไฟฟ้านานแค่ไหน')
+    // ค่าเริ่มต้น 50 kWh 20% → 80% ด้วย 7 kW: เติม 30 kWh ≈ 4.29 ชั่วโมง
+    expect(html).toContain('30 kWh')
+    expect(html).toContain('4.29 ชั่วโมง')
+  })
+  it('ภาพเคลื่อนไหวรถไฟฟ้า 4 ชุดอยู่ในบทเรียน เรนเดอร์ได้ และไม่มีปุ่มหยุด', async () => {
+    const { SegmentView } = await import('./LessonCards')
+    const names = cards.flatMap((c) => c.segments.flatMap((s) => (s.kind === 'widget' ? [s.name] : [])))
+    const anims = { 'ev-vs-gas': 'วิ่งคู่กัน', 'ev-types': '4 ประเภท', 'ev-powertrain': 'อินเวอร์เตอร์', 'ev-cost-race': '100 กม.' }
+    for (const [name, text] of Object.entries(anims)) {
+      expect(names).toContain(name)
+      const html = renderToString(<SegmentView segment={{ kind: 'widget', name }} />).replace(/<!-- -->/g, '')
+      expect(html, name).toContain(text)
+      expect(html, name).not.toContain('หยุด')
+    }
+  })
+})

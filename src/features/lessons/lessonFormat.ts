@@ -14,10 +14,16 @@
 //   ":::flip"            การ์ดพลิก: "- ด้านหน้า | ด้านหลัง"
 //   ":::timeline"        เส้นเวลาเลื่อนดูได้: "- ไอคอน | ชื่อ | ช่วงเวลา | คำอธิบาย"
 //   ":::bars หน่วย [log]" กราฟแท่งให้ทายก่อนดูผล: "- ชื่อ | ตัวเลข | ข้อความที่แสดง (ไม่บังคับ)"  (log = สเกลลอการิทึม)
+//   ":::diagram hub"     ผังความคิด: บรรทัด "กลาง: ไอคอน | แนวคิดหลัก" แล้ว "- ไอคอน | แขนง | คำอธิบาย" (3–6 แขนง)
+//   ":::diagram layers"  ผังชั้น (บนลงล่าง): "- ไอคอน | ชั้น | คำอธิบาย"
+//   ":::diagram compare" ผังเปรียบเทียบ: บรรทัด "หัว: ฝั่ง ก | ฝั่ง ข" แล้ว "- หัวข้อ | ฝั่ง ก | ฝั่ง ข"
+//                        (แผนภาพทุกแบบ รวมถึง flow/timeline เล่นเองวนไปเรื่อย ๆ ไม่มีปุ่มหยุด)
 //   ":::widget ชื่อ"      สื่อโต้ตอบเฉพาะเรื่อง (บรรทัดเดียว) ดูรายชื่อใน LessonWidgets.tsx
 
+import type { DiagramData } from '@/components/diagram/AutoDiagram'
+
 type CalloutKind = 'tip' | 'doctor' | 'example'
-type ActivityKind = 'flow' | 'sort' | 'order' | 'flip' | 'timeline' | 'bars'
+type ActivityKind = 'flow' | 'sort' | 'order' | 'flip' | 'timeline' | 'bars' | 'diagram'
 type BlockKind = CalloutKind | 'think' | 'check' | ActivityKind
 
 export interface FlowNode {
@@ -44,6 +50,7 @@ export type Segment =
   | { kind: 'flip'; prompt: string; cards: { front: string; back: string }[] }
   | { kind: 'timeline'; prompt: string; events: TimelineEvent[] }
   | { kind: 'bars'; prompt: string; unit: string; log: boolean; bars: { label: string; value: number; text: string }[] }
+  | { kind: 'diagram'; prompt: string; data: DiagramData }
   | { kind: 'widget'; name: string }
 
 export interface LessonCard {
@@ -51,7 +58,7 @@ export interface LessonCard {
   segments: Segment[]
 }
 
-const CALLOUT_OPEN = /^:::(tip|doctor|example|think|check|flow|sort|order|flip|timeline|bars)(?:\s+(.*?))?\s*$/
+const CALLOUT_OPEN = /^:::(tip|doctor|example|think|check|flow|sort|order|flip|timeline|bars|diagram)(?:\s+(.*?))?\s*$/
 const CALLOUT_CLOSE = /^:::\s*$/
 const EMBED = /^:::embed\s+(\S+)\s*$/
 const WIDGET = /^:::widget\s+([a-z0-9-]+)\s*$/
@@ -59,6 +66,8 @@ const WIDGET = /^:::widget\s+([a-z0-9-]+)\s*$/
 const CHOICE = /^\s*-\s*\[( |x|X)\]\s+(.+)$/
 const BULLET = /^\s*-\s+(.+)$/
 const GROUPS = /^\s*กลุ่ม\s*:\s*(.+)$/
+const CENTER = /^\s*(?:กลาง|ศูนย์กลาง)\s*:\s*(.+)$/
+const HEADS = /^\s*หัว\s*:\s*(.+)$/
 
 // แยกคำชี้แจง (บรรทัดที่ไม่ใช่รายการ) กับรายการ "- …" ของบล็อกกิจกรรม
 function splitList(lines: string[]): { prompt: string; items: string[] } {
@@ -89,6 +98,7 @@ function closeActivity(kind: ActivityKind, args: string, lines: string[]): Segme
     })
     return groups.length >= 2 && parsed.length >= 2 ? { kind, prompt, groups, items: parsed } : fallback
   }
+  if (kind === 'diagram') return closeDiagram(args.trim(), lines) ?? fallback
   const { prompt, items } = splitList(lines)
   switch (kind) {
     case 'flow': {
@@ -127,8 +137,46 @@ function closeActivity(kind: ActivityKind, args: string, lines: string[]): Segme
   }
 }
 
+// แผนภาพ: hub (มีบรรทัด "กลาง:"), layers, compare (มีบรรทัด "หัว:") — ผิดรูปแบบคืน null
+function closeDiagram(type: string, lines: string[]): Segment | null {
+  const special = (re: RegExp) => {
+    const i = lines.findIndex((l) => re.test(l))
+    return { i, parts: i >= 0 ? cells(re.exec(lines[i] ?? '')?.[1] ?? '') : [] }
+  }
+  const nodesOf = (items: string[]) =>
+    items
+      .map((it) => {
+        const [icon = '', label = '', ...rest] = cells(it)
+        return { icon, label, detail: rest.join(' | ') }
+      })
+      .filter((x) => x.label)
+  if (type === 'hub') {
+    const c = special(CENTER)
+    const { prompt, items } = splitList(lines.filter((_, k) => k !== c.i))
+    const [icon = '', label = ''] = c.parts
+    const nodes = nodesOf(items)
+    return label && nodes.length >= 2 ? { kind: 'diagram', prompt, data: { type: 'hub', center: { icon, label }, nodes } } : null
+  }
+  if (type === 'layers') {
+    const { prompt, items } = splitList(lines)
+    const nodes = nodesOf(items)
+    return nodes.length >= 2 ? { kind: 'diagram', prompt, data: { type: 'layers', nodes } } : null
+  }
+  if (type === 'compare') {
+    const h = special(HEADS)
+    const { prompt, items } = splitList(lines.filter((_, k) => k !== h.i))
+    const [a = '', b = ''] = h.parts
+    const rows = items.flatMap((it) => {
+      const [label = '', va = '', vb = ''] = cells(it)
+      return label && va && vb ? [{ label, a: va, b: vb }] : []
+    })
+    return a && b && rows.length >= 1 ? { kind: 'diagram', prompt, data: { type: 'compare', columns: [a, b], rows } } : null
+  }
+  return null
+}
+
 function closeCallout(kind: BlockKind, lines: string[], args = ''): Segment {
-  if (kind === 'flow' || kind === 'sort' || kind === 'order' || kind === 'flip' || kind === 'timeline' || kind === 'bars') {
+  if (kind === 'flow' || kind === 'sort' || kind === 'order' || kind === 'flip' || kind === 'timeline' || kind === 'bars' || kind === 'diagram') {
     return closeActivity(kind, args, lines)
   }
   if (kind === 'check') {

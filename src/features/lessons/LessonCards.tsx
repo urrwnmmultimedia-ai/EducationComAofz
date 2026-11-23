@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Button } from '@/components/Button'
 import { Doctor } from '@/components/characters/Characters'
 import { EmptyBlock } from '@/components/StatusViews'
+import { AutoDiagram } from '@/components/diagram/AutoDiagram'
 import { Markdown } from './Markdown'
 import { BarsBlock, FlipBlock, FlowBlock, OrderBlock, SortBlock, TimelineBlock } from './ActivityBlocks'
 import { LESSON_WIDGETS } from './LessonWidgets'
@@ -61,6 +62,8 @@ export function SegmentView({ segment, onSolved, solved }: { segment: Segment; o
       return <TimelineBlock prompt={segment.prompt} events={segment.events} />
     case 'bars':
       return <BarsBlock prompt={segment.prompt} unit={segment.unit} log={segment.log} bars={segment.bars} />
+    case 'diagram':
+      return <AutoDiagram data={segment.data} title={segment.prompt ? <Markdown text={segment.prompt} /> : undefined} renderText={(md) => <Markdown text={md} />} />
     case 'widget': {
       const Widget = LESSON_WIDGETS[segment.name]
       return Widget ? <Widget /> : <p className="my-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">ไม่พบสื่อโต้ตอบชื่อ “{segment.name}”</p>

@@ -100,10 +100,13 @@ export type WorkCell = z.infer<typeof workCell>
 const gradebookSchema = z.object({
   weights: z.record(z.string(), num),
   assignments: z.array(z.object({ id: z.string(), item_id: z.string(), title: z.string(), max_score: num, session_no: z.number().nullable() })),
+  // สอบท้ายคาบ (ฐานข้อมูลที่ยังไม่รันอัปเดต 027 = ไม่มี)
+  quizzes: z.array(z.object({ session_no: z.number(), max_score: num })).optional().default([]),
   manual_max: z.record(z.string(), num),
   rows: z.array(
     briefSchema.extend({
       work: z.record(z.string(), workCell),
+      quiz: z.record(z.string(), z.object({ score: num, max: num })).optional().default({}),
       manual: z.record(z.string(), z.object({ score: num, max: num })),
       xp: num,
       scores: scoresSchema,

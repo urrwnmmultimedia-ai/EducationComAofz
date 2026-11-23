@@ -7,6 +7,7 @@ import {
   BookOpen,
   CircleCheck,
   ClipboardList,
+  FileCheck,
   Flag,
   Gamepad2,
   Lock,
@@ -26,7 +27,8 @@ import type { Json } from '@/lib/database.types'
 import { useAsync } from '@/lib/useAsync'
 import { BlockView } from './Blocks'
 import { DbqMarkdown } from './DbqMarkdown'
-import { completeStep, DbqError, fetchSessionState, submitWorksheet, type CheckResult, type SessionState } from './dbqLessonApi'
+import { completeStep, DbqError, fetchSessionState, submitWorksheet, type CheckResult, type QuizResult, type SessionState } from './dbqLessonApi'
+import { QuizExam } from './QuizExam'
 import { GameView } from '../games/DbqGamePage'
 import { QuestionCard } from './QuestionCard'
 import { QuizRunner } from './QuizRunner'
@@ -43,6 +45,7 @@ const STEP_ICON: Record<StepKey, LucideIcon> = {
   practice: PencilLine,
   game: Gamepad2,
   worksheet: ClipboardList,
+  quiz: FileCheck,
   wrapup: Flag,
 }
 
@@ -197,6 +200,7 @@ function LessonFlow({ no, content, initial, after }: { no: number; content: Sess
             <GameStep {...stepProps} markDone={markDone} goNext={goNext} nextTitle={nextStep && STEP_TITLE[nextStep]} />
           )}
           {current === 'worksheet' && <WorksheetStep {...stepProps} initialSubmission={initial.submissions[content.worksheet?.item_id ?? '']} />}
+          {current === 'quiz' && <QuizStep {...stepProps} no={no} initialResult={initial.quiz ?? null} />}
           {current === 'wrapup' && <WrapupStep {...stepProps} guess={guess} />}
         </StepStage>
       </Deluxe.Provider>
@@ -998,6 +1002,32 @@ function WorksheetStep({
   )
 }
 
+// สอบท้ายคาบ: ส่งครั้งเดียว คะแนนเข้าหมวดทดสอบท้ายหน่วย แล้วไปปิดคาบ
+function QuizStep({ no, content, busy, done, finish, preview, initialResult }: StepProps & { no: number; initialResult: QuizResult | null }) {
+  const quiz = content.quiz
+  const [result, setResult] = useState<QuizResult | null>(initialResult)
+  if (!quiz) return null
+  return (
+    <section className="space-y-5">
+      <StepHeader step="quiz">ตอบทีละข้อ ตรวจทานแล้วส่งครั้งเดียว · คะแนนเก็บเข้าหมวดทดสอบท้ายหน่วย</StepHeader>
+      <div className="tq-raised p-5 sm:p-6">
+        <QuizExam no={no} quiz={quiz} result={result} preview={preview} onSubmitted={setResult} />
+      </div>
+      {result && (
+        <div className="flex flex-wrap items-center gap-3">
+          {done ? (
+            <DoneNote>ส่งข้อสอบแล้ว</DoneNote>
+          ) : (
+            <button type="button" className={primaryBtn} disabled={busy} onClick={() => void finish('quiz', { score: result.score, max: result.max })}>
+              ไปขั้นปิดคาบ →
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function WrapupStep(props: StepProps & { guess: string }) {
   const deluxe = useContext(Deluxe).on
   const c = props.content
@@ -1097,7 +1127,7 @@ function DeluxeWrapup({ content, busy, done, finish, onChecked, solved, attempte
                   <p className="text-base text-slate-600 dark:text-dq-300">แตะทีละคำ ดูว่าคำนั้นคือส่วนไหนของตาราง</p>
                 </div>
               </div>
-              <RecapBoard items={recap.items} withTable={recap.widget === 'recap-table'} />
+              <RecapBoard items={recap.items} visual={recap.widget} />
             </div>
             <div className="tq-raised space-y-3 p-5 sm:p-6">
               <p className="font-display text-lg text-dq-900 dark:text-white">⭐ 3 ข้อที่ต้องจำ</p>

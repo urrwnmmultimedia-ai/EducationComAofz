@@ -2,7 +2,8 @@
 // เก็บเป็น JSON ในช่อง content.text เดิม (เซิร์ฟเวอร์รับใบงานแบบข้อความ) — หน้าครูแปลงกลับเป็นตารางได้
 
 // why/query: ใบงานมีส่วน "ทำไมต้องใช้ฐานข้อมูล" และ "ตั้งคำถามสืบค้น (Query) + คำตอบจากข้อมูลตัวอย่าง"
-export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean }
+// hierarchy: ใบงานมีหน้า "ไล่ลำดับชั้นข้อมูล" (คาบ 3) — เลือกข้อมูล 1 ช่อง นับไบต์/บิต และบอกแฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน
+export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean; hierarchy?: boolean }
 
 export type TableSheet = {
   kind: 'table'
@@ -15,6 +16,10 @@ export type TableSheet = {
   why: string
   query: string
   queryResult: string
+  // ช่องข้อมูลที่เลือก [แถว, คอลัมน์] · วิธีนับไบต์/บิต · แฟ้มข้อมูลอื่นที่ระบบควรมี
+  pick: [number, number] | null
+  bytes: string
+  files: string
 }
 
 export function emptySheet(cfg: TableSheetConfig): TableSheet {
@@ -29,10 +34,24 @@ export function emptySheet(cfg: TableSheetConfig): TableSheet {
     why: '',
     query: '',
     queryResult: '',
+    pick: null,
+    bytes: '',
+    files: '',
   }
 }
 
 const isStr = (v: unknown): v is string => typeof v === 'string'
+const isIdx = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
+
+function parsePick(v: unknown, rows: number, cols: number): [number, number] | null {
+  if (!Array.isArray(v) || !isIdx(v[0]) || !isIdx(v[1])) return null
+  return v[0] < rows && v[1] < cols ? [v[0], v[1]] : null
+}
+
+// ข้อความในช่องที่เลือก (ไม่มี/ช่องว่าง = '')
+export function pickedValue(s: TableSheet): string {
+  return s.pick ? (s.rows[s.pick[0]]?.[s.pick[1]] ?? '').trim() : ''
+}
 
 // แปลงข้อความที่ส่งไปแล้วกลับเป็นตาราง (ไม่ใช่ใบงานแบบตาราง = null)
 export function parseSheet(text: string | undefined): TableSheet | null {
@@ -43,7 +62,22 @@ export function parseSheet(text: string | undefined): TableSheet | null {
     const fields = o.fields.filter(isStr)
     const rows = o.rows.filter(Array.isArray).map((r: unknown[]) => fields.map((_, i) => (isStr(r[i]) ? r[i] : '')))
     const pk = typeof o.pk === 'number' && o.pk >= 0 && o.pk < fields.length ? o.pk : null
-    return { kind: 'table', system: isStr(o.system) ? o.system : '', table: isStr(o.table) ? o.table : '', fields, rows, pk, reason: isStr(o.reason) ? o.reason : '', why: isStr(o.why) ? o.why : '', query: isStr(o.query) ? o.query : '', queryResult: isStr(o.queryResult) ? o.queryResult : '' }
+    const str = (v: unknown) => (isStr(v) ? v : '')
+    return {
+      kind: 'table',
+      system: str(o.system),
+      table: str(o.table),
+      fields,
+      rows,
+      pk,
+      reason: str(o.reason),
+      why: str(o.why),
+      query: str(o.query),
+      queryResult: str(o.queryResult),
+      pick: parsePick(o.pick, rows.length, fields.length),
+      bytes: str(o.bytes),
+      files: str(o.files),
+    }
   } catch {
     return null
   }
@@ -56,12 +90,24 @@ export function loadSheet(text: string | undefined, cfg: TableSheetConfig): Tabl
   const width = Math.min(cfg.maxFields, Math.max(cfg.minFields, s.fields.length))
   const pad = (a: string[]) => Array.from({ length: width }, (_, i) => a[i] ?? '')
   const rows = Array.from({ length: Math.max(cfg.rows, s.rows.length) }, (_, r) => pad(s.rows[r] ?? []))
-  return { ...s, fields: pad(s.fields), rows, pk: s.pk != null && s.pk < width ? s.pk : null }
+  return { ...s, fields: pad(s.fields), rows, pk: s.pk != null && s.pk < width ? s.pk : null, pick: s.pick && s.pick[1] < width ? s.pick : null }
 }
 
 export function serializeSheet(s: TableSheet): string {
   const t = (v: string) => v.trim()
-  return JSON.stringify({ ...s, system: t(s.system), table: t(s.table), fields: s.fields.map(t), rows: s.rows.map((r) => r.map(t)), reason: t(s.reason), why: t(s.why), query: t(s.query), queryResult: t(s.queryResult) })
+  return JSON.stringify({
+    ...s,
+    system: t(s.system),
+    table: t(s.table),
+    fields: s.fields.map(t),
+    rows: s.rows.map((r) => r.map(t)),
+    reason: t(s.reason),
+    why: t(s.why),
+    query: t(s.query),
+    queryResult: t(s.queryResult),
+    bytes: t(s.bytes),
+    files: t(s.files),
+  })
 }
 
 export function addField(s: TableSheet): TableSheet {
@@ -70,7 +116,8 @@ export function addField(s: TableSheet): TableSheet {
 
 export function removeField(s: TableSheet, col: number): TableSheet {
   const pk = s.pk == null || s.pk === col ? null : s.pk > col ? s.pk - 1 : s.pk
-  return { ...s, fields: s.fields.filter((_, i) => i !== col), rows: s.rows.map((r) => r.filter((_, i) => i !== col)), pk }
+  const pick: [number, number] | null = !s.pick || s.pick[1] === col ? null : [s.pick[0], s.pick[1] > col ? s.pick[1] - 1 : s.pick[1]]
+  return { ...s, fields: s.fields.filter((_, i) => i !== col), rows: s.rows.map((r) => r.filter((_, i) => i !== col)), pk, pick }
 }
 
 // สิ่งที่ยังขาดก่อนส่ง (ว่าง = ส่งได้)
@@ -87,17 +134,23 @@ export function missingParts(s: TableSheet, cfg: TableSheetConfig): string[] {
   if (cfg.why && !s.why.trim()) out.push('ทำไมระบบนี้ต้องใช้ฐานข้อมูล')
   if (cfg.query && !s.query.trim()) out.push('คำถามสืบค้น (Query)')
   if (cfg.query && !s.queryResult.trim()) out.push('คำตอบของคำถามสืบค้น')
+  if (cfg.hierarchy && !pickedValue(s)) out.push('เลือกข้อมูล 1 ช่องจากระเบียน')
+  if (cfg.hierarchy && !s.bytes.trim()) out.push('นับไบต์และบิตของข้อมูลที่เลือก')
+  if (cfg.hierarchy && !s.files.trim()) out.push('แฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน')
   return out
 }
 
 // ใบงานทีละหน้า: แต่ละหน้ารับผิดชอบส่วนที่ขาดของตัวเอง (ชื่อใน missingParts)
-export type SheetPage = { id: 'system' | 'fields' | 'records' | 'pk' | 'query'; icon: string; title: string; parts: string[] }
+export type SheetPage = { id: 'system' | 'fields' | 'records' | 'hierarchy' | 'pk' | 'query'; icon: string; title: string; parts: string[] }
 
 export function sheetPages(cfg: TableSheetConfig): SheetPage[] {
   return [
     { id: 'system', icon: '🏪', title: 'เลือกระบบ', parts: ['ระบบที่เลือก', 'ทำไมระบบนี้ต้องใช้ฐานข้อมูล'] },
     { id: 'fields', icon: '🧩', title: 'ตารางและเขตข้อมูล', parts: ['ชื่อตาราง', `ชื่อเขตข้อมูลอย่างน้อย ${cfg.minFields} ช่อง`] },
     { id: 'records', icon: '📄', title: 'ระเบียนตัวอย่าง', parts: [`ข้อมูลระเบียนให้ครบ ${cfg.rows} แถว`] },
+    ...(cfg.hierarchy
+      ? [{ id: 'hierarchy' as const, icon: '🪜', title: 'ไล่ลำดับชั้นข้อมูล', parts: ['เลือกข้อมูล 1 ช่องจากระเบียน', 'นับไบต์และบิตของข้อมูลที่เลือก', 'แฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน'] }]
+      : []),
     { id: 'pk', icon: '🔑', title: 'คีย์หลัก', parts: ['เลือกคีย์หลัก', 'เหตุผลที่คีย์หลักไม่ซ้ำ'] },
     ...(cfg.query ? [{ id: 'query' as const, icon: '🔍', title: 'ลองสืบค้น', parts: ['คำถามสืบค้น (Query)', 'คำตอบของคำถามสืบค้น'] }] : []),
   ]

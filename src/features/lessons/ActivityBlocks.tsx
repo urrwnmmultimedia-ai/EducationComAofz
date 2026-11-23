@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Pause, Play, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
+import { AutoFrame, AutoTimeline } from '@/components/diagram/AutoBits'
+import { AutoFlow } from '@/components/diagram/AutoFlow'
+import { useAutoCycle } from '@/lib/useAutoPlay'
 import { Markdown } from './Markdown'
 import type { FlowNode, TimelineEvent } from './lessonFormat'
 
 // บล็อกภาพเคลื่อนไหวและกิจกรรมในการ์ดบทเรียน ม.3 — ไม่เก็บคะแนน ไม่บังคับ (ทำซ้ำได้)
 // เขียนในเนื้อหาด้วย :::flow / :::sort / :::order / :::flip / :::timeline / :::bars (ดู lessonFormat.ts)
+// ภาพเคลื่อนไหว (flow, timeline, diagram) เล่นเองวนไปเรื่อย ๆ เมื่ออยู่บนจอ ไม่มีปุ่มเล่น/หยุด
+// ส่วนกิจกรรม/เกม (sort, order, flip, bars) รอให้ผู้เรียนเล่นเอง
 
 // สุ่มแบบคงที่ตามเนื้อหา: เปิดกี่ครั้งก็ได้ลำดับเดิม (ไม่กระโดดตอนเรนเดอร์ใหม่)
 function seededOrder(n: number, seedText: string): number[] {
@@ -63,109 +68,9 @@ function ResetButton({ onClick, label = 'เริ่มใหม่' }: { onCli
   )
 }
 
-// ---------- แผนภาพลำดับขั้น: ลูกศรวิ่ง กดเล่นทีละขั้น หรือแตะกล่องดูคำอธิบาย ----------
+// ---------- แผนภาพลำดับขั้น: เล่นเองวนไปเรื่อย ๆ แตะกล่องไหนก็กระโดดไปขั้นนั้น ----------
 export function FlowBlock({ prompt, nodes, cycle }: { prompt: string; nodes: FlowNode[]; cycle: boolean }) {
-  const [active, setActive] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set([0]))
-  const visit = (i: number) => {
-    setActive(i)
-    setSeen((s) => (s.has(i) ? s : new Set(s).add(i)))
-  }
-  useEffect(() => {
-    if (!playing) return
-    const t = setTimeout(() => {
-      const next = active + 1
-      if (next < nodes.length) visit(next)
-      else if (cycle) visit(0)
-      if (next >= nodes.length) setPlaying(false)
-    }, 1400)
-    return () => clearTimeout(t)
-  }, [playing, active, nodes.length, cycle])
-  const node = nodes[active]
-
-  return (
-    <ActivityFrame badge={cycle ? '🔄 แผนภาพวงจร — แตะแต่ละขั้น' : '🎬 ดูการทำงานทีละขั้น — แตะแต่ละกล่อง'} prompt={prompt}>
-      <ol className="flex flex-col items-stretch gap-0 sm:flex-row sm:flex-wrap sm:items-center">
-        {nodes.map((n, i) => {
-          const on = i === active
-          const passed = i < active
-          return (
-            <li key={`${n.label}-${i}`} className="flex flex-col items-center sm:flex-row">
-              <button
-                type="button"
-                onClick={() => {
-                  setPlaying(false)
-                  visit(i)
-                }}
-                aria-pressed={on}
-                className={`flex w-full min-w-28 items-center gap-2 rounded-2xl px-3 py-2.5 text-left transition sm:w-auto sm:flex-col sm:text-center ${
-                  on
-                    ? 'tq-glow scale-[1.04] bg-action text-white shadow-action'
-                    : passed
-                      ? 'bg-brand-100 text-brand-900 ring-1 ring-brand-300'
-                      : 'bg-white text-brand-900 ring-1 ring-brand-200 hover:bg-brand-50'
-                }`}
-              >
-                <span className="text-2xl sm:text-3xl" aria-hidden>
-                  {n.icon}
-                </span>
-                <span className="font-display leading-tight">{n.label}</span>
-                {seen.has(i) && !on && <span className="ml-auto text-xs text-mint-500 sm:ml-0">✓</span>}
-              </button>
-              {i < nodes.length - 1 && (
-                <span aria-hidden className={`flex items-center justify-center ${passed ? 'text-action' : 'text-brand-300'}`}>
-                  <span className="tq-flow-line-v block h-6 w-1 rounded-full sm:hidden" />
-                  <span className="tq-flow-line hidden h-1 w-8 rounded-full sm:block" />
-                  <span className="hidden text-lg leading-none sm:inline">▸</span>
-                </span>
-              )}
-            </li>
-          )
-        })}
-        {cycle && (
-          <li aria-hidden className="mt-1 self-center rounded-full bg-amber-100 px-3 py-1 text-sm font-display text-amber-800 sm:ml-2 sm:mt-0">
-            ↺ วนกลับไปขั้นที่ 1
-          </li>
-        )}
-      </ol>
-      <div aria-live="polite" className="mt-3 min-h-16">
-        <AnimatePresence mode="wait">
-          {node && (
-            <motion.div
-              key={active}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22 }}
-              className="rounded-2xl bg-white p-3 ring-1 ring-brand-100"
-            >
-              <p className="font-display text-brand-800">
-                ขั้นที่ {active + 1}: {node.icon} {node.label}
-              </p>
-              {node.detail && <Markdown text={node.detail} />}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (!playing) visit(active >= nodes.length - 1 ? 0 : active)
-            setPlaying(!playing)
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-action px-3 py-1.5 font-display text-sm text-white hover:bg-brand-600"
-        >
-          {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-          {playing ? 'หยุด' : 'เล่นอัตโนมัติ'}
-        </button>
-        <span className="text-sm text-slate-500">
-          ดูแล้ว {seen.size}/{nodes.length} ขั้น{seen.size === nodes.length ? ' 🎉' : ''}
-        </span>
-      </div>
-    </ActivityFrame>
-  )
+  return <AutoFlow title={prompt ? <Markdown text={prompt} /> : undefined} cycle={cycle} nodes={nodes} renderText={(md) => <Markdown text={md} />} />
 }
 
 // ---------- เกมจัดกลุ่ม: แตะการ์ด แล้วแตะกลุ่มที่ใช่ ----------
@@ -384,110 +289,75 @@ export function FlipBlock({ prompt, cards }: { prompt: string; cards: { front: s
   )
 }
 
-// ---------- เส้นเวลา: เลื่อนแถบหรือกดเล่น ดูการเปลี่ยนแปลงทีละช่วง ----------
+// ---------- เส้นเวลา: เล่นเองวนทีละช่วง แตะช่วงไหนก็กระโดดไปช่วงนั้น ----------
+const TIMELINE_STEP_MS = 3600
+
 export function TimelineBlock({ prompt, events }: { prompt: string; events: TimelineEvent[] }) {
-  const [i, setI] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set([0]))
-  const go = (n: number) => {
-    setI(n)
-    setSeen((s) => (s.has(n) ? s : new Set(s).add(n)))
-  }
-  useEffect(() => {
-    if (!playing) return
-    const t = setTimeout(() => {
-      if (i + 1 < events.length) go(i + 1)
-      else setPlaying(false)
-    }, 1800)
-    return () => clearTimeout(t)
-  }, [playing, i, events.length])
+  const { ref, inView, active: i, jump, wait, tick } = useAutoCycle<HTMLDivElement>(events.length, TIMELINE_STEP_MS)
   const ev = events[i]
   const pct = events.length > 1 ? (i / (events.length - 1)) * 100 : 0
   return (
-    <ActivityFrame badge="⏳ เส้นเวลา — เลื่อนแถบหรือแตะแต่ละช่วง" prompt={prompt}>
-      <div className="relative px-3 pt-2">
-        <div className="absolute inset-x-3 top-[1.65rem] h-1.5 rounded-full bg-brand-100" aria-hidden />
-        <motion.div
-          className="absolute left-3 top-[1.65rem] h-1.5 rounded-full bg-action"
-          animate={{ width: `calc((100% - 1.5rem) * ${pct / 100})` }}
-          transition={{ duration: 0.4 }}
-          aria-hidden
-        />
-        <ol className="relative flex justify-between">
-          {events.map((e, n) => (
-            <li key={`${e.label}-${n}`} className="flex flex-col items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setPlaying(false)
-                  go(n)
-                }}
-                aria-label={`${e.label} ${e.when}`}
-                aria-current={n === i ? 'step' : undefined}
-                className={`grid size-10 place-items-center rounded-full text-lg transition ${
-                  n === i ? 'scale-125 bg-action text-white shadow-action' : n < i ? 'bg-brand-300 text-white' : 'bg-white ring-2 ring-brand-200'
-                }`}
+    <div ref={ref}>
+      <AutoFrame badge="⏳ เส้นเวลา" title={prompt ? <Markdown text={prompt} /> : undefined} live={inView}>
+        <div className="relative px-4 pt-1">
+          <div className="absolute inset-x-4 top-[1.6rem] h-2 rounded-full bg-sky-100" aria-hidden />
+          <motion.div
+            className="absolute left-4 top-[1.6rem] h-2 rounded-full bg-gradient-to-r from-sky-400 to-action"
+            animate={{ width: `calc((100% - 2rem) * ${pct / 100})` }}
+            transition={{ duration: 0.6, ease: 'easeOut' }}
+            aria-hidden
+          />
+          <ol className="relative flex justify-between">
+            {events.map((e, n) => (
+              <li key={`${e.label}-${n}`} className="flex w-0 flex-1 flex-col items-center first:items-start last:items-end">
+                <button
+                  type="button"
+                  onClick={() => jump(n)}
+                  aria-label={`${e.label} ${e.when}`}
+                  aria-current={n === i ? 'step' : undefined}
+                  className="flex flex-col items-center"
+                >
+                  <motion.span
+                    animate={n === i ? { scale: 1.25, y: -2 } : { scale: 1, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 300, damping: 18 }}
+                    className={`grid size-11 place-items-center rounded-full text-xl transition-colors ${
+                      n === i ? 'tq-glow bg-gradient-to-br from-sky-400 to-action text-white shadow-action' : n < i ? 'bg-brand-300 text-white' : 'bg-white ring-2 ring-sky-200'
+                    }`}
+                  >
+                    <span aria-hidden>{e.icon || '•'}</span>
+                  </motion.span>
+                  <span className={`mt-2 max-w-24 text-center font-display text-xs leading-tight sm:text-sm ${n === i ? 'text-brand-900' : 'text-slate-500'}`}>{e.label}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div aria-live="polite" className="mt-4 min-h-28">
+          <AnimatePresence mode="wait">
+            {ev && (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, x: 28 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -28 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                className="flex gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
               >
-                <span aria-hidden>{e.icon || '•'}</span>
-              </button>
-              <span className={`mt-2 text-center text-xs font-display sm:text-sm ${n === i ? 'text-brand-800' : 'text-slate-500'}`}>{e.label}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={events.length - 1}
-        value={i}
-        aria-label="เลื่อนดูแต่ละช่วงเวลา"
-        onChange={(e) => {
-          setPlaying(false)
-          go(Number(e.target.value))
-        }}
-        className="mt-3 w-full accent-[var(--color-action)]"
-      />
-      <div aria-live="polite" className="mt-2 min-h-24">
-        <AnimatePresence mode="wait">
-          {ev && (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.25 }}
-              className="flex gap-3 rounded-2xl bg-white p-4 ring-1 ring-brand-100"
-            >
-              <span className="text-4xl" aria-hidden>
-                {ev.icon}
-              </span>
-              <div className="min-w-0">
-                <p className="font-display text-lg text-brand-900">
-                  {ev.label} {ev.when && <span className="text-sm text-slate-500">· {ev.when}</span>}
-                </p>
-                {ev.detail && <Markdown text={ev.detail} />}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (!playing && i >= events.length - 1) go(0)
-            setPlaying(!playing)
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-action px-3 py-1.5 font-display text-sm text-white hover:bg-brand-600"
-        >
-          {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-          {playing ? 'หยุด' : 'เล่นอัตโนมัติ'}
-        </button>
-        <span className="text-sm text-slate-500">
-          ดูแล้ว {seen.size}/{events.length} ช่วง{seen.size === events.length ? ' 🎉' : ''}
-        </span>
-      </div>
-    </ActivityFrame>
+                <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-sky-50 text-4xl" aria-hidden>
+                  {ev.icon}
+                </span>
+                <div className="min-w-0 text-base leading-relaxed sm:text-lg">
+                  {ev.when && <p className="font-display text-sm text-action">{ev.when}</p>}
+                  <p className="mb-1 font-display text-xl text-brand-900">{ev.label}</p>
+                  {ev.detail && <Markdown text={ev.detail} />}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <AutoTimeline n={events.length} active={i} tick={tick} wait={wait} live={inView} onJump={jump} labelOf={(k) => events[k]?.label ?? ''} />
+      </AutoFrame>
+    </div>
   )
 }
 

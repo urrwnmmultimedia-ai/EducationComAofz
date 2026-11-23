@@ -7,9 +7,13 @@ description: Upgrade one M.3 (ม.3) class session to the "deluxe" format first 
 
 Reference implementation: session 2. Read `supabase/lessons/02.md` and `supabase/updates/m3_session2_5g.sql` before starting. Do **one session at a time** (user asked for that).
 
+Session 3 (EV) is the newest example: `supabase/lessons/03.md`, `src/features/lessons/EvAnimations.tsx` (4 self-playing content animations), `ev-charge` in `LessonWidgets.tsx`, `supabase/updates/m3_session3_ev.sql`. For ม.5 (DB Quest) sessions use the `dbquest-session` skill instead.
+
 ## Rules (from the user)
 - Ask before using Chrome (claude-in-chrome). Test DB Quest/sessions only in teacher mode.
 - Ask before `git commit`.
+- "อนิเมชั่นประกอบเนื้อหา" means **bespoke animations of the topic itself** (e.g. cars driving, energy dots flowing battery → wheel, coins counting), not only generic flow/diagram blocks. Aim for 3–4 per session in a `src/features/lessons/<Topic>Animations.tsx`, registered via spread into `LESSON_WIDGETS`, each using `AutoFrame` + `useAutoCycle` + `AutoTimeline` + tabs to jump (no stop button). Put guess-activities (bars) **before** an animation that reveals the answer.
+- Finishing the code is not "done" for the user: the live site is Vercel from GitHub `main`, so tell them it only appears after **push + SQL run**. `git` may not be on PATH — check `.git/refs/heads/main` vs `origin/main` and say so if work is unpushed.
 - Live Supabase is not reachable: write a SQL file in `supabase/updates/`, the user runs it in SQL Editor. Tell them which file and what the check query should return.
 - Reply in Thai.
 
@@ -43,8 +47,17 @@ Syntax (parser `src/features/lessons/lessonFormat.ts`, renderers `ActivityBlocks
 :::flip                    - ด้านหน้า | ด้านหลัง
 :::timeline                - ไอคอน | ชื่อ | ช่วงเวลา | คำอธิบาย
 :::bars <หน่วย> [log]      - ชื่อ | ตัวเลข | ข้อความแสดง       (guess the biggest, bars grow)
+:::diagram hub            กลาง: ไอคอน | แนวคิดหลัก   then  - ไอคอน | แขนง | คำอธิบาย   (mind map, 3–6 branches)
+:::diagram layers         - ไอคอน | ชั้น | คำอธิบาย      (stacked layers, top → bottom)
+:::diagram compare        หัว: ฝั่ง ก | ฝั่ง ข   then  - หัวข้อ | ก | ข   (side-by-side comparison)
 :::widget <name>           one line; bespoke component registered in LESSON_WIDGETS
 ```
+
+### Rules for animations and diagrams (user, 2026-11-18 — applies to every session, ม.3 and ม.5)
+- Learning animations that are **not games** play by themselves and loop while on screen — **no play/pause/stop button**. Use `useAutoCycle` (loop) or `useAutoStart` (demo once on view, then re-demo when the student changes a value) from `src/lib/useAutoPlay.ts`. Tapping a step jumps there and keeps playing. Games/activities (sort, order, flip, bars, drill, check) still wait for the student.
+- Shared pieces: `src/components/diagram/AutoFlow.tsx` (flow, both systems), `AutoDiagram.tsx` (hub/layers/compare), `AutoBits.tsx` (`AutoFrame` with live dot, `AutoTimeline` dots + timer bar). New animated widgets must follow the same look: large readable detail panel (icon tile + `text-xl` heading + `text-base sm:text-lg leading-relaxed` body), no buttons to start.
+- Put **at least one easy diagram on most cards** that fits that card's content (flow for processes/cycles, timeline for history, hub for "parts of X", layers for systems built on each other, compare for "A vs B"). Keep labels short (≤ 3–4 words), detail ≤ 2 short lines so it is readable in one step (3.2 s).
+
 Plan per card (`## heading` = one card): aim for one activity on most cards, mix kinds, base every item on the card's own content. Place activities before a card's `:::check` (checks gate card progress; activities do not). If an activity would reveal a `:::think` answer, reword the think into "explain why".
 Bespoke widget only when the topic has a calculation/simulation worth playing (session 2: `latency-brake`). Add it to `LessonWidgets.tsx`, document it in the file header and in the admin help list (`AdminSessionEditPage.tsx`). Earlier drafts for other sessions (IPO calculator, EV charge time, EAN-13 check digit with real barcode, delivery route planner) were removed for scope — rebuild when that session is done.
 
@@ -72,7 +85,7 @@ Extra optional config keys (`tableConfigSchema` in `assignmentModel.ts`, each `.
 Different system: content is frontend JSON `src/content/units/sNN.json` (no SQL; deploy only). Never use keys `answer/correct/solution/key` (check-content fails build).
 - Deluxe switch: `intro.guide` present → `Deluxe` context in `src/dbquest/lesson/DbqLessonPage.tsx` (StepStage `tq-stage`, orb `StepHeader`, `tq-raised` panels; dark mode overrides in `index.css`).
 - Step 1: `intro.guide` (required slots for the big question) + `warmupGuide` (index-aligned with `warmup`, optional). Saved as `{ guess, answers, slots }`; helpers `src/dbquest/lesson/warmupGuide.ts`.
-- Step 2: per card `icon` + `goal` (ภารกิจการ์ดนี้); 3-step how-to strip + card rail. Blocks `{ "kind": "flow", title, cycle, nodes[{icon,label,md}] }` and `{ "kind": "widget", "name" }` → `DBQ_WIDGETS` in `src/dbquest/lesson/widgets.tsx` (session 2: search-race, table-explorer, pk-tester, query-filter). Widgets need `dark:` classes. Use a different dataset than the card's check question so the widget doesn't hand out the answer.
+- Step 2: per card `icon` + `goal` (ภารกิจการ์ดนี้); 3-step how-to strip + card rail. Blocks `{ "kind": "flow", title, cycle, nodes[{icon,label,md}] }`, `{ "kind": "diagram", "type": "hub"|"layers"|"compare", title, center?{icon,label}, nodes?[{icon,label,md}], columns?[a,b], rows?[{label,a,b}] }` (same auto-loop rules as ม.3 above; `diagram.test.tsx` checks every unit's diagrams are complete) and `{ "kind": "widget", "name" }` → `DBQ_WIDGETS` in `src/dbquest/lesson/widgets.tsx` (session 2: search-race, table-explorer, pk-tester, query-filter). Widgets need `dark:` classes. Use a different dataset than the card's check question so the widget doesn't hand out the answer.
 - Tests: `src/dbquest/lesson/widgets.test.tsx`.
 - Step 3 (ฝึกปฏิบัติ): `practiceLevels` (index-aligned with `practice`: icon, title, tip, optional helper `widget`) → `QuizRunner levels` (level map, banner, tip, collapsible helper, combo, star burst). `practiceBonus` blocks (e.g. `{ "kind": "drill", title, groups, items[{text, group}], rounds }` quick-fire, ungraded, best score in localStorage). Graded questions/answer keys unchanged → no SQL. Drill items must not repeat graded question text (test checks).
 - Step 3 must be one screen at a time (user: ไม่ขึ้นมาพร้อมกันให้งง): `LevelPractice` stages intro → levels (one question) → result → bonus drills one by one; tip lives inside the level banner.

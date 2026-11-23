@@ -1,14 +1,24 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Pause, Play, RotateCcw } from 'lucide-react'
+import { Play, RotateCcw } from 'lucide-react'
+import { AutoFrame, AutoTimeline } from '@/components/diagram/AutoBits'
+import { AutoFlow } from '@/components/diagram/AutoFlow'
+import { useAutoCycle, useAutoStart } from '@/lib/useAutoPlay'
 import { DbqMarkdown } from './DbqMarkdown'
 
+const RECAP_STEP_MS = 3800 // ผังสรุปมีตารางไฮไลต์ด้วย ให้เวลาดูนานขึ้น
+
 // สื่อโต้ตอบในการ์ดบทเรียน DB Quest — ไม่เก็บคะแนน เล่นซ้ำได้ (มีโหมดมืด)
+// ภาพเคลื่อนไหว (flow, diagram, ผังสรุป) เล่นเองวนไปเรื่อย ๆ ไม่มีปุ่มหยุด · search-race/records-grid สาธิตเองตอนเห็น
+// เกม/ภารกิจแตะ (drill ฯลฯ) รอผู้เรียนเริ่มเอง
 // ใช้ในเนื้อหา sNN.json ด้วย { "kind": "widget", "name": "<ชื่อ>" } หรือ { "kind": "flow", … }
 //   search-race     แข่งค้นหาเบอร์: สมุดจดมั่ว vs รายชื่อในมือถือ (เลื่อนจำนวนเพื่อนได้)
 //   table-explorer  แตะแถว = ระเบียน (Record) แตะหัวคอลัมน์ = เขตข้อมูล (Field) + ภารกิจสั้น ๆ
 //   pk-tester       ลองตั้งแต่ละคอลัมน์ของตารางหนังสือเป็นคีย์หลัก ระบบไล่ตรวจค่าซ้ำ/ค่าว่าง
 //   query-filter    เลือกเงื่อนไข WHERE แล้วดูแถวที่ตรงเงื่อนไขเหลืออยู่ + SQL เปลี่ยนตาม
+//   bit-builder     (คาบ 3) แตะสวิตช์ 8 บิต ดูค่ารวมและอักขระ ASCII (สาธิตสร้างตัว A เองตอนเห็น)
+//   data-zoom       (คาบ 3) ซูมลำดับชั้นข้อมูล บิต → ไบต์ → เขตข้อมูล → ระเบียน → แฟ้มข้อมูล → ฐานข้อมูล (เล่นเองวนไป)
+//   byte-counter    (คาบ 3) พิมพ์คำ นับอักขระ ไบต์ และบิต
 
 function Frame({ badge, title, children }: { badge: string; title: string; children: ReactNode }) {
   return (
@@ -55,105 +65,15 @@ function Verdict({ good, children }: { good: boolean; children: ReactNode }) {
   )
 }
 
-// ---------- แผนภาพลำดับขั้น ----------
+// ---------- แผนภาพลำดับขั้น: เล่นเองวนไปเรื่อย ๆ (ใช้ตัวเดียวกับ ม.3) ----------
 export function DbqFlow({ title, cycle, nodes }: { title: string; cycle?: boolean; nodes: { icon: string; label: string; md: string }[] }) {
-  const [active, setActive] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set([0]))
-  const visit = (i: number) => {
-    setActive(i)
-    setSeen((s) => (s.has(i) ? s : new Set(s).add(i)))
-  }
-  useEffect(() => {
-    if (!playing) return
-    const t = setTimeout(() => {
-      const next = active + 1
-      if (next < nodes.length) visit(next)
-      else {
-        if (cycle) visit(0)
-        setPlaying(false)
-      }
-    }, 1500)
-    return () => clearTimeout(t)
-  }, [playing, active, nodes.length, cycle])
-  const node = nodes[active]
   return (
-    <Frame badge={cycle ? '🔄 แผนภาพวงจร · แตะแต่ละขั้น' : '🎬 ดูทีละขั้น · แตะแต่ละกล่อง'} title={title}>
-      <ol className="flex flex-col items-stretch sm:flex-row sm:flex-wrap sm:items-center">
-        {nodes.map((n, i) => {
-          const on = i === active
-          return (
-            <li key={n.label} className="flex flex-col items-center sm:flex-row">
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  setPlaying(false)
-                  visit(i)
-                }}
-                className={`flex w-full min-w-28 items-center gap-2 rounded-2xl px-3 py-2.5 text-left transition sm:w-auto sm:flex-col sm:text-center ${
-                  on
-                    ? 'tq-glow scale-[1.04] bg-action text-white shadow-action'
-                    : 'bg-white text-dq-900 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-50 dark:ring-dq-700'
-                }`}
-              >
-                <span className="text-3xl" aria-hidden>
-                  {n.icon}
-                </span>
-                <span className="font-display leading-tight">{n.label}</span>
-                {seen.has(i) && !on && <span className="ml-auto text-sm text-mint-500 sm:ml-0">✓</span>}
-              </button>
-              {i < nodes.length - 1 && (
-                <span aria-hidden className={`flex items-center justify-center ${i < active ? 'text-action' : 'text-dq-300 dark:text-dq-600'}`}>
-                  <span className="tq-flow-line-v block h-6 w-1 rounded-full sm:hidden" />
-                  <span className="tq-flow-line hidden h-1 w-8 rounded-full sm:block" />
-                </span>
-              )}
-            </li>
-          )
-        })}
-        {cycle && (
-          <li aria-hidden className="mt-2 self-center rounded-full bg-xp-300/50 px-3 py-1 text-sm font-display text-xp-600 sm:ml-2 sm:mt-0 dark:text-xp-300">
-            ↺ วนใหม่ทุกแก้ว
-          </li>
-        )}
-      </ol>
-      <div aria-live="polite" className="mt-3 min-h-20">
-        <AnimatePresence mode="wait">
-          {node && (
-            <motion.div
-              key={active}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22 }}
-              className="rounded-2xl bg-dq-50 p-3 ring-1 ring-dq-100 dark:bg-dq-950 dark:ring-dq-800"
-            >
-              <p className="font-display text-dq-700 dark:text-dq-200">
-                ขั้นที่ {active + 1}: {node.icon} {node.label}
-              </p>
-              <DbqMarkdown text={node.md} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (!playing && active >= nodes.length - 1) visit(0)
-            setPlaying(!playing)
-          }}
-          className="tq-press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-3 font-display text-white hover:bg-brand-600"
-        >
-          {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-          {playing ? 'หยุด' : 'เล่นอัตโนมัติ'}
-        </button>
-        <span className="text-base text-slate-500 dark:text-dq-300">
-          ดูแล้ว {seen.size}/{nodes.length} ขั้น{seen.size === nodes.length ? ' 🎉' : ''}
-        </span>
-      </div>
-    </Frame>
+    <AutoFlow
+      title={title}
+      cycle={!!cycle}
+      nodes={nodes.map((n) => ({ icon: n.icon, label: n.label, detail: n.md }))}
+      renderText={(md) => <DbqMarkdown text={md} />}
+    />
   )
 }
 
@@ -183,6 +103,23 @@ function SearchRace() {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [running, nbDur])
+  const race = () => {
+    start.current = performance.now()
+    setT(0)
+    setRunning(true)
+  }
+  // แข่งให้ดูเอง 1 รอบเมื่อเลื่อนมาเห็น แล้วให้ลองเลื่อนจำนวนเพื่อนเอง
+  const { ref } = useAutoStart<HTMLDivElement>(race)
+  // เลื่อนจำนวนเพื่อนแล้วปล่อยมือ = แข่งใหม่ให้ดูเอง
+  const firstN = useRef(true)
+  useEffect(() => {
+    if (firstN.current) {
+      firstN.current = false
+      return
+    }
+    const id = setTimeout(race, 500)
+    return () => clearTimeout(id)
+  }, [n])
   const nb = Math.min(1, t / nbDur)
   const ph = Math.min(1, t / phDur)
   const finished = !running && t > 0
@@ -209,7 +146,8 @@ function SearchRace() {
     </div>
   )
   return (
-    <Frame badge="🏁 ลองแข่งดู" title="หาเบอร์ของ “มิว” ใครเจอก่อน?">
+    <div ref={ref}>
+    <Frame badge="🏁 ลองแข่งดู · แข่งให้ดูเองก่อน 1 รอบ" title="หาเบอร์ของ “มิว” ใครเจอก่อน?">
       <label className="flex flex-wrap items-center gap-3">
         <span className="font-semibold">มีเพื่อน</span>
         <input
@@ -218,8 +156,8 @@ function SearchRace() {
           max={1000}
           step={50}
           value={n}
-          disabled={running}
           onChange={(e) => {
+            setRunning(false)
             setN(Number(e.target.value))
             setT(0)
           }}
@@ -234,11 +172,7 @@ function SearchRace() {
       <button
         type="button"
         disabled={running}
-        onClick={() => {
-          start.current = performance.now()
-          setT(0)
-          setRunning(true)
-        }}
+        onClick={race}
         className="tq-press mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-action px-4 font-display text-white shadow-action hover:bg-brand-600 disabled:opacity-60"
       >
         {finished ? <RotateCcw className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
@@ -252,6 +186,7 @@ function SearchRace() {
       )}
       <p className="mt-2 text-sm text-slate-500 dark:text-dq-400">ตัวเลขเป็นค่าประมาณ: สมุดเฉลี่ยต้องดูครึ่งเล่ม ส่วนรายชื่อที่เรียงแล้วตัดครึ่งไปเรื่อย ๆ</p>
     </Frame>
+    </div>
   )
 }
 
@@ -694,13 +629,32 @@ function RecordsGrid() {
     setMode(m)
     setN(0)
   }
+  // สาธิตเอง: นับแถวให้ดูก่อน แล้วต่อด้วยนับคอลัมน์ (แตะปุ่มเองเมื่อไรก็หยุดสาธิต)
+  const [demo, setDemo] = useState(false)
+  const { ref } = useAutoStart<HTMLDivElement>(() => {
+    setDemo(true)
+    run('row')
+  })
+  useEffect(() => {
+    if (!demo || mode !== 'row' || n < max) return
+    const t = setTimeout(() => {
+      setDemo(false)
+      run('col')
+    }, 1600)
+    return () => clearTimeout(t)
+  }, [demo, mode, n, max])
+  const pick = (m: 'row' | 'col') => {
+    setDemo(false)
+    run(m)
+  }
   return (
-    <Frame badge="🔢 ฝึกนับ" title={`ตารางตัวอย่าง ${GRID_R} แถว × ${GRID_C} คอลัมน์ มีกี่ระเบียน?`}>
+    <div ref={ref}>
+    <Frame badge="🔢 ฝึกนับ · ดูนับให้ก่อน แล้วลองแตะเอง" title={`ตารางตัวอย่าง ${GRID_R} แถว × ${GRID_C} คอลัมน์ มีกี่ระเบียน?`}>
       <div className="mb-3 flex flex-wrap gap-2">
-        <Chip on={mode === 'row'} onClick={() => run('row')}>
+        <Chip on={mode === 'row'} onClick={() => pick('row')}>
           นับแถว (ระเบียน)
         </Chip>
-        <Chip on={mode === 'col'} onClick={() => run('col')}>
+        <Chip on={mode === 'col'} onClick={() => pick('col')}>
           นับคอลัมน์ (เขตข้อมูล)
         </Chip>
       </div>
@@ -726,6 +680,7 @@ function RecordsGrid() {
         {mode && n >= max && (mode === 'row' ? `${GRID_R} แถว = ${GRID_R} ระเบียน (Record)` : `${GRID_C} คอลัมน์ = ${GRID_C} เขตข้อมูล (Field)`)}
       </p>
     </Frame>
+    </div>
   )
 }
 
@@ -948,6 +903,260 @@ export function DrillBlock({ title, groups, items, rounds = 10 }: { title: strin
   )
 }
 
+// ---------- คาบ 3: บิตและไบต์ — แตะสวิตช์ 8 ตัว สร้างอักขระ 1 ตัว ----------
+const BIT_VALUES = [128, 64, 32, 16, 8, 4, 2, 1]
+const DEMO_A = [0, 1, 0, 0, 0, 0, 0, 1] // 01000001 = 65 = A
+
+export function byteValue(bits: number[]): number {
+  return bits.reduce((sum, b, i) => sum + (b ? (BIT_VALUES[i] ?? 0) : 0), 0)
+}
+
+export function byteChar(value: number): string | null {
+  return value >= 33 && value <= 126 ? String.fromCharCode(value) : null
+}
+
+function BitBuilder() {
+  const [bits, setBits] = useState<number[]>(() => Array(8).fill(0))
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  // สาธิตเองตอนเห็นครั้งแรก: เปิดสวิตช์ทีละตัวจนได้ตัว A แล้วให้ผู้เรียนลองเอง
+  const { ref } = useAutoStart<HTMLDivElement>(() => {
+    DEMO_A.forEach((b, i) => {
+      if (b) timers.current.push(setTimeout(() => setBits((cur) => cur.map((x, k) => (k === i ? 1 : x))), 500 + i * 220))
+    })
+  })
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  const value = byteValue(bits)
+  const ch = byteChar(value)
+  const toggle = (i: number) => {
+    timers.current.forEach(clearTimeout)
+    setBits((cur) => cur.map((x, k) => (k === i ? 1 - x : x)))
+  }
+  return (
+    <div ref={ref}>
+      <Frame badge="🕹️ ลองเอง" title="8 บิต = 1 ไบต์ = 1 อักขระ">
+        <p className="mb-3 text-base text-slate-600 dark:text-dq-300">แตะสวิตช์เปิด (1) / ปิด (0) แล้วดูว่าคอมพิวเตอร์อ่านเป็นตัวอักษรอะไร</p>
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+          {bits.map((b, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={b === 1}
+              aria-label={`บิตที่ ${i + 1} ค่า ${BIT_VALUES[i]} ${b ? 'เปิด' : 'ปิด'}`}
+              onClick={() => toggle(i)}
+              className={`tq-press flex flex-col items-center gap-1 rounded-2xl py-2 font-display transition ${
+                b ? 'bg-action text-white shadow-action' : 'bg-white text-dq-700 ring-1 ring-dq-200 dark:bg-dq-900 dark:text-dq-200 dark:ring-dq-700'
+              }`}
+            >
+              <span className="text-3xl tabular-nums">{b}</span>
+              <span className={`text-xs ${b ? 'text-white/80' : 'text-slate-500 dark:text-dq-400'}`}>{BIT_VALUES[i]}</span>
+            </button>
+          ))}
+        </div>
+        <div aria-live="polite" className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-dq-50 p-4 dark:bg-dq-950">
+          <motion.span
+            key={value}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="grid size-16 shrink-0 place-items-center rounded-2xl bg-xp-300 font-mono text-4xl text-ink"
+          >
+            {ch ?? '·'}
+          </motion.span>
+          <div className="min-w-0 text-base sm:text-lg leading-relaxed text-dq-900 dark:text-dq-50">
+            <p className="font-mono tracking-widest">{bits.join('')}</p>
+            <p>
+              รวมค่าบิตที่เปิด = <b>{value}</b> {ch ? <>→ คอมพิวเตอร์อ่านเป็นตัว <b>{ch}</b></> : '→ ยังไม่ใช่ตัวอักษรที่พิมพ์ได้'}
+            </p>
+          </div>
+        </div>
+        <p className="mt-3 text-sm text-slate-500 dark:text-dq-300">ภารกิจ: ลองสร้างตัว B (66) และตัว a (97) · รหัสแบบนี้เรียกว่า ASCII</p>
+      </Frame>
+    </div>
+  )
+}
+
+// ---------- คาบ 3: ซูมดูลำดับชั้นข้อมูล บิต → ไบต์ → เขตข้อมูล → ระเบียน → แฟ้มข้อมูล → ฐานข้อมูล ----------
+// ใช้ทั้งในการ์ดบทเรียน (data-zoom) และผังสรุปปิดคาบ (recap-hierarchy) — mode = ระดับที่ไฮไลต์
+const HZ_COLS = ['รหัส', 'ชื่อ', 'ห้อง']
+const HZ_ROWS = [
+  ['S01', 'Mew', '5/1'],
+  ['S02', 'Oat', '5/1'],
+  ['S03', 'Praew', '5/2'],
+]
+const HZ_FILES = ['นักเรียน', 'วิชา', 'คะแนน']
+const M_BITS = '01001101' // ตัว M = 77
+export const HZ_LEVELS = [
+  { icon: '💡', label: 'บิต (Bit)', md: 'หน่วยเล็กที่สุด มีแค่ **0 หรือ 1** เหมือนสวิตช์ปิด/เปิด' },
+  { icon: '🔤', label: 'ไบต์ (Byte)', md: '**8 บิต = 1 ไบต์** แทนอักขระ 1 ตัว เช่น 01001101 = ตัว M' },
+  { icon: '🏷️', label: 'เขตข้อมูล (Field)', md: 'อักขระหลายตัวรวมกันเป็นข้อมูล 1 อย่าง เช่น ชื่อ **Mew**' },
+  { icon: '➡️', label: 'ระเบียน (Record)', md: 'เขตข้อมูลหลายช่องของ **1 คน/1 สิ่ง** รวมเป็น 1 แถว' },
+  { icon: '📁', label: 'แฟ้มข้อมูล (File)', md: 'ระเบียนเรื่องเดียวกันหลายแถว รวมเป็น **1 ตาราง** เช่น แฟ้มนักเรียน' },
+  { icon: '🗄️', label: 'ฐานข้อมูล (Database)', md: 'แฟ้มข้อมูลหลายแฟ้มที่ **เกี่ยวข้องกัน** รวมไว้ด้วยกัน' },
+]
+
+export function HierarchyZoomView({ mode }: { mode: number }) {
+  const cellOn = (r: number, c: number) => (mode === 2 && r === 0 && c === 1) || (mode === 3 && r === 0)
+  const tableOn = mode === 4
+  return (
+    <div className={`rounded-2xl p-3 transition ${mode === 5 ? 'tq-glow bg-db-50 ring-2 ring-db-300 dark:bg-db-900/50' : 'bg-dq-50 dark:bg-dq-950'}`}>
+      <p className="mb-2 font-display text-base text-dq-700 dark:text-dq-200">🗄️ ฐานข้อมูลโรงเรียน</p>
+      <div className="flex flex-wrap gap-1">
+        {HZ_FILES.map((t, i) => (
+          <span
+            key={t}
+            className={`rounded-t-xl px-3 py-1 text-sm font-display transition ${
+              mode === 5 || (i === 0 && tableOn) ? 'bg-action text-white' : i === 0 ? 'bg-white text-dq-900 dark:bg-dq-900 dark:text-white' : 'bg-dq-100 text-slate-500 dark:bg-dq-800 dark:text-dq-300'
+            }`}
+          >
+            📁 {t}
+          </span>
+        ))}
+      </div>
+      <div className={`overflow-x-auto rounded-b-xl rounded-tr-xl bg-white transition dark:bg-dq-900 ${tableOn ? 'ring-4 ring-action' : 'ring-1 ring-dq-100 dark:ring-dq-800'}`}>
+        <table className="w-full border-collapse text-left text-base">
+          <thead className="bg-dq-100 text-dq-900 dark:bg-dq-800 dark:text-white">
+            <tr>
+              {HZ_COLS.map((c) => (
+                <th key={c} className="px-3 py-2 font-display font-medium whitespace-nowrap">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {HZ_ROWS.map((row, r) => (
+              <tr key={row[0]} className={`transition duration-300 ${mode === 3 && r === 0 ? 'bg-db-100 dark:bg-db-700/40' : ''}`}>
+                {row.map((cell, c) => (
+                  <td key={c} className={`border-t border-dq-100 px-3 py-2 font-mono transition dark:border-dq-800 ${cellOn(r, c) ? 'bg-xp-300/60 dark:bg-xp-500/30' : ''}`}>
+                    {r === 0 && c === 1 && mode <= 1 ? (
+                      <>
+                        <span className="rounded bg-xp-400 px-0.5 text-ink">M</span>ew
+                      </>
+                    ) : (
+                      cell
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <AnimatePresence>
+        {mode <= 1 && (
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="font-display text-sm text-dq-700 dark:text-dq-200">ตัว M =</span>
+            {M_BITS.split('').map((b, i) => (
+              <span
+                key={i}
+                className={`grid size-8 place-items-center rounded-lg font-mono text-lg transition ${
+                  mode === 0 && i === 1 ? 'bg-action text-white' : mode === 1 ? 'bg-xp-300 text-ink' : 'bg-white text-dq-700 ring-1 ring-dq-200 dark:bg-dq-900 dark:text-dq-200 dark:ring-dq-700'
+                }`}
+              >
+                {b}
+              </span>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function DataZoom() {
+  const { ref, inView, active, jump, wait, tick } = useAutoCycle<HTMLDivElement>(HZ_LEVELS.length, 3600)
+  const lv = HZ_LEVELS[active]!
+  return (
+    <div ref={ref}>
+      <AutoFrame badge="🔎 ซูมดูข้อมูล" title="จากบิตเล็ก ๆ สู่ฐานข้อมูลทั้งโรงเรียน" live={inView}>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <div aria-live="polite" className="min-h-28">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={active}
+                initial={{ opacity: 0, x: 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -24 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                className="flex gap-4 rounded-2xl bg-xp-300/35 p-4 dark:bg-xp-500/15"
+              >
+                <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/70 text-4xl dark:bg-dq-950/60" aria-hidden>
+                  {lv.icon}
+                </span>
+                <div className="min-w-0 text-base leading-relaxed sm:text-lg">
+                  <p className="mb-1 font-display text-xl text-dq-900 dark:text-white">
+                    {active + 1}. {lv.label}
+                  </p>
+                  <DbqMarkdown text={lv.md} />
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <HierarchyZoomView mode={active} />
+        </div>
+        <AutoTimeline n={HZ_LEVELS.length} active={active} tick={tick} wait={wait} live={inView} onJump={jump} labelOf={(k) => HZ_LEVELS[k]?.label ?? ''} />
+      </AutoFrame>
+    </div>
+  )
+}
+
+// ---------- คาบ 3: นับไบต์ของคำ ----------
+const BYTE_PRESETS = ['DB', 'Mew', '55501', 'A+', 'ฐาน']
+
+export function byteCount(text: string): { chars: { ch: string; bytes: number }[]; bytes: number } {
+  const enc = new TextEncoder()
+  const chars = Array.from(text).map((ch) => ({ ch, bytes: enc.encode(ch).length }))
+  return { chars, bytes: chars.reduce((s, c) => s + c.bytes, 0) }
+}
+
+function ByteCounter() {
+  const [text, setText] = useState('Mew')
+  const { chars, bytes } = byteCount(text)
+  const thai = chars.some((c) => c.bytes > 1)
+  return (
+    <Frame badge="🕹️ ลองเอง" title="คำนี้ใช้พื้นที่กี่ไบต์ กี่บิต">
+      <input
+        className="w-full rounded-xl border-2 border-dq-200 bg-white px-3 py-2.5 font-mono text-lg outline-none focus:border-dq-500 dark:border-dq-700 dark:bg-dq-950"
+        maxLength={20}
+        value={text}
+        aria-label="พิมพ์คำที่จะนับไบต์"
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {BYTE_PRESETS.map((p) => (
+          <Chip key={p} on={text === p} onClick={() => setText(p)}>
+            {p}
+          </Chip>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2" aria-hidden>
+        <AnimatePresence initial={false}>
+          {chars.map((c, i) => (
+            <motion.span
+              key={`${i}-${c.ch}`}
+              layout
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.5, opacity: 0 }}
+              className={`flex min-w-12 flex-col items-center rounded-xl px-2 py-1.5 ${c.bytes > 1 ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200' : 'bg-dq-100 text-dq-900 dark:bg-dq-800 dark:text-white'}`}
+            >
+              <span className="font-mono text-2xl">{c.ch === ' ' ? '␣' : c.ch}</span>
+              <span className="text-xs">{c.bytes} ไบต์</span>
+            </motion.span>
+          ))}
+        </AnimatePresence>
+      </div>
+      <p aria-live="polite" className="mt-4 rounded-2xl bg-dq-50 p-3 text-base sm:text-lg dark:bg-dq-950">
+        {chars.length} อักขระ = <b>{bytes} ไบต์</b> = {bytes} × 8 = <b>{bytes * 8} บิต</b>
+      </p>
+      {thai && (
+        <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">
+          ตัวอักษรไทยในรหัสแบบใหม่ (UTF-8) ใช้ 3 ไบต์ต่อตัว · ในบทเรียนนี้คิดแบบง่ายด้วยอักษรอังกฤษและตัวเลข 1 ตัว = 1 ไบต์
+        </p>
+      )}
+    </Frame>
+  )
+}
+
 // ---------- ผังสรุปปิดคาบ: คำสำคัญทีละคำ + ตารางเดียวกันที่ไฮไลต์ส่วนของคำนั้น ----------
 // ลำดับไฮไลต์ตามคำ: ฐานข้อมูล → ตาราง → ระเบียน → เขตข้อมูล → คีย์หลัก → สืบค้น
 const RC_TABS = ['นักเรียน', 'หนังสือ', 'การยืมร่ม']
@@ -1017,88 +1226,71 @@ function RecapTable({ mode }: { mode: number }) {
   )
 }
 
-export function RecapBoard({ items, withTable }: { items: { icon: string; term: string; md: string }[]; withTable: boolean }) {
-  const [active, setActive] = useState(0)
-  const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set([0]))
-  const [playing, setPlaying] = useState(false)
-  const visit = (i: number) => {
-    setActive(i)
-    setSeen((s) => (s.has(i) ? s : new Set(s).add(i)))
-  }
-  useEffect(() => {
-    if (!playing) return
-    const t = setTimeout(() => {
-      if (active + 1 < items.length) visit(active + 1)
-      else setPlaying(false)
-    }, 2600)
-    return () => clearTimeout(t)
-  }, [playing, active, items.length])
+// visual: 'recap-table' (คาบ 2 ตารางไฮไลต์) · 'recap-hierarchy' (คาบ 3 ลำดับชั้นข้อมูล) — ลำดับคำต้องตรงกับลำดับไฮไลต์ของภาพนั้น
+export function RecapBoard({ items, visual }: { items: { icon: string; term: string; md: string }[]; visual?: string }) {
+  // สรุปเล่นเองวนทีละคำเมื่ออยู่บนจอ แตะคำไหน = ไปคำนั้นแล้วเล่นต่อ
+  const { ref, inView, active, seen, jump, wait, tick } = useAutoCycle<HTMLDivElement>(items.length, RECAP_STEP_MS)
   const item = items[active]
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <ol className="space-y-2">
-        {items.map((it, i) => {
-          const on = i === active
-          return (
-            <li key={it.term}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  setPlaying(false)
-                  visit(i)
-                }}
-                className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                  on
-                    ? 'tq-glow bg-action text-white shadow-action'
-                    : 'bg-white text-dq-900 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-50 dark:ring-dq-700'
-                }`}
-              >
-                <span className={`grid size-10 shrink-0 place-items-center rounded-full text-xl ${on ? 'bg-white/20' : 'bg-dq-50 dark:bg-dq-950'}`} aria-hidden>
-                  {it.icon}
-                </span>
-                <span className="min-w-0 flex-1 font-display leading-tight">{it.term}</span>
-                {seen.has(i) && !on && <span className="text-mint-500">✓</span>}
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-      <div className="space-y-3">
-        <div aria-live="polite" className="min-h-20">
-          <AnimatePresence mode="wait">
-            {item && (
-              <motion.div
-                key={active}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="rounded-2xl bg-xp-300/35 p-3 dark:bg-xp-500/15"
-              >
-                <p className="font-display text-lg text-dq-900 dark:text-white">
-                  {item.icon} {item.term}
-                </p>
-                <DbqMarkdown text={item.md} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-        {withTable && <RecapTable mode={active} />}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              if (!playing && active >= items.length - 1) visit(0)
-              setPlaying(!playing)
-            }}
-            className="tq-press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-3 font-display text-white hover:bg-brand-600"
-          >
-            {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-            {playing ? 'หยุด' : 'เล่นสรุปอัตโนมัติ'}
-          </button>
-          <span className="text-base text-slate-500 dark:text-dq-300">
-            ทบทวนแล้ว {seen.size}/{items.length} คำ{seen.size === items.length ? ' 🎉' : ''}
-          </span>
+    <div ref={ref}>
+      <div className="mb-3 flex items-center gap-1.5 text-sm text-slate-500 dark:text-dq-300" aria-hidden>
+        <span className={`size-2 rounded-full ${inView ? 'animate-pulse bg-mint-500' : 'bg-slate-300 dark:bg-dq-600'}`} />
+        สรุปเล่นเองอัตโนมัติ · แตะคำไหนก็ได้
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <ol className="space-y-2">
+          {items.map((it, i) => {
+            const on = i === active
+            return (
+              <li key={it.term}>
+                <motion.button
+                  type="button"
+                  aria-current={on ? 'step' : undefined}
+                  onClick={() => jump(i)}
+                  animate={on ? { x: 6 } : { x: 0 }}
+                  transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                  className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors ${
+                    on
+                      ? 'tq-glow bg-gradient-to-r from-action to-action-strong text-white shadow-action'
+                      : 'bg-white text-dq-900 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-50 dark:ring-dq-700'
+                  }`}
+                >
+                  <span className={`grid size-11 shrink-0 place-items-center rounded-full text-2xl ${on ? 'bg-white/20' : 'bg-dq-50 dark:bg-dq-950'}`} aria-hidden>
+                    {it.icon}
+                  </span>
+                  <span className="min-w-0 flex-1 font-display text-lg leading-tight">{it.term}</span>
+                  {seen.has(i) && !on && <span className="text-mint-500">✓</span>}
+                </motion.button>
+              </li>
+            )
+          })}
+        </ol>
+        <div className="space-y-3">
+          <div aria-live="polite" className="min-h-28">
+            <AnimatePresence mode="wait">
+              {item && (
+                <motion.div
+                  key={active}
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -24 }}
+                  transition={{ duration: 0.3, ease: 'easeOut' }}
+                  className="flex gap-4 rounded-2xl bg-xp-300/35 p-4 text-lg leading-relaxed dark:bg-xp-500/15"
+                >
+                  <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/70 text-4xl dark:bg-dq-950/60" aria-hidden>
+                    {item.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="mb-1 font-display text-xl text-dq-900 dark:text-white">{item.term}</p>
+                    <DbqMarkdown text={item.md} />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+          {visual === 'recap-table' && <RecapTable mode={active} />}
+          {visual === 'recap-hierarchy' && <HierarchyZoomView mode={active} />}
+          <AutoTimeline n={items.length} active={active} tick={tick} wait={wait} live={inView} onJump={jump} labelOf={(k) => items[k]?.term ?? ''} />
         </div>
       </div>
     </div>
@@ -1112,4 +1304,7 @@ export const DBQ_WIDGETS: Record<string, ComponentType> = {
   'query-filter': QueryFilter,
   'pk-rules': PkRules,
   'records-grid': RecordsGrid,
+  'bit-builder': BitBuilder,
+  'data-zoom': DataZoom,
+  'byte-counter': ByteCounter,
 }

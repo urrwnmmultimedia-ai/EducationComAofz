@@ -19,7 +19,7 @@ create table public.app_settings (
   year                 int  not null default 2569,
   student_code_length  int  not null default 5 check (student_code_length between 3 and 12),
   score_weights        jsonb not null default
-    '{"work":20,"game":10,"project":15,"unit_test":15,"midterm":20,"final":20,"affective":0}'::jsonb,
+    '{"work":30,"project":15,"unit_test":15,"midterm":20,"final":20,"affective":0}'::jsonb,
   grade_scale          jsonb not null default
     '[{"min":80,"grade":4},{"min":75,"grade":3.5},{"min":70,"grade":3},{"min":65,"grade":2.5},{"min":60,"grade":2},{"min":55,"grade":1.5},{"min":50,"grade":1},{"min":0,"grade":0}]'::jsonb,
   late_penalty_enabled boolean not null default true,
@@ -5007,6 +5007,579 @@ $$;
 
 revoke execute on function public.m3_session_medals(uuid) from public, anon, authenticated;
 
+-- >>>>>>>>>> migrations/20261028000027_dbquest_session_quiz.sql
+-- =============================================================
+-- 027 DB Quest (ม.5): สอบท้ายคาบ ตรวจอัตโนมัติ เก็บคะแนนหมวด "ทดสอบท้ายหน่วย (unit_quiz)"
+--   * ขั้นใหม่ 'quiz' (ระหว่างใบงานกับปิดคาบ) มีเฉพาะคาบที่มีเฉลย item_type = 'quiz'
+--   * dbq_submit_quiz: ส่งคำตอบทุกข้อครั้งเดียว ตรวจที่เซิร์ฟเวอร์ ทำได้ 1 ครั้ง (ครูรีเซ็ตคาบให้ทำใหม่ได้)
+--     คืนแค่คะแนน + ถูก/ผิดรายข้อ (ไม่คืนเฉลย/คำอธิบาย กันส่งต่อให้เพื่อนที่ยังไม่สอบ)
+--   * dbq_student_scores: unit_quiz = คาบละส่วนเท่ากัน (คะแนนสอบ / คะแนนเต็ม ของแต่ละคาบที่มีสอบ ยังไม่สอบ = 0)
+--     ถ้าครูกรอกคะแนนหมวดนี้เองไว้ด้วย นับเป็นอีก 1 ส่วน · ยังไม่มีคาบไหนมีสอบ = ใช้คะแนนที่ครูกรอกเหมือนเดิม
+--   * dbq_session_state คืนผลสอบของตัวเอง · dbq_admin_reset_session ล้างผลสอบด้วย
+--   * dbq_admin_gradebook คืนผลสอบรายคาบของแต่ละคน (quiz)
+--   * dbq_session_medals: เหรียญรายคาบนับสอบท้ายคาบด้วย (เฉลี่ยกับใบงานและเกมของคาบนั้น)
+-- =============================================================
+
+create table if not exists public.dbq_quiz_results (
+  student_id   uuid not null references public.students(id) on delete cascade,
+  session_no   int not null references public.dbq_lessons(session_no) on delete cascade,
+  score        int not null check (score >= 0),
+  max_score    int not null check (max_score > 0),
+  responses    jsonb not null default '{}'::jsonb,
+  detail       jsonb not null default '{}'::jsonb,   -- {item_id: true/false}
+  submitted_at timestamptz not null default now(),
+  primary key (student_id, session_no)
+);
+alter table public.dbq_quiz_results enable row level security;
+revoke all on public.dbq_quiz_results from anon, authenticated;
+
+-- ---------- ขั้นที่ต้องทำในคาบ (+ สอบท้ายคาบ) ----------
+create or replace function public.dbq_applicable_steps(p_session int)
+returns text[]
+language sql stable security definer
+set search_path = ''
+as $$
+  select case when l.kind <> 'lesson' then array[]::text[] else array_remove(array[
+    'warmup',
+    'lesson',
+    case when exists (select 1 from public.dbq_answer_keys k where k.session_no = l.session_no and k.item_type = 'practice') then 'practice' end,
+    case when l.game_key is not null then 'game' end,
+    case when exists (select 1 from public.dbq_assignments a where a.session_no = l.session_no) then 'worksheet' end,
+    case when exists (select 1 from public.dbq_answer_keys k where k.session_no = l.session_no and k.item_type = 'quiz') then 'quiz' end,
+    'wrapup'
+  ], null) end
+  from public.dbq_lessons l
+  where l.session_no = p_session
+$$;
+
+-- ---------- ส่งข้อสอบ ----------
+-- p_answers = { "<item_id>": <คำตอบรูปแบบเดียวกับ dbq_check_answer> , … } ต้องตอบครบทุกข้อ
+create or replace function public.dbq_submit_quiz(p_session int, p_answers jsonb)
+returns jsonb
+language plpgsql volatile security definer
+set search_path = ''
+as $$
+declare
+  v_sid    uuid := public.dbq_student_id();
+  v_key    record;
+  v_ok     boolean;
+  v_score  int := 0;
+  v_max    int := 0;
+  v_detail jsonb := '{}'::jsonb;
+  v_xp     int := 0;
+begin
+  perform public.dbq_require_member();
+  if jsonb_typeof(p_answers) <> 'object' or octet_length(p_answers::text) > 20000 then
+    raise exception 'invalid_content' using errcode = '22023';
+  end if;
+  if v_sid is not null and not public.dbq_is_session_open(v_sid, p_session) then
+    raise exception 'locked' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.dbq_answer_keys k where k.session_no = p_session and k.item_type = 'quiz') then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  if v_sid is not null and exists (select 1 from public.dbq_quiz_results r where r.student_id = v_sid and r.session_no = p_session) then
+    raise exception 'already_submitted' using errcode = '22023';
+  end if;
+
+  for v_key in
+    select k.item_id, k.grade_type, k.answer from public.dbq_answer_keys k
+    where k.session_no = p_session and k.item_type = 'quiz' order by k.item_id
+  loop
+    if not (p_answers ? v_key.item_id) then
+      raise exception 'incomplete' using errcode = '22023';
+    end if;
+    v_ok := public.dbq_grade(v_key.grade_type, v_key.answer, p_answers -> v_key.item_id);
+    v_max := v_max + 1;
+    if v_ok then v_score := v_score + 1; end if;
+    v_detail := v_detail || jsonb_build_object(v_key.item_id, v_ok);
+  end loop;
+
+  if v_sid is null then
+    -- ครูดูตัวอย่าง: ตรวจให้ดูแต่ไม่บันทึก
+    return jsonb_build_object('ok', true, 'preview', true, 'score', v_score, 'max', v_max, 'detail', v_detail, 'xp', 0);
+  end if;
+
+  insert into public.dbq_quiz_results (student_id, session_no, score, max_score, responses, detail)
+  values (v_sid, p_session, v_score, v_max, p_answers, v_detail);
+  -- XP ตามข้อที่ถูก (ข้อละ 3) ได้ครั้งเดียวต่อคาบ
+  v_xp := public.dbq_award_xp(v_sid, format('quiz:%s', p_session), v_score * 3);
+
+  return jsonb_build_object('ok', true, 'score', v_score, 'max', v_max, 'detail', v_detail, 'xp', v_xp);
+end;
+$$;
+
+-- ---------- จบขั้น (+ ขั้น quiz ต้องส่งข้อสอบแล้ว) ----------
+create or replace function public.dbq_complete_step(p_session int, p_step text, p_data jsonb default '{}'::jsonb)
+returns jsonb
+language plpgsql volatile security definer
+set search_path = ''
+as $$
+declare
+  v_sid   uuid := public.dbq_student_id();
+  v_steps text[];
+  v_xp    int := 0;
+  v_pct   int;
+  v_unit  int;
+  v_game  text;
+  v_badges text[] := '{}';
+  v_text  text;
+begin
+  perform public.dbq_require_member();
+  if v_sid is null then
+    return jsonb_build_object('ok', true, 'preview', true, 'xp', 0, 'pct', null);
+  end if;
+  if not public.dbq_is_session_open(v_sid, p_session) then
+    raise exception 'locked' using errcode = '42501';
+  end if;
+  v_steps := public.dbq_applicable_steps(p_session);
+  if v_steps is null or not (p_step = any (v_steps)) then
+    raise exception 'invalid_step' using errcode = '22023';
+  end if;
+  if octet_length(coalesce(p_data::text, '')) > 8000 then
+    raise exception 'data_too_large' using errcode = '22023';
+  end if;
+
+  select unit_no, game_key into v_unit, v_game from public.dbq_lessons where session_no = p_session;
+
+  case p_step
+    when 'warmup' then
+      if jsonb_typeof(p_data -> 'answers') <> 'array' or not exists (
+        select 1 from jsonb_array_elements_text(p_data -> 'answers') a where length(btrim(a)) > 0
+      ) then
+        raise exception 'incomplete' using errcode = '22023';
+      end if;
+    when 'lesson' then
+      if exists (
+        select 1 from public.dbq_answer_keys k
+        where k.session_no = p_session and k.item_type = 'check'
+          and not exists (select 1 from public.dbq_item_attempts a where a.student_id = v_sid and a.item_id = k.item_id and a.correct)
+      ) then
+        raise exception 'incomplete' using errcode = '22023';
+      end if;
+    when 'practice' then
+      if exists (
+        select 1 from public.dbq_answer_keys k
+        where k.session_no = p_session and k.item_type = 'practice'
+          and not exists (select 1 from public.dbq_item_attempts a where a.student_id = v_sid and a.item_id = k.item_id)
+      ) then
+        raise exception 'incomplete' using errcode = '22023';
+      end if;
+    when 'game' then
+      if not exists (select 1 from public.dbq_game_scores g where g.student_id = v_sid and g.game_key = v_game) then
+        raise exception 'incomplete' using errcode = '22023';
+      end if;
+    when 'worksheet' then
+      if exists (
+        select 1 from public.dbq_assignments asg
+        where asg.session_no = p_session
+          and not exists (select 1 from public.dbq_submissions s where s.assignment_id = asg.id and s.student_id = v_sid)
+      ) then
+        raise exception 'incomplete' using errcode = '22023';
+      end if;
+    when 'quiz' then
+      if not exists (select 1 from public.dbq_quiz_results r where r.student_id = v_sid and r.session_no = p_session) then
+        raise exception 'incomplete' using errcode = '22023';
+      end if;
+    when 'wrapup' then
+      if exists (select 1 from public.dbq_answer_keys k where k.session_no = p_session and k.item_type = 'wrapup') then
+        if exists (
+          select 1 from public.dbq_answer_keys k
+          where k.session_no = p_session and k.item_type = 'wrapup'
+            and not exists (select 1 from public.dbq_item_attempts a where a.student_id = v_sid and a.item_id = k.item_id)
+        ) then
+          raise exception 'incomplete' using errcode = '22023';
+        end if;
+      else
+        v_text := btrim(coalesce(p_data ->> 'reflection', ''));
+        if length(v_text) = 0 then
+          raise exception 'incomplete' using errcode = '22023';
+        end if;
+      end if;
+  end case;
+
+  insert into public.dbq_progress (student_id, session_no, step, data)
+  values (v_sid, p_session, p_step, coalesce(p_data, '{}'::jsonb))
+  on conflict (student_id, session_no, step) do update set data = excluded.data;
+
+  v_xp := public.dbq_award_xp(v_sid, format('step:%s:%s', p_session, p_step),
+    case p_step when 'warmup' then 5 when 'lesson' then 20 when 'practice' then 15
+                when 'game' then 10 when 'worksheet' then 10 when 'quiz' then 10 else 10 end);
+
+  v_pct := public.dbq_session_pct(v_sid, p_session);
+  if v_pct = 100 then
+    v_xp := v_xp + public.dbq_award_xp(v_sid, format('session:%s', p_session), 20);
+    if v_unit is not null and not exists (
+      select 1 from public.dbq_lessons l
+      where l.unit_no = v_unit and l.kind = 'lesson'
+        and coalesce(public.dbq_session_pct(v_sid, l.session_no), 0) < 100
+    ) then
+      if public.dbq_award_badge(v_sid, 'unit-complete') then v_badges := array_append(v_badges, 'unit-complete'); end if;
+      if not exists (
+        select 1 from public.dbq_lessons l
+        where l.kind = 'lesson' and coalesce(public.dbq_session_pct(v_sid, l.session_no), 0) < 100
+      ) and public.dbq_award_badge(v_sid, 'all-units') then
+        v_badges := array_append(v_badges, 'all-units');
+      end if;
+    end if;
+  end if;
+
+  return jsonb_build_object('ok', true, 'xp', v_xp, 'pct', v_pct, 'badges', to_jsonb(v_badges));
+end;
+$$;
+
+-- ---------- สถานะในคาบ (+ ผลสอบของตัวเอง) ----------
+create or replace function public.dbq_session_state(p_session int)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_sid uuid := public.dbq_student_id();
+begin
+  perform public.dbq_require_member();
+  if not exists (select 1 from public.dbq_lessons where session_no = p_session) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  if v_sid is not null and not public.dbq_is_session_open(v_sid, p_session) then
+    raise exception 'locked' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'session_no', p_session,
+    'steps', to_jsonb(public.dbq_applicable_steps(p_session)),
+    'done', coalesce((
+      select jsonb_object_agg(p.step, p.data) from public.dbq_progress p
+      where p.student_id = v_sid and p.session_no = p_session
+    ), '{}'::jsonb),
+    'solved', coalesce((
+      select jsonb_agg(a.item_id order by a.item_id) from public.dbq_item_attempts a
+      join public.dbq_answer_keys k on k.item_id = a.item_id
+      where a.student_id = v_sid and k.session_no = p_session and a.correct
+    ), '[]'::jsonb),
+    'attempted', coalesce((
+      select jsonb_agg(a.item_id order by a.item_id) from public.dbq_item_attempts a
+      join public.dbq_answer_keys k on k.item_id = a.item_id
+      where a.student_id = v_sid and k.session_no = p_session
+    ), '[]'::jsonb),
+    'submissions', coalesce((
+      select jsonb_object_agg(asg.item_id, jsonb_build_object(
+        'content', s.content, 'score', s.score, 'max_score', asg.max_score,
+        'feedback', s.feedback, 'submitted_at', s.submitted_at, 'graded_at', s.graded_at))
+      from public.dbq_assignments asg
+      join public.dbq_submissions s on s.assignment_id = asg.id and s.student_id = v_sid
+      where asg.session_no = p_session
+    ), '{}'::jsonb),
+    'quiz', (
+      select jsonb_build_object('score', r.score, 'max', r.max_score, 'detail', r.detail, 'responses', r.responses, 'submitted_at', r.submitted_at)
+      from public.dbq_quiz_results r where r.student_id = v_sid and r.session_no = p_session
+    ),
+    'pct', case when v_sid is null then null else public.dbq_session_pct(v_sid, p_session) end,
+    'preview', v_sid is null
+  );
+end;
+$$;
+
+-- ---------- คะแนนรวม: unit_quiz จากสอบท้ายคาบ (+ คะแนนที่ครูกรอกเป็นอีก 1 ส่วน) ----------
+create or replace function public.dbq_student_scores(p_sid uuid)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_w      jsonb := coalesce((select value from public.dbq_settings where key = 'score_weights'), '{}'::jsonb);
+  v_cat    text;
+  v_earned numeric;
+  v_max    numeric;
+  v_pct    numeric;
+  v_weight numeric;
+  v_cats   jsonb := '{}'::jsonb;
+  v_total  numeric := 0;
+  v_avail  numeric := 0;
+  v_ratio  numeric;
+  v_sf_sum numeric := 0;
+  v_sf_w   numeric := 0;
+  v_quizzes int := (select count(distinct k.session_no) from public.dbq_answer_keys k where k.item_type = 'quiz' and k.session_no is not null);
+  v_ms     numeric;
+  v_mm     numeric;
+  v_unit   text;
+begin
+  foreach v_cat in array array['worksheet', 'unit_quiz', 'game', 'project', 'attendance', 'midterm', 'final'] loop
+    v_weight := coalesce((v_w ->> v_cat)::numeric, 0);
+    v_unit := case when v_cat in ('worksheet', 'game') then 'session' end;
+    if v_cat = 'worksheet' then
+      with slots as (
+        select 's' || l.session_no as k from public.dbq_lessons l where l.kind = 'lesson'
+        union
+        select coalesce('s' || a.session_no, 'a' || a.id) from public.dbq_assignments a where a.max_score > 0
+      ),
+      per_slot as (
+        select coalesce('s' || a.session_no, 'a' || a.id) as k,
+               coalesce(sum(s.score) filter (where s.graded_at is not null), 0) / sum(a.max_score) as ratio
+        from public.dbq_assignments a
+        left join public.dbq_submissions s on s.assignment_id = a.id and s.student_id = p_sid
+        where a.max_score > 0
+        group by 1
+      )
+      select coalesce(sum(p.ratio), 0), count(*)
+        into v_earned, v_max
+      from slots sl left join per_slot p on p.k = sl.k;
+    elsif v_cat = 'game' then
+      with slots as (
+        select l.session_no, l.game_key from public.dbq_lessons l where l.kind = 'lesson' or l.game_key is not null
+      )
+      , best as (
+        select gs.game_key, max(gs.score) as best from public.dbq_game_scores gs
+        where gs.student_id = p_sid group by gs.game_key
+      )
+      select coalesce(sum(least(coalesce(b.best, 0), 100)), 0) / 100.0, count(*)
+        into v_earned, v_max
+      from slots sl
+      left join best b on b.game_key = sl.game_key;
+    elsif v_cat = 'unit_quiz' and v_quizzes > 0 then
+      -- คาบละส่วนเท่ากัน: คะแนนสอบ / คะแนนเต็ม (ยังไม่สอบ = 0)
+      select coalesce(sum(r.score::numeric / r.max_score), 0), count(*)
+        into v_earned, v_max
+      from (select distinct k.session_no from public.dbq_answer_keys k where k.item_type = 'quiz' and k.session_no is not null) q
+      left join public.dbq_quiz_results r on r.session_no = q.session_no and r.student_id = p_sid;
+      select m.score, m.max_score into v_ms, v_mm
+      from public.dbq_manual_scores m where m.student_id = p_sid and m.category = 'unit_quiz';
+      if found and coalesce(v_mm, 0) > 0 then
+        v_earned := v_earned + v_ms / v_mm;
+        v_max := v_max + 1;
+      end if;
+      v_unit := 'session';
+    else
+      select m.score, m.max_score into v_earned, v_max
+      from public.dbq_manual_scores m where m.student_id = p_sid and m.category = v_cat;
+      if not found then
+        v_earned := null;
+        v_max := null;
+      end if;
+    end if;
+
+    v_earned := round(v_earned, 2);
+    v_pct := case when coalesce(v_max, 0) > 0 then round(100 * v_earned / v_max, 2) end;
+    v_cats := v_cats || jsonb_build_object(v_cat, jsonb_build_object(
+      'weight', v_weight,
+      'earned', v_earned,
+      'max', v_max,
+      'unit', v_unit,
+      'pct', v_pct,
+      'points', case when v_pct is null then null else round(v_pct * v_weight / 100, 2) end
+    ));
+    if v_pct is not null then
+      v_total := v_total + v_pct * v_weight / 100;
+      v_avail := v_avail + v_weight;
+    end if;
+
+    -- คะแนนที่ทำได้ตอนนี้ (วิวัฒนาการ): เฉพาะคาบที่เปิดให้ห้องแล้ว
+    v_ratio := null;
+    if v_weight > 0 then
+      if v_cat = 'worksheet' then
+        select avg(x.ratio) into v_ratio from (
+          select coalesce(sum(s.score) filter (where s.graded_at is not null), 0)
+                 / sum(a.max_score) filter (where s.id is null or s.graded_at is not null) as ratio
+          from public.dbq_assignments a
+          left join public.dbq_submissions s on s.assignment_id = a.id and s.student_id = p_sid
+          where a.max_score > 0 and a.session_no is not null and public.dbq_is_session_open(p_sid, a.session_no)
+          group by a.session_no
+        ) x where x.ratio is not null;
+      elsif v_cat = 'game' then
+        select avg(least(coalesce(b.best, 0), 100) / 100.0) into v_ratio
+        from public.dbq_lessons l
+        left join (
+          select gs.game_key, max(gs.score) as best from public.dbq_game_scores gs where gs.student_id = p_sid group by gs.game_key
+        ) b on b.game_key = l.game_key
+        where l.game_key is not null and public.dbq_is_session_open(p_sid, l.session_no);
+      elsif v_cat = 'unit_quiz' and v_quizzes > 0 then
+        -- คาบที่เปิดและมีสอบ (ยังไม่สอบ = 0) + คะแนนที่ครูกรอก (ถ้ามี)
+        select avg(x.ratio) into v_ratio from (
+          select coalesce(r.score::numeric / r.max_score, 0) as ratio
+          from (select distinct k.session_no from public.dbq_answer_keys k where k.item_type = 'quiz' and k.session_no is not null) q
+          left join public.dbq_quiz_results r on r.session_no = q.session_no and r.student_id = p_sid
+          where public.dbq_is_session_open(p_sid, q.session_no)
+          union all
+          select m.score / m.max_score from public.dbq_manual_scores m
+          where m.student_id = p_sid and m.category = 'unit_quiz' and m.max_score > 0
+        ) x;
+      elsif v_pct is not null then
+        v_ratio := v_pct / 100;
+      end if;
+      if v_ratio is not null then
+        v_sf_sum := v_sf_sum + v_ratio * v_weight;
+        v_sf_w := v_sf_w + v_weight;
+      end if;
+    end if;
+  end loop;
+
+  return jsonb_build_object(
+    'categories', v_cats,
+    'total', round(v_total, 2),
+    'available', v_avail,
+    'current_pct', case when v_avail > 0 then round(100 * v_total / v_avail, 2) end,
+    'so_far', case when v_sf_w > 0 then round(100 * v_sf_sum / v_sf_w, 2) else 0 end
+  );
+end;
+$$;
+
+-- ---------- รีเซ็ตคาบ (+ ผลสอบท้ายคาบ) ----------
+create or replace function public.dbq_admin_reset_session(p_student_id uuid, p_session int)
+returns jsonb
+language plpgsql volatile security definer
+set search_path = ''
+as $$
+declare
+  v_steps int;
+  v_items int;
+  v_xp    int;
+  v_ws    int;
+  v_games int;
+  v_quiz  int;
+  v_game  text;
+begin
+  perform public.dbq_require_admin();
+  if not exists (
+    select 1 from public.students st join public.classrooms c on c.id = st.classroom_id
+    where st.id = p_student_id and c.course = 'dbquest_m5'
+  ) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  if not exists (select 1 from public.dbq_lessons where session_no = p_session) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  select game_key into v_game from public.dbq_lessons where session_no = p_session;
+
+  delete from public.dbq_progress where student_id = p_student_id and session_no = p_session;
+  get diagnostics v_steps = row_count;
+
+  delete from public.dbq_xp_events e
+  where e.student_id = p_student_id
+    and (
+      e.source like format('step:%s:%%', p_session)
+      or e.source = format('session:%s', p_session)
+      or e.source = format('quiz:%s', p_session)
+      or (e.source like 'item:%' and substr(e.source, 6) in (
+        select k.item_id from public.dbq_answer_keys k where k.session_no = p_session and k.item_type in ('check', 'practice', 'wrapup')
+      ))
+      or (e.source like 'worksheet:%' and substr(e.source, 11) in (
+        select a.item_id from public.dbq_assignments a where a.session_no = p_session
+      ))
+      or (v_game is not null and e.source like format('game:%s:%%', v_game))
+    );
+  get diagnostics v_xp = row_count;
+
+  delete from public.dbq_item_attempts a
+  using public.dbq_answer_keys k
+  where a.student_id = p_student_id and a.item_id = k.item_id
+    and k.session_no = p_session and k.item_type in ('check', 'practice', 'wrapup');
+  get diagnostics v_items = row_count;
+
+  delete from public.dbq_submissions s
+  using public.dbq_assignments a
+  where s.student_id = p_student_id and s.assignment_id = a.id and a.session_no = p_session;
+  get diagnostics v_ws = row_count;
+
+  delete from public.dbq_game_scores g
+  where g.student_id = p_student_id and v_game is not null and g.game_key = v_game
+    and p_session = (select min(session_no) from public.dbq_lessons where game_key = v_game);
+  get diagnostics v_games = row_count;
+
+  delete from public.dbq_quiz_results r where r.student_id = p_student_id and r.session_no = p_session;
+  get diagnostics v_quiz = row_count;
+
+  return jsonb_build_object('ok', true, 'steps', v_steps, 'items', v_items, 'xp_events', v_xp, 'worksheets', v_ws, 'game_scores', v_games, 'quizzes', v_quiz);
+end;
+$$;
+
+-- ---------- สมุดคะแนน (+ ผลสอบท้ายคาบรายคาบ) ----------
+create or replace function public.dbq_admin_gradebook(p_classroom_id uuid default null)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+begin
+  perform public.dbq_require_admin();
+  return jsonb_build_object(
+    'weights', coalesce((select value from public.dbq_settings where key = 'score_weights'), '{}'::jsonb),
+    'assignments', coalesce((
+      select jsonb_agg(jsonb_build_object('id', a.id, 'item_id', a.item_id, 'title', a.title, 'max_score', a.max_score, 'session_no', a.session_no)
+        order by a.session_no nulls last, a.sort_order)
+      from public.dbq_assignments a
+    ), '[]'::jsonb),
+    'quizzes', coalesce((
+      select jsonb_agg(jsonb_build_object('session_no', q.session_no, 'max_score', q.n) order by q.session_no)
+      from (select k.session_no, count(*) as n from public.dbq_answer_keys k
+            where k.item_type = 'quiz' and k.session_no is not null group by k.session_no) q
+    ), '[]'::jsonb),
+    'manual_max', coalesce((
+      select jsonb_object_agg(category, max_score) from (
+        select distinct on (category) category, max_score from public.dbq_manual_scores order by category, updated_at desc
+      ) m
+    ), '{}'::jsonb),
+    'rows', coalesce((
+      select jsonb_agg(public.dbq_student_brief(st.id) || jsonb_build_object(
+        'work', coalesce((
+          select jsonb_object_agg(a.id, jsonb_build_object(
+            'status', case when s.id is null then 'missing' when s.graded_at is null then 'submitted' else 'graded' end,
+            'score', s.score,
+            'submission_id', s.id
+          ))
+          from public.dbq_assignments a
+          left join public.dbq_submissions s on s.assignment_id = a.id and s.student_id = st.id
+        ), '{}'::jsonb),
+        'quiz', coalesce((
+          select jsonb_object_agg(r.session_no::text, jsonb_build_object('score', r.score, 'max', r.max_score))
+          from public.dbq_quiz_results r where r.student_id = st.id
+        ), '{}'::jsonb),
+        'manual', coalesce((
+          select jsonb_object_agg(m.category, jsonb_build_object('score', m.score, 'max', m.max_score))
+          from public.dbq_manual_scores m where m.student_id = st.id
+        ), '{}'::jsonb),
+        'xp', coalesce((select sum(e.amount) from public.dbq_xp_events e where e.student_id = st.id), 0),
+        'scores', public.dbq_student_scores(st.id)
+      ) order by c.sort_order, c.name, st.number nulls last, st.student_code)
+      from public.students st
+      join public.classrooms c on c.id = st.classroom_id and c.course = 'dbquest_m5'
+      where st.is_active and (p_classroom_id is null or st.classroom_id = p_classroom_id)
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- ---------- เหรียญรายคาบ (+ สอบท้ายคาบ) ----------
+-- คาบละ: เฉลี่ย (ใบงานที่ตรวจแล้ว / เต็ม) · (เกมดีที่สุด / 100) · (สอบท้ายคาบ / เต็ม — คาบที่มีสอบ ยังไม่สอบ = 0)
+create or replace function public.dbq_session_medals(p_sid uuid)
+returns jsonb
+language sql stable security definer
+set search_path = ''
+as $$
+  with ws as (
+    select a.session_no,
+           coalesce(sum(s.score) filter (where s.graded_at is not null), 0) / sum(a.max_score) as ratio
+    from public.dbq_assignments a
+    left join public.dbq_submissions s on s.assignment_id = a.id and s.student_id = p_sid
+    where a.session_no is not null and a.max_score > 0
+    group by a.session_no
+  ),
+  gm as (
+    select l.session_no,
+           least(coalesce((select max(g.score) from public.dbq_game_scores g where g.student_id = p_sid and g.game_key = l.game_key), 0), 100) / 100.0 as ratio
+    from public.dbq_lessons l where l.game_key is not null
+  ),
+  qz as (
+    select q.session_no, coalesce(r.score::numeric / r.max_score, 0) as ratio
+    from (select distinct k.session_no from public.dbq_answer_keys k where k.item_type = 'quiz' and k.session_no is not null) q
+    left join public.dbq_quiz_results r on r.session_no = q.session_no and r.student_id = p_sid
+  ),
+  parts as (select * from ws union all select * from gm union all select * from qz),
+  per as (select session_no, round(100 * avg(ratio), 2) as pct from parts group by session_no)
+  select coalesce(jsonb_agg(jsonb_build_object('session_no', session_no, 'pct', pct, 'tier', public.medal_tier(pct)) order by session_no), '[]'::jsonb)
+  from per
+$$;
+
+revoke execute on function public.dbq_submit_quiz(int, jsonb) from public, anon;
+grant execute on function public.dbq_submit_quiz(int, jsonb) to authenticated;
+
 -- >>>>>>>>>> seed.sql
 -- =============================================================
 -- Seed ข้อมูลเริ่มต้น (รันซ้ำได้ ไม่สร้างข้อมูลซ้ำ)
@@ -5222,6 +5795,20 @@ update public.class_sessions cs set steps = (
   from jsonb_array_elements(cs.steps) with ordinality as t(s, ord)
 )
 where cs.session_no = 2 and jsonb_typeof(cs.steps) = 'array';
+
+-- ช่องไกด์คำตอบขั้นเปิดคาบ คาบ 3 (รถยนต์ไฟฟ้า)
+update public.class_sessions cs set steps = (
+  select jsonb_agg(case when s->>'key' = 'warmup' then s || jsonb_build_object('guide', $g$[
+    [{"label":"👀 เคยเห็นที่ไหน / รถแบบไหน","hint":"เช่น เห็นแท็กซี่… / เห็นที่ห้าง… / ยังไม่เคยเห็น แต่…"},
+     {"label":"🔍 สิ่งที่ต่างจากรถทั่วไป","hint":"เช่น เสียงตอนขับ… / ไม่มี… / ต้องจอด…"},
+     {"label":"🤔 คิดว่าป้ายสีฟ้าบอกอะไร","hint":"เช่น น่าจะบอกว่ารถคันนี้…"}],
+    [{"label":"🌏 เหตุผลด้านสิ่งแวดล้อม","hint":"เช่น ช่วยลด… ในเมือง"},
+     {"label":"💰 เหตุผลด้านเงิน / เศรษฐกิจ","hint":"เช่น คนใช้รถจ่าย… / ประเทศได้…"},
+     {"label":"❓ สิ่งที่ยังสงสัยเรื่องรถไฟฟ้า","hint":"เช่น อยากรู้ว่าชาร์จนาน… / แบตหมดแล้ว…"}]
+  ]$g$::jsonb) else s end order by ord)
+  from jsonb_array_elements(cs.steps) with ordinality as t(s, ord)
+)
+where cs.session_no = 3 and jsonb_typeof(cs.steps) = 'array';
 
 -- ---------- D. เนื้อหาบทเรียนฉบับร่าง ----------
 -- รูปแบบเนื้อหา (Markdown):
@@ -5561,10 +6148,12 @@ $md$),
 ## รถไฟฟ้าบนถนนไทยวันนี้
 ไม่กี่ปีมานี้เราเห็นรถยนต์ไฟฟ้าบนถนนมากขึ้น ทั้งรถยนต์ส่วนตัว แท็กซี่ รถเมล์ มอเตอร์ไซค์ส่งอาหาร และเรือโดยสารไฟฟ้า หลายบริษัทเข้ามาตั้งโรงงานผลิตในประเทศไทย และรัฐมีนโยบายส่งเสริมให้ไทยเป็นฐานผลิตยานยนต์ไฟฟ้า
 
+:::widget ev-vs-gas
+
 :::think
-นักเรียนเคยนั่งหรือเห็นยานพาหนะไฟฟ้าแบบไหนบ้าง สังเกตเห็นอะไรที่ต่างจากรถน้ำมัน
+ข้อแตกต่างในภาพข้อไหนที่นักเรียนเคยสังเกตเห็นเอง แล้วลองอธิบายด้วยคำของตัวเองว่าทำไมรถไฟฟ้าถึงเงียบและไม่มีควัน
 ---
-ตัวอย่างที่สังเกตได้: เสียงเงียบมาก ไม่มีควันท่อไอเสีย ออกตัวแรงและนุ่ม ต้องจอดชาร์จแทนเติมน้ำมัน บางคันไม่มีกระจังหน้าเพราะไม่ต้องระบายความร้อนเครื่องยนต์
+รถไฟฟ้าไม่มีเครื่องยนต์ที่ต้อง **เผาไหม้น้ำมัน** จึงไม่มีเสียงระเบิดในกระบอกสูบและไม่มีไอเสีย มอเตอร์หมุนด้วยแรงแม่เหล็กไฟฟ้าซึ่งเงียบกว่ามาก บางคันจึงไม่มีกระจังหน้า เพราะไม่ต้องระบายความร้อนเครื่องยนต์
 :::
 
 ## รถยนต์ไฟฟ้า 4 ประเภท
@@ -5575,12 +6164,33 @@ $md$),
 | **BEV** ไฟฟ้าล้วน | แบตเตอรี่ + มอเตอร์เท่านั้น | ได้ | มีที่ชาร์จที่บ้านหรือที่ทำงาน |
 | **FCEV** เซลล์เชื้อเพลิง | ไฮโดรเจนผลิตไฟฟ้าในรถ ปล่อยไอน้ำ | เติมไฮโดรเจน | ยังมีน้อย สถานีเติมหายาก |
 
+:::widget ev-types
+
+:::flip
+ชื่อย่อพวกนี้หมายถึงรถแบบไหน? คิดในใจก่อน แล้วแตะพลิก
+- ⛽🔋 HEV | **ไฮบริด** — เครื่องยนต์ + มอเตอร์ แบตเล็ก ชาร์จเองจากเครื่องยนต์และตอนเบรก **เสียบปลั๊กไม่ได้**
+- 🔌⛽ PHEV | **ปลั๊กอินไฮบริด** — แบตใหญ่ขึ้น **เสียบชาร์จได้** ใช้ไฟในเมือง ใช้น้ำมันเมื่อไปไกล
+- 🔋 BEV | **ไฟฟ้าล้วน** — มีแค่แบตเตอรี่ + มอเตอร์ ไม่มีถังน้ำมันเลย ต้องชาร์จอย่างเดียว
+- 💧 FCEV | **เซลล์เชื้อเพลิง** — เติมไฮโดรเจน ผลิตไฟฟ้าในรถ ปล่อยออกมาแค่ **ไอน้ำ**
+:::
+
 :::example
 **4 ครอบครัว 4 ทางเลือก**
 - ครอบครัว A อยู่คอนโด ไม่มีที่ชาร์จ → **HEV**
 - ครอบครัว B ขับในเมืองวันละ 30 กม. แต่กลับต่างจังหวัดบ่อย → **PHEV**
 - ครอบครัว C มีบ้าน ติดตั้งเครื่องชาร์จได้ ขับในเมือง → **BEV**
 - บริษัทรถบรรทุกที่ทดลองพลังงานสะอาดระยะไกล → อาจสนใจ **FCEV** ในอนาคต
+:::
+
+:::sort
+คนแต่ละคนเหมาะกับรถประเภทไหนที่สุด?
+กลุ่ม: ⛽🔋 HEV | 🔌⛽ PHEV | 🔋 BEV
+- พนักงานเช่าหอพัก ที่จอดรถไม่มีปลั๊กไฟ => ⛽🔋 HEV
+- เซลส์ขับรถต่างจังหวัดทุกวัน ไม่อยากรอชาร์จ แต่อยากประหยัดน้ำมัน => ⛽🔋 HEV
+- ขับไปทำงานในเมืองวันละ 20 กม. แต่เสาร์-อาทิตย์ขับขึ้นดอยที่ไม่มีสถานีชาร์จ => 🔌⛽ PHEV
+- อยากใช้ไฟเป็นหลัก แต่ยังกังวลว่าจะหาที่ชาร์จไม่เจอเวลาไปไกล => 🔌⛽ PHEV
+- บ้านมีเครื่องชาร์จ ขับแค่รับส่งลูกและไปทำงานในเมือง => 🔋 BEV
+- บริษัทแท็กซี่มีลานชาร์จของตัวเอง อยากลดค่าน้ำมันให้มากที่สุด => 🔋 BEV
 :::
 
 :::think
@@ -5592,8 +6202,28 @@ $md$),
 ## รถไฟฟ้าทำงานอย่างไร (วิทยาศาสตร์เบื้องหลัง)
 **แบตเตอรี่** (พลังงานเคมี) → **อินเวอร์เตอร์** แปลงไฟกระแสตรงเป็นกระแสสลับ → **มอเตอร์** (พลังงานไฟฟ้า → พลังงานกล) → **ล้อหมุน**
 
+:::widget ev-powertrain
+
 - มอเตอร์ทำงานด้วย **แม่เหล็กไฟฟ้า** กระแสไฟสร้างสนามแม่เหล็กที่ผลักและดูดให้แกนหมุน
 - **เบรกแบบคืนพลังงาน (Regenerative braking)** ตอนชะลอ มอเตอร์กลับทำหน้าที่เป็นเครื่องกำเนิดไฟฟ้า เก็บพลังงานกลับเข้าแบต
+
+:::flow cycle
+สรุปวงจรเบรกคืนพลังงาน
+- 🚗 | ขับไปข้างหน้า | แบตจ่ายไฟให้มอเตอร์หมุนล้อ
+- 🦶 | ยกเท้า/เบรก | รถชะลอ ล้อยังหมุนด้วยแรงที่เหลืออยู่
+- ⚡ | มอเตอร์ปั่นไฟ | ล้อหมุนมอเตอร์ มอเตอร์กลายเป็น **เครื่องกำเนิดไฟฟ้า**
+- 🔋 | เก็บเข้าแบต | ไฟที่ได้ชาร์จกลับเข้าแบต ใช้ขับต่อได้
+:::
+
+:::bars %
+ทายก่อน: รถแบบไหนเปลี่ยนพลังงานเป็นแรงหมุนล้อได้ **มากกว่า**?
+- ⛽ รถน้ำมัน | 30 | ≈ 30% (ที่เหลือกลายเป็นความร้อน)
+- 🔌 รถไฟฟ้า | 85 | ≈ 85% (ไปหมุนล้อได้จริง)
+:::
+
+:::tip
+ตัวเลขประสิทธิภาพในกราฟเป็น **ค่าประมาณ** ใช้เทียบให้เห็นภาพ ค่าจริงต่างกันตามรุ่นรถและสภาพการขับ
+:::
 
 :::doctor
 รถน้ำมันเปลี่ยนพลังงานเป็นงานที่ล้อได้ราว 1 ใน 3 ที่เหลือกลายเป็นความร้อน ส่วนมอเตอร์ไฟฟ้ามีประสิทธิภาพสูงกว่ามาก พลังงานส่วนใหญ่จึงไปหมุนล้อได้จริง นี่คือเหตุผลหนึ่งที่ค่าพลังงานต่อกิโลเมตรของรถไฟฟ้าถูกกว่า
@@ -5605,6 +6235,14 @@ $md$),
 - งานวิจัยใหม่ ๆ เช่น **แบตโซเดียมไอออน** (ใช้วัตถุดิบหาง่ายกว่า) และ **แบตโซลิดสเตต** (คาดว่าจะชาร์จเร็วและปลอดภัยขึ้น)
 - **ชีวิตที่สองของแบต** แบตรถที่เสื่อมแล้วนำไปเก็บพลังงานโซลาร์ในบ้านหรืออาคารได้ ก่อนเข้าสู่การรีไซเคิล
 
+:::flow cycle
+เส้นทางชีวิตของแบตเตอรี่รถไฟฟ้า
+- 🏭 | ผลิตแบต | นำลิเทียม นิกเกิล และโลหะอื่นมาประกอบเป็นแบต
+- 🚗 | ใช้ในรถ | วิ่งได้หลายปี ความจุค่อย ๆ ลดลง
+- 🏠 | ชีวิตที่สอง | แบตที่เสื่อมนำไปเก็บไฟโซลาร์ในบ้านหรืออาคาร
+- ♻️ | รีไซเคิล | แยกโลหะมีค่าออกมา ใช้ผลิตแบตก้อนใหม่
+:::
+
 :::think
 ทำไมการรีไซเคิลแบตเตอรี่รถไฟฟ้าจึงสำคัญ ทั้งด้านสิ่งแวดล้อมและเศรษฐกิจ
 ---
@@ -5615,10 +6253,15 @@ $md$),
 ## ชาร์จนานแค่ไหน — คำนวณได้
 **เวลาชาร์จ (ชั่วโมง) ≈ พลังงานที่ต้องเติม (kWh) ÷ กำลังเครื่องชาร์จ (kW)**
 
-| เครื่องชาร์จ | กำลังโดยประมาณ | ที่พบบ่อย |
-| --- | --- | --- |
-| AC ที่บ้าน | 7 kW | ชาร์จข้ามคืน |
-| DC ชาร์จเร็ว | 50–150 kW ขึ้นไป | ปั๊มน้ำมัน ห้าง จุดพักรถ |
+:::diagram compare
+เครื่องชาร์จ 2 แบบที่พบบ่อย
+หัว: 🏠 AC ที่บ้าน | ⚡ DC ชาร์จเร็ว
+- กำลังโดยประมาณ | 7 kW | 50–150 kW ขึ้นไป
+- พบที่ไหน | บ้าน คอนโด ที่ทำงาน | ปั๊มน้ำมัน ห้าง จุดพักรถ
+- ใช้ตอนไหน | ชาร์จข้ามคืน | เติมระหว่างเดินทาง
+:::
+
+:::widget ev-charge
 
 :::think
 แบตเตอรี่ 60 kWh เหลือ 10% ต้องการชาร์จถึง 80%
@@ -5638,6 +6281,19 @@ $md$),
 - **รถไฟฟ้า** ใช้ไฟ 15 kWh × ค่าไฟ 5 บาท = **75 บาท**
 - **รถน้ำมัน** วิ่งได้ 15 กม./ลิตร ใช้ 100 ÷ 15 ≈ 6.7 ลิตร × น้ำมัน 38 บาท ≈ **253 บาท**
 
+:::bars บาท
+ทายก่อน: ขับ 100 กม. รถแบบไหน **จ่ายค่าพลังงานมากที่สุด** และมากกว่ารถไฟฟ้ากี่เท่า?
+- 🔌 รถไฟฟ้า BEV | 75 | ≈ 75 บาท
+- ⛽🔋 ไฮบริด HEV (25 กม./ลิตร) | 152 | ≈ 152 บาท
+- ⛽ รถน้ำมัน (15 กม./ลิตร) | 253 | ≈ 253 บาท
+:::
+
+:::widget ev-cost-race
+
+:::tip
+ตัวเลขทั้งหมดในการ์ดนี้เป็น **ตัวเลขสมมุติโดยประมาณ** (ค่าไฟ 5 บาท/kWh น้ำมัน 38 บาท/ลิตร) ใช้ฝึกคิด ค่าจริงขึ้นกับรุ่นรถ วิธีขับ และราคาพลังงานในวันนั้น
+:::
+
 :::think
 ถ้าขับปีละ 15,000 กม. รถไฟฟ้าประหยัดกว่ารถน้ำมันปีละประมาณเท่าไร (ใช้ตัวเลขข้างบน) และควรนำปัจจัยใดมาคิดเพิ่มก่อนตัดสินใจซื้อจริง
 ---
@@ -5654,6 +6310,17 @@ $md$),
 | เงียบ ออกตัวดี บำรุงรักษาน้อย | ชาร์จนานกว่าเติมน้ำมัน |
 | ใช้ไฟจากพลังงานสะอาดได้ | ต้องจัดการแบตเตอรี่เก่าอย่างถูกวิธี |
 
+:::sort
+เรื่องเล่าแต่ละข้อเป็น **ข้อดี** หรือ **ข้อจำกัด** ของรถไฟฟ้า?
+กลุ่ม: 👍 ข้อดี | ⚠️ ข้อจำกัด
+- ถนนหน้าโรงเรียนฝุ่นน้อยลงเมื่อรถเมล์เปลี่ยนเป็นรถไฟฟ้า => 👍 ข้อดี
+- ไม่ต้องเปลี่ยนน้ำมันเครื่องทุกไม่กี่เดือน => 👍 ข้อดี
+- บ้านติดโซลาร์เซลล์ ชาร์จรถด้วยไฟจากแดดได้ => 👍 ข้อดี
+- ขับไปเที่ยวอำเภอไกล ๆ แล้วหาที่ชาร์จไม่เจอ => ⚠️ ข้อจำกัด
+- แวะชาร์จที่จุดพักรถต้องรอนานกว่าเติมน้ำมัน => ⚠️ ข้อจำกัด
+- แบตเก่าต้องส่งไปจัดการให้ถูกวิธี ทิ้งรวมขยะไม่ได้ => ⚠️ ข้อจำกัด
+:::
+
 :::think
 มีคนบอกว่า "รถไฟฟ้าไม่ได้สะอาดจริง เพราะไฟฟ้ายังผลิตจากโรงไฟฟ้า" นักเรียนเห็นด้วยแค่ไหน
 ---
@@ -5661,22 +6328,47 @@ $md$),
 :::
 
 ## ไม่ใช่แค่รถยนต์
-- **มอเตอร์ไซค์ไฟฟ้า + ตู้สลับแบตเตอรี่** ไรเดอร์เปลี่ยนแบตหมดเป็นแบตเต็มในไม่กี่นาที ไม่ต้องรอชาร์จ
-- **รถเมล์ไฟฟ้า** วิ่งในกรุงเทพฯ และหลายเมือง
-- **เรือโดยสารไฟฟ้า** ในแม่น้ำและคลอง ลดเสียงและควัน
-- **รถตุ๊กตุ๊กไฟฟ้า** สำหรับท่องเที่ยว
+:::diagram hub
+ยานพาหนะไฟฟ้ารอบตัวเรา
+กลาง: 🔌 | ยานพาหนะไฟฟ้า
+- 🛵 | มอเตอร์ไซค์ไฟฟ้า | ไรเดอร์ส่งอาหาร สลับแบตที่ตู้ได้
+- 🚌 | รถเมล์ไฟฟ้า | วิ่งในกรุงเทพฯ และหลายเมือง
+- ⛴️ | เรือโดยสารไฟฟ้า | แม่น้ำและคลอง ลดเสียงและควัน
+- 🛺 | ตุ๊กตุ๊กไฟฟ้า | พานักท่องเที่ยวชมเมือง
+:::
+
+:::flow cycle
+ตู้สลับแบตเตอรี่ทำงานอย่างไร
+- 🪫 | แบตใกล้หมด | ไรเดอร์ดูในแอปว่าตู้ที่ใกล้ที่สุดอยู่ไหน
+- 🏧 | ถึงตู้สลับแบต | สแกนแอป ตู้เปิดช่องรับแบตเก่า
+- 🔋 | หยิบแบตเต็ม | ใช้เวลาไม่กี่นาที ขับต่อได้ทันที
+- 🔌 | ตู้ชาร์จแบตเก่า | ชาร์จจนเต็ม รอไรเดอร์คนต่อไป
+:::
 
 :::example
 ตู้สลับแบตเตอรี่เป็นตัวอย่างการ **แก้ปัญหาข้อจำกัด** ของรถไฟฟ้า ปัญหาคือ "ชาร์จนาน ไรเดอร์เสียเวลาทำงาน" ทางแก้คือ "ไม่ต้องรอชาร์จ แค่สลับแบต" นี่คือการคิดแบบนักออกแบบเทคโนโลยี
 :::
 
 ## เชื่อมโยงวิทย์-คณิต และอาชีพใหม่
-| ศาสตร์ | ใช้ทำอะไรในรถไฟฟ้า |
-| --- | --- |
-| **เคมี** | ปฏิกิริยาในแบตเตอรี่ การพัฒนาวัสดุแบตใหม่ |
-| **ฟิสิกส์** | แม่เหล็กไฟฟ้าในมอเตอร์ พลังงานและงาน |
-| **คณิตศาสตร์** | คำนวณระยะทาง เวลาชาร์จ ค่าใช้จ่าย จุดคุ้มทุน |
-| **วิทยาการคอมพิวเตอร์** | ซอฟต์แวร์จัดการแบต ระบบช่วยขับขี่ อัปเดตผ่านอินเทอร์เน็ต |
+:::diagram hub
+รถไฟฟ้า 1 คัน ใช้ความรู้หลายศาสตร์
+กลาง: 🚗 | รถยนต์ไฟฟ้า
+- 🧪 | เคมี | ปฏิกิริยาในแบต วัสดุแบตใหม่
+- 🧲 | ฟิสิกส์ | แม่เหล็กไฟฟ้าในมอเตอร์
+- ➗ | คณิตศาสตร์ | ระยะทาง เวลาชาร์จ ค่าใช้จ่าย
+- 💻 | วิทยาการคอมพิวเตอร์ | ซอฟต์แวร์คุมแบต ระบบช่วยขับ
+:::
+
+:::sort
+งานแต่ละอย่างใช้ความรู้ศาสตร์ไหนเป็นหลัก?
+กลุ่ม: 🧪 เคมี | 🧲 ฟิสิกส์ | ➗ คณิตศาสตร์ | 💻 วิทยาการคอมพิวเตอร์
+- ทดลองหาวัสดุใหม่ให้แบตเก็บไฟได้มากขึ้น => 🧪 เคมี
+- ออกแบบขดลวดและแม่เหล็กให้มอเตอร์แรงขึ้น => 🧲 ฟิสิกส์
+- หาว่าต้องขับกี่ปีค่าน้ำมันที่ประหยัดได้จึงคุ้มราคารถ => ➗ คณิตศาสตร์
+- เขียนโปรแกรมเตือนคนขับเมื่อแบตเหลือน้อย => 💻 วิทยาการคอมพิวเตอร์
+- คำนวณว่าแบต 60 kWh วิ่งได้กี่กิโลเมตร => ➗ คณิตศาสตร์
+- อัปเดตระบบช่วยจอดรถผ่านอินเทอร์เน็ต => 💻 วิทยาการคอมพิวเตอร์
+:::
 
 อาชีพที่เกิดใหม่: ช่างซ่อมรถไฟฟ้า วิศวกรแบตเตอรี่ ผู้ติดตั้งสถานีชาร์จ นักพัฒนาซอฟต์แวร์ยานยนต์
 
@@ -6763,10 +7455,10 @@ from (values
    '[{"criterion":"ระบุลักษณะเทคโนโลยีแต่ละช่วงได้ถูกต้อง","points":1},{"criterion":"วิเคราะห์ปัจจัยการเปลี่ยนแปลงได้สมเหตุสมผล","points":1},{"criterion":"คาดการณ์อนาคตได้มีเหตุผล","points":1}]',
    '{"columns": ["ช่วงเวลา", "ลักษณะเทคโนโลยี", "ปัจจัยที่ทำให้เปลี่ยน"], "rows": 3, "rowLabels": ["🕰️ อดีต", "📱 ปัจจุบัน", "🚀 อนาคต"], "hints": ["", "ช่วงนี้ใช้อะไร หน้าตาแบบไหน ทำอะไรได้ (ช่องอนาคต = คาดว่าจะเป็นอย่างไร)", "แตะคำปัจจัยด้านล่าง แล้วอธิบายสั้น ๆ ว่าทำไม เช่น คนอยาก… / มีความรู้เรื่อง…"], "chips": [[], [], ["ความต้องการของมนุษย์", "ความรู้วิทยาศาสตร์", "คณิตศาสตร์", "เศรษฐกิจ", "สังคม", "นโยบายรัฐ"]], "steps": ["เลือกเทคโนโลยีการสื่อสาร 1 อย่าง", "เขียนลักษณะของเทคโนโลยีแต่ละช่วง อดีต → ปัจจุบัน → อนาคต", "บอกปัจจัยที่ทำให้เปลี่ยน (แตะคำปัจจัยช่วยได้) แล้วอธิบายสั้น ๆ"], "topic": {"label": "เทคโนโลยีการสื่อสารที่เลือก", "hint": "พิมพ์เอง หรือแตะเลือกด้านล่าง", "choices": ["📞 โทรศัพท์", "✉️ การส่งข้อความ", "📺 การดูวิดีโอ/ทีวี", "📷 การถ่ายและแชร์รูป", "💸 การโอน/จ่ายเงิน", "🎮 การเล่นเกมกับเพื่อน"]}, "example": {"topic": "🗺️ การดูแผนที่และนำทาง", "rows": [["🕰️ อดีต", "แผนที่กระดาษ ต้องถามทางคนแถวนั้น ไม่รู้ว่ารถติดตรงไหน", "ยังไม่มีอินเทอร์เน็ตบนมือถือ"], ["📱 ปัจจุบัน", "แอปนำทางบนมือถือ บอกเส้นทางและรถติดแบบสด", "ความรู้วิทยาศาสตร์: GPS + เน็ต 4G/5G · ความต้องการของมนุษย์: อยากไปถึงเร็ว"], ["🚀 อนาคต", "รถไร้คนขับพาไปเอง คุยกับไฟจราจรและรถคันอื่นได้", "ความรู้วิทยาศาสตร์: 5G หน่วงต่ำ + AI · สังคม: ลดอุบัติเหตุ"]]}}', 1),
   (3, 'กิจกรรม 1.2 ยากแค่ไหนกว่าจะได้ใช้รถยนต์',
-   'เปรียบเทียบรถยนต์ไฟฟ้า 2 ประเภท (เช่น HEV กับ BEV) ด้านแหล่งพลังงาน ข้อดี ข้อจำกัด และคำนวณค่าใช้จ่ายพลังงานต่อ 100 กิโลเมตรอย่างง่าย',
+   'เลือกรถ 2 ประเภทมาเปรียบเทียบ ด้าน **แหล่งพลังงาน ข้อดี ข้อจำกัด** และ **คำนวณค่าพลังงานต่อ 100 กิโลเมตร** อย่างง่าย (ทำตาม 3 ขั้นด้านล่าง ไม่แน่ใจกด "ดูตัวอย่าง" ได้ · กรอกครบทุกช่องจึงส่งได้)',
    'table', 3, 'work',
    '[{"criterion":"เปรียบเทียบได้ถูกต้องครบทุกหัวข้อ","points":2},{"criterion":"คำนวณค่าใช้จ่ายได้ถูกต้อง","points":1}]',
-   '{"columns":["หัวข้อ","ประเภทที่ 1","ประเภทที่ 2"],"rows":4}', 1),
+   '{"columns": ["หัวข้อ", "ประเภทที่ 1", "ประเภทที่ 2"], "rows": 4, "rowLabels": ["⚡ แหล่งพลังงาน", "👍 ข้อดี", "⚠️ ข้อจำกัด", "💰 ค่าพลังงานต่อ 100 กม. (แสดงวิธีคิด)"], "hints": ["", "รถคันแรกในคู่ที่เลือก เช่น ใช้… / ข้อดีคือ… / ค่าพลังงาน = … × … = … บาท", "รถคันที่สองในคู่ที่เลือก เช่น ใช้… / ข้อจำกัดคือ… / ค่าพลังงาน = … × … = … บาท"], "chips": [[], ["เครื่องยนต์ + มอเตอร์", "แบตเตอรี่ + มอเตอร์", "ไฮโดรเจน", "ไม่มีไอเสีย", "ประหยัดน้ำมัน", "ชาร์จนาน", "สถานีชาร์จน้อย", "ราคารถสูง", "kWh × ค่าไฟ", "ลิตร × ราคาน้ำมัน"], ["เครื่องยนต์ + มอเตอร์", "แบตเตอรี่ + มอเตอร์", "ไฮโดรเจน", "ไม่มีไอเสีย", "ประหยัดน้ำมัน", "ชาร์จนาน", "สถานีชาร์จน้อย", "ราคารถสูง", "kWh × ค่าไฟ", "ลิตร × ราคาน้ำมัน"]], "steps": ["เลือกรถ 2 ประเภทที่จะเปรียบเทียบ (ประเภทที่ 1 กับ ประเภทที่ 2)", "เขียนแหล่งพลังงาน ข้อดี และข้อจำกัดของแต่ละประเภท (แตะคำช่วยได้)", "คำนวณค่าพลังงานต่อ 100 กม. ใช้ค่าไฟ 5 บาท/kWh น้ำมัน 38 บาท/ลิตร แสดงวิธีคิด"], "topic": {"label": "คู่รถที่เลือกเปรียบเทียบ (ประเภทที่ 1 กับ ประเภทที่ 2)", "hint": "พิมพ์เอง หรือแตะเลือกด้านล่าง", "choices": ["⛽🔋 HEV กับ 🔋 BEV", "🔌⛽ PHEV กับ 🔋 BEV", "⛽🔋 HEV กับ 🔌⛽ PHEV", "🔋 BEV กับ 💧 FCEV", "⛽ รถน้ำมัน กับ 🔋 BEV"]}, "example": {"topic": "🛵 มอเตอร์ไซค์น้ำมัน กับ มอเตอร์ไซค์ไฟฟ้า", "rows": [["⚡ แหล่งพลังงาน", "น้ำมันเบนซิน เครื่องยนต์หมุนล้อ", "แบตเตอรี่ + มอเตอร์ ชาร์จหรือสลับแบตที่ตู้"], ["👍 ข้อดี", "เติมน้ำมันไม่กี่นาที ปั๊มมีทุกที่", "เงียบ ไม่มีควัน ค่าพลังงานถูก"], ["⚠️ ข้อจำกัด", "มีควันและเสียงดัง ค่าน้ำมันแพงกว่า", "วิ่งได้ระยะสั้นกว่า ต้องหาที่ชาร์จหรือตู้สลับแบต"], ["💰 ค่าพลังงานต่อ 100 กม. (แสดงวิธีคิด)", "วิ่งได้ 40 กม./ลิตร → 100 ÷ 40 = 2.5 ลิตร × 38 = 95 บาท", "ใช้ไฟ 3 kWh × 5 บาท = 15 บาท"]]}}', 1),
   (4, 'ใบงานวิเคราะห์ระบบส่งของ',
    'เลือกบริการส่งของ 1 แบบ (เช่น ส่งพัสดุ ส่งอาหาร) วิเคราะห์ขั้นตอนตั้งแต่รับของจนถึงผู้รับ และระบุเทคโนโลยีที่ใช้ในแต่ละขั้น',
    'table', 3, 'work',
@@ -7125,13 +7817,15 @@ on conflict (session_no) do update
 update public.dbq_lessons l set game_key = v.game_key
 from (values
   (1, 'memory-match'),
-  (2, 'db-terms-match')
+  (2, 'db-terms-match'),
+  (3, 'data-hierarchy-match')
 ) as v(session_no, game_key)
 where l.session_no = v.session_no;
 
 insert into public.dbq_assignments (item_id, session_no, title, max_score, type, sort_order) values
   ('ws-s01', 1, 'ใบงานที่ 1: ข้อมูลหรือสารสนเทศรอบตัวฉัน', 5, 'text', 1),
-  ('ws-s02', 2, 'ใบงานที่ 2: ออกแบบตารางจากชีวิตจริง', 5, 'text', 2)
+  ('ws-s02', 2, 'ใบงานที่ 2: ออกแบบตารางจากชีวิตจริง', 5, 'text', 2),
+  ('ws-s03', 3, 'ใบงานที่ 3: ไล่ลำดับชั้นข้อมูลจากระบบจริง', 5, 'text', 3)
 on conflict (item_id) do update
   set session_no = excluded.session_no, title = excluded.title, max_score = excluded.max_score,
       type = excluded.type, sort_order = excluded.sort_order;
@@ -7174,7 +7868,29 @@ insert into public.dbq_answer_keys (item_id, item_type, grade_type, unit_no, ses
   ('s02-w1', 'wrapup', 'fill', 1, 2, '{"accept":["3","3 ระเบียน","3ระเบียน"]}'::jsonb, 'ระเบียน = แถว ตารางนี้มีการยืม 3 แถว (B001–B003) ส่วน 5 คอลัมน์คือเขตข้อมูล', 'นับแถว ไม่ใช่คอลัมน์', null, 'ดักคนที่ตอบ 5 หรือ 15'),
   ('s02-w2', 'wrapup', 'mcq', 1, 2, '{"choice":1}'::jsonb, 'นักเรียนรหัส 50012 ยืมไปแล้ว 2 ครั้ง (B001 และ B003) รหัสนักเรียนจึงซ้ำในตารางนี้ คีย์หลักต้องไม่ซ้ำ จึงใช้ "รหัสการยืม" แทน', 'ดูในตารางว่ามีรหัสนักเรียนไหนโผล่มากกว่า 1 ครั้งไหม', null, 'จุดสำคัญ: รหัสนักเรียนเป็นคีย์หลักของตารางนักเรียนได้ แต่ไม่ใช่ของตารางการยืม คีย์ขึ้นกับว่าตารางเก็บเรื่องอะไร'),
   ('s02-w3', 'wrapup', 'classify', 1, 2, '{"pairs":{"w3-a":"fld","w3-b":"rec","w3-c":"fld","w3-d":"rec"}}'::jsonb, 'คอลัมน์ (หมายเลขร่ม, สถานะ) คือเขตข้อมูล ส่วนข้อมูลทั้งแถวของการยืม 1 ครั้งคือระเบียน', 'คอลัมน์ = คุณสมบัติ 1 อย่าง · แถว = เรื่อง 1 เรื่อง', null, ''),
-  ('s02-w4', 'wrapup', 'mcq', 1, 2, '{"choice":2}'::jsonb, 'การถามคำถามเพื่อดึงข้อมูลที่ตรงเงื่อนไขออกมาจากฐานข้อมูล (สถานะ = ยังไม่คืน) คือการสืบค้น (Query)', 'เราไม่ได้เพิ่ม ลบ หรือเปลี่ยนโครงสร้างอะไรเลย แค่ "ถาม"', null, 'ปูไปหน่วย 6 ได้: คำถามนี้เขียนเป็น SQL ว่า SELECT ... WHERE สถานะ = ''ยังไม่คืน''')
+  ('s02-w4', 'wrapup', 'mcq', 1, 2, '{"choice":2}'::jsonb, 'การถามคำถามเพื่อดึงข้อมูลที่ตรงเงื่อนไขออกมาจากฐานข้อมูล (สถานะ = ยังไม่คืน) คือการสืบค้น (Query)', 'เราไม่ได้เพิ่ม ลบ หรือเปลี่ยนโครงสร้างอะไรเลย แค่ "ถาม"', null, 'ปูไปหน่วย 6 ได้: คำถามนี้เขียนเป็น SQL ว่า SELECT ... WHERE สถานะ = ''ยังไม่คืน'''),
+  ('s03-c1-q', 'check', 'mcq', 2, 3, '{"choice":2}'::jsonb, '1 ไบต์ = 8 บิต เรียงกัน เช่น 01000001 (ตัว A) ใช้แทนอักขระ 1 ตัว', 'นับสวิตช์ในสื่อ "8 บิต = 1 ไบต์" ดูอีกครั้ง', null, 'ถ้าตอบ 2 บิต ให้แยกว่า "บิต 1 ตัวมี 2 ค่า (0/1)" ไม่ใช่ "1 ไบต์มี 2 บิต"'),
+  ('s03-c2-q', 'check', 'classify', 2, 3, '{"pairs":{"i-1":"byte","i-2":"fld","i-3":"rec","i-4":"fld","i-5":"byte"}}'::jsonb, 'อักขระ 1 ตัว (Z, 7) = 1 ไบต์ · ข้อมูล 1 อย่างที่มีความหมาย (ชื่อเล่น เบอร์โทร) = เขตข้อมูล · ข้อมูลครบทุกช่องของนักเรียน 1 คน = ระเบียน', 'ตัวเดียว = ไบต์ · ข้อมูล 1 อย่าง = เขตข้อมูล · ทุกช่องของ 1 คน = ระเบียน', null, 'เบอร์โทรมีตัวเลขหลายตัวแต่เป็นข้อมูลเรื่องเดียว จึงเป็นเขตข้อมูล ไม่ใช่ไบต์'),
+  ('s03-c3-q', 'check', 'mcq', 2, 3, '{"choice":3}'::jsonb, 'แฟ้มข้อมูลหลายแฟ้มที่เกี่ยวข้องกัน (นักเรียน วิชา คะแนน) รวมกันเป็นฐานข้อมูล', 'ชั้นที่ใหญ่ที่สุดในลำดับชั้นของข้อมูลคืออะไร', null, 'เน้นคำว่า "เกี่ยวข้องกัน" แฟ้มคะแนนอ้างถึงทั้งนักเรียนและวิชา'),
+  ('s03-c4-q', 'check', 'order', 2, 3, '{"order":["h-bit","h-byte","h-fld","h-rec","h-file","h-db"]}'::jsonb, 'บิต → ไบต์ → เขตข้อมูล → ระเบียน → แฟ้มข้อมูล → ฐานข้อมูล ชั้นที่ใหญ่กว่าเกิดจากชั้นที่เล็กกว่าหลายชิ้นรวมกัน', 'เริ่มจาก 0/1 แล้วถามว่า "หลายชิ้นของสิ่งนี้รวมกันได้อะไร"', null, 'จุดที่สลับบ่อย: เขตข้อมูลกับระเบียน และแฟ้มข้อมูลกับฐานข้อมูล'),
+  ('s03-p1', 'practice', 'match', 2, 3, '{"pairs":{"bit":"m-b","byte":"m-d","fld":"m-e","rec":"m-c","file":"m-a"}}'::jsonb, 'บิต = 0/1 · ไบต์ = 8 บิตแทนอักขระ 1 ตัว · เขตข้อมูล = อักขระรวมกันมีความหมาย · ระเบียน = เขตข้อมูลของสิ่งเดียวกัน · แฟ้มข้อมูล = ระเบียนเรื่องเดียวกันรวมกัน', 'เริ่มจากคู่ที่มั่นใจที่สุด เช่น บิตกับ 0/1 ก่อน', null, ''),
+  ('s03-p2', 'practice', 'fill', 2, 3, '{"accept":["40","40 บิต","40บิต","40 bit","40 bits"]}'::jsonb, 'HELLO มี 5 ตัวอักษร = 5 ไบต์ และ 1 ไบต์ = 8 บิต จึงได้ 5 × 8 = 40 บิต', 'นับตัวอักษรก่อน แล้วคูณด้วย 8', null, 'ดักคนที่ตอบ 5 (ตอบเป็นไบต์) หรือ 13 (5 + 8)'),
+  ('s03-p3', 'practice', 'mcq', 2, 3, '{"choice":2}'::jsonb, 'หนังสือ 1 เล่ม = 1 ระเบียน เมื่อรวมระเบียนหนังสือทุกเล่ม (เรื่องเดียวกัน) เป็นตารางเดียว จึงเป็นแฟ้มข้อมูล', '"ทุกเล่ม" รวมกันเป็นตาราง ใหญ่กว่าระเบียน 1 แถว', null, 'ถ้าตอบระเบียน ให้ถามว่าหนังสือ 1 เล่มกับหนังสือทุกเล่มต่างกันอย่างไร'),
+  ('ws-s03', 'worksheet', 'rubric', 2, 3, '{"sample":"ระบบ: ร้านชานม\n1) ตาราง (แฟ้มข้อมูล): สมาชิก · เขตข้อมูล: รหัสสมาชิก, ชื่อเล่น, เบอร์โทร, แต้มสะสม\n2) ระเบียน: (M001, Mew, 0812345678, 7) (M002, Oat, 0898765432, 2) (M003, Praew, 0861112222, 10)\n3) ข้อมูลที่เลือก: M001 (เขตข้อมูลรหัสสมาชิก ระเบียนที่ 1) มี 4 อักขระ = 4 ไบต์ = 4 × 8 = 32 บิต\n4) แฟ้มอื่น: แฟ้มเมนู (ชื่อเมนู ราคา) · แฟ้มการซื้อ (สมาชิกคนไหนซื้อเมนูอะไร วันไหน) เชื่อมกับแฟ้มสมาชิกด้วยรหัสสมาชิก\n5) คีย์หลัก: รหัสสมาชิก เพราะร้านออกให้ใหม่ทุกครั้งที่สมัคร ไม่ซ้ำ"}'::jsonb, 'คำตอบที่ดีไล่ลำดับชั้นได้ครบ: ตาราง = แฟ้มข้อมูล มีเขตข้อมูลและระเบียนที่เข้ากับระบบ นับไบต์/บิตของข้อมูล 1 ช่องถูกต้องพร้อมวิธีคิด และบอกแฟ้มอื่นที่เกี่ยวข้องกันจนเป็นฐานข้อมูล', '', '[{"criterion":"ตั้งชื่อตาราง (แฟ้มข้อมูล) และเขตข้อมูลอย่างน้อย 3 เขตข้อมูลที่เหมาะกับระบบ","points":1},{"criterion":"ตัวอย่างระเบียน 3 ระเบียน กรอกครบทุกเขตข้อมูล","points":1},{"criterion":"นับอักขระ ไบต์ และบิตของข้อมูลที่เลือกได้ถูกต้อง พร้อมวิธีคิด","points":1},{"criterion":"บอกแฟ้มข้อมูลอื่นอย่างน้อย 2 แฟ้มที่เกี่ยวข้องกับตารางของเรา (รวมเป็นฐานข้อมูลได้)","points":1},{"criterion":"เลือกคีย์หลักที่ไม่ซ้ำ และอธิบายเหตุผลได้","points":1}]'::jsonb, 'ถ้านักเรียนเลือกช่องภาษาไทย ให้รับวิธีคิดแบบ 1 อักขระ = 1 ไบต์ตามบทเรียน (หรือ 3 ไบต์ถ้าอ้าง UTF-8 ถูกต้อง) · จุดที่มักผิด: บอกแฟ้มอื่นที่ไม่เกี่ยวกับระบบ หรือลืมคูณ 8'),
+  ('s03-q1', 'quiz', 'mcq', 2, 3, '{"choice":1}'::jsonb, 'บิตเป็นหน่วยเล็กที่สุด มีค่า 0 หรือ 1', '', null, ''),
+  ('s03-q2', 'quiz', 'mcq', 2, 3, '{"choice":1}'::jsonb, 'บิตมี 2 สถานะ คือ 0 (ไม่มีไฟ) กับ 1 (มีไฟ)', '', null, ''),
+  ('s03-q3', 'quiz', 'fill', 2, 3, '{"accept":["4","4 ไบต์","4ไบต์","4 byte","4 bytes"]}'::jsonb, 'D A T A = 4 อักขระ = 4 ไบต์', '', null, 'ดักคนที่ตอบ 32 (ตอบเป็นบิต)'),
+  ('s03-q4', 'quiz', 'fill', 2, 3, '{"accept":["24","24 บิต","24บิต","24 bit","24 bits"]}'::jsonb, '1 ไบต์ = 8 บิต → 3 × 8 = 24 บิต', '', null, 'ดักคนที่ตอบ 11 (3 + 8)'),
+  ('s03-q5', 'quiz', 'mcq', 2, 3, '{"choice":1}'::jsonb, 'รหัสนักเรียนเป็นข้อมูล 1 อย่าง (1 ช่อง) จึงเป็นเขตข้อมูล แม้จะประกอบด้วยตัวเลขหลายตัว', '', null, 'จุดที่ผิดบ่อย: ตอบไบต์เพราะเห็นเป็นตัวเลข'),
+  ('s03-q6', 'quiz', 'mcq', 2, 3, '{"choice":1}'::jsonb, 'ข้อมูลครบทุกช่องของสิ่งเดียว (หนังสือ 1 เล่ม) = 1 แถว = ระเบียน', '', null, ''),
+  ('s03-q7', 'quiz', 'mcq', 2, 3, '{"choice":2}'::jsonb, 'ระเบียนนักเรียนทุกคน (เรื่องเดียวกัน) รวมเป็นตารางเดียว = แฟ้มข้อมูล', '', null, ''),
+  ('s03-q8', 'quiz', 'multi', 2, 3, '{"choices":[0,2]}'::jsonb, 'ฐานข้อมูลคือแฟ้มข้อมูลหลายแฟ้มที่เกี่ยวข้องกัน (ห้องสมุด โรงพยาบาล) ส่วนชื่อเล่น 1 คนเป็นเขตข้อมูล และตัวอักษร 1 ตัวเป็นไบต์', '', null, 'ต้องเลือกครบทั้ง 2 ข้อจึงได้คะแนน'),
+  ('s03-q9', 'quiz', 'order', 2, 3, '{"order":["o-db","o-file","o-rec","o-fld"]}'::jsonb, 'ใหญ่ → เล็ก: ฐานข้อมูล → แฟ้มข้อมูล → ระเบียน → เขตข้อมูล', '', null, 'ข้อนี้กลับทิศจากในบทเรียน (เล็ก → ใหญ่) อ่านโจทย์ให้ดี'),
+  ('s03-q10', 'quiz', 'mcq', 2, 3, '{"choice":2}'::jsonb, '4 MB × 500 = 2,000 MB และ 1,000 MB ≈ 1 GB จึงประมาณ 2 GB', '', null, ''),
+  ('s03-w1', 'wrapup', 'fill', 2, 3, '{"accept":["3","3 ไบต์","3ไบต์","3 byte","3 bytes"]}'::jsonb, 'C01 มี 3 อักขระ (C, 0, 1) อักขระ 1 ตัว = 1 ไบต์ จึงใช้ 3 ไบต์ (= 24 บิต)', 'นับทีละตัว: C … 0 … 1', null, 'ดักคนที่ตอบ 24 (ตอบเป็นบิต)'),
+  ('s03-w2', 'wrapup', 'mcq', 2, 3, '{"choice":1}'::jsonb, 'ข้อมูลครบทุกช่องของสมาชิก 1 คน (1 แถว) คือระเบียน', 'ทั้งแถวของ 1 คน', null, ''),
+  ('s03-w3', 'wrapup', 'classify', 2, 3, '{"pairs":{"w3-a":"fld","w3-b":"file","w3-c":"db","w3-d":"fld"}}'::jsonb, 'ชื่อเล่นและเบอร์โทรเป็นข้อมูล 1 ช่อง = เขตข้อมูล · ทั้งตารางสมาชิก = แฟ้มข้อมูล · 3 แฟ้มที่เกี่ยวข้องกันรวมกัน = ฐานข้อมูลของร้าน', '1 ช่อง / ทั้งตาราง / หลายตารางรวมกัน', null, 'ชวนสังเกต: ชื่อเล่น Fah ซ้ำกัน 2 คน จึงต้องมีรหัสสมาชิกเป็นคีย์หลัก (ทบทวนคาบ 2)'),
+  ('s03-w4', 'wrapup', 'mcq', 2, 3, '{"choice":2}'::jsonb, '3 MB × 1,000 = 3,000 MB และ 1,000 MB ≈ 1 GB จึงประมาณ 3 GB', 'คูณก่อน แล้วเลื่อนหน่วยขึ้น 1 ขั้นทุก ๆ 1,000', null, 'ใช้ค่าประมาณ 1,000 ตามบทเรียน ถ้านักเรียนถามเรื่อง 1,024 ให้บอกว่าคำตอบยังเป็นราว 3 GB เหมือนเดิม')
 on conflict (item_id) do update
   set item_type = excluded.item_type, grade_type = excluded.grade_type, unit_no = excluded.unit_no,
       session_no = excluded.session_no, answer = excluded.answer, explanation = excluded.explanation,
@@ -7182,6 +7898,7 @@ on conflict (item_id) do update
 
 -- สำรับเกม <- supabase/dbq_games/*.json
 insert into public.dbq_game_decks (game_key, config) values
+  ('data-hierarchy-match', '{"title":"🪜 Memory Match: ลำดับชั้นของข้อมูล","instructions":"เปิดไพ่ทีละ 2 ใบ หาคู่ชั้นของข้อมูลกับความหมายให้ครบ 6 คู่ ไม่จำกัดเวลา ยิ่งจบเร็วยิ่งได้คะแนนสูง เปิดผิดไม่หักคะแนน","time_limit_sec":150,"pairs":[{"id":"bit","term":"บิต (Bit)","meaning":"0 หรือ 1 หน่วยข้อมูลที่เล็กที่สุด"},{"id":"byte","term":"ไบต์ (Byte)","meaning":"8 บิต ใช้แทนอักขระ 1 ตัว"},{"id":"fld","term":"เขตข้อมูล (Field)","meaning":"อักขระหลายตัวรวมกันมีความหมาย เช่น ชื่อ"},{"id":"rec","term":"ระเบียน (Record)","meaning":"เขตข้อมูลทุกช่องของ 1 สิ่ง (1 แถว)"},{"id":"file","term":"แฟ้มข้อมูล (File)","meaning":"ระเบียนเรื่องเดียวกันหลายแถว (1 ตาราง)"},{"id":"db","term":"ฐานข้อมูล (Database)","meaning":"แฟ้มข้อมูลหลายแฟ้มที่เกี่ยวข้องกัน"}]}'::jsonb),
   ('db-terms-match', '{"title":"🗂️ Memory Match: ศัพท์ฐานข้อมูล","instructions":"เปิดไพ่ทีละ 2 ใบ หาคู่ศัพท์ฐานข้อมูลกับความหมายให้ครบ 6 คู่ ไม่จำกัดเวลา ยิ่งจบเร็วยิ่งได้คะแนนสูง เปิดผิดไม่หักคะแนน","time_limit_sec":150,"pairs":[{"id":"db","term":"ฐานข้อมูล (Database)","meaning":"ที่เก็บข้อมูลที่เกี่ยวข้องกันอย่างเป็นระเบียบ"},{"id":"table","term":"ตาราง (Table)","meaning":"ที่เก็บข้อมูลเรื่องเดียว เป็นแถวและคอลัมน์"},{"id":"rec","term":"ระเบียน (Record)","meaning":"ข้อมูล 1 แถวของสิ่งหนึ่งสิ่ง"},{"id":"fld","term":"เขตข้อมูล (Field)","meaning":"คอลัมน์ที่เก็บคุณสมบัติ 1 อย่าง"},{"id":"pk","term":"คีย์หลัก (Primary Key)","meaning":"ค่าไม่ซ้ำและไม่ว่าง ใช้ระบุแต่ละระเบียน"},{"id":"query","term":"การสืบค้น (Query)","meaning":"การถามคำถามเพื่อดึงข้อมูลจากฐานข้อมูล"}]}'::jsonb),
   ('memory-match', '{"title":"🃏 Memory Match","instructions":"เปิดไพ่ทีละ 2 ใบ หาคู่คำศัพท์กับความหมายให้ครบ 8 คู่ ไม่จำกัดเวลา ยิ่งจบเร็วยิ่งได้คะแนนสูง เปิดผิดไม่หักคะแนน","time_limit_sec":180,"pairs":[{"id":"data","term":"ข้อมูล (Data)","meaning":"ข้อเท็จจริงดิบที่ยังไม่ผ่านการประมวลผล"},{"id":"info","term":"สารสนเทศ (Information)","meaning":"ข้อมูลที่ประมวลผลแล้ว นำไปใช้ตัดสินใจได้"},{"id":"hw","term":"ฮาร์ดแวร์ (Hardware)","meaning":"ส่วนของคอมพิวเตอร์ที่จับต้องได้"},{"id":"sw","term":"ซอฟต์แวร์ (Software)","meaning":"ชุดคำสั่งที่สั่งให้ฮาร์ดแวร์ทำงาน"},{"id":"people","term":"บุคลากร (Peopleware)","meaning":"คนที่ใช้งานและดูแลระบบ"},{"id":"server","term":"เครื่องแม่ข่าย (Server)","meaning":"รับคำขอแล้วค้นข้อมูลส่งกลับไปให้"},{"id":"client","term":"เครื่องลูกข่าย (Client)","meaning":"เครื่องของผู้ใช้ที่ส่งคำขอไปขอข้อมูล"},{"id":"cloud","term":"คลาวด์ (Cloud)","meaning":"ใช้เครื่องแม่ข่ายของผู้ให้บริการผ่านอินเทอร์เน็ต"}]}'::jsonb)
 on conflict (game_key) do update set config = excluded.config, updated_at = now();

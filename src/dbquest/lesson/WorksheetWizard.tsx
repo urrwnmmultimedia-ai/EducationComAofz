@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CircleCheck, KeyRound, Plus, X } from 'lucide-react'
-import { addField, missingParts, pageMissing, pkHasDuplicates, removeField, sheetPages, type TableSheet, type TableSheetConfig } from './tableSheetModel'
+import { addField, missingParts, pageMissing, pickedValue, pkHasDuplicates, removeField, sheetPages, type TableSheet, type TableSheetConfig } from './tableSheetModel'
 
 // ใบงานตารางแบบทีละหน้า (คาบแบบใหม่): เลือกระบบ → ตาราง/เขตข้อมูล → ระเบียน → คีย์หลัก → สืบค้น → ตรวจทานแล้วส่ง
 // เก็บรูปแบบเดียวกับ TableWorksheetEditor (serializeSheet) ครูตรวจหน้าเดิมได้
@@ -281,6 +281,86 @@ export function WorksheetWizard({
             </>
           )}
 
+          {page.id === 'hierarchy' && (
+            <>
+              <p>
+                แตะเลือก <strong>ข้อมูล 1 ช่อง</strong> จากระเบียนของเรา (แนะนำช่องที่เป็นตัวอักษรอังกฤษหรือตัวเลข เช่น รหัส) แล้วไล่ดูว่าช่องนั้นอยู่ชั้นไหนบ้าง
+              </p>
+              <div className="overflow-x-auto rounded-2xl ring-1 ring-dq-100 dark:ring-dq-800">
+                <table className="w-full border-collapse text-left text-base">
+                  <thead className="bg-dq-100 text-dq-900 dark:bg-dq-800 dark:text-white">
+                    <tr>
+                      {named.map(({ f, i }) => (
+                        <th key={i} className="px-3 py-2 font-display font-medium whitespace-nowrap">
+                          {f}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sheet.rows.map((row, r) => (
+                      <tr key={r}>
+                        {named.map(({ i }) => {
+                          const on = sheet.pick?.[0] === r && sheet.pick?.[1] === i
+                          return (
+                            <td key={i} className="border-t border-dq-100 p-1 dark:border-dq-800">
+                              <button
+                                type="button"
+                                disabled={disabled || !row[i]?.trim()}
+                                aria-pressed={on}
+                                onClick={() => set({ pick: on ? null : [r, i] })}
+                                className={`tq-press w-full rounded-lg px-2 py-1.5 text-left ${on ? 'bg-xp-400 text-ink shadow-[0_3px_0_var(--color-xp-600)]' : 'hover:bg-dq-50 dark:hover:bg-dq-800'}`}
+                              >
+                                {row[i] || <span className="text-slate-400">…</span>}
+                              </button>
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {sheet.pick && pickedValue(sheet) && (
+                <ol className="grid gap-2 text-base sm:grid-cols-2">
+                  <li className="rounded-2xl bg-dq-50 p-3 dark:bg-dq-950">
+                    🏷️ <b>เขตข้อมูล:</b> {sheet.fields[sheet.pick[1]]} = “{pickedValue(sheet)}”
+                  </li>
+                  <li className="rounded-2xl bg-dq-50 p-3 dark:bg-dq-950">
+                    ➡️ <b>ระเบียน:</b> ระเบียนที่ {sheet.pick[0] + 1} ของตาราง
+                  </li>
+                  <li className="rounded-2xl bg-dq-50 p-3 dark:bg-dq-950">
+                    📁 <b>แฟ้มข้อมูล:</b> ตาราง{sheet.table.trim() || '…'}
+                  </li>
+                  <li className="rounded-2xl bg-dq-50 p-3 dark:bg-dq-950">
+                    🗄️ <b>ฐานข้อมูล:</b> ระบบ{sheet.system.trim() || '…'}
+                  </li>
+                </ol>
+              )}
+              <Field label="ข้อมูลที่เลือกมีกี่อักขระ = กี่ไบต์ = กี่บิต (แสดงวิธีคิด)" hint="คิดแบบในบทเรียน: อักษรอังกฤษหรือตัวเลข 1 ตัว = 1 ไบต์ = 8 บิต">
+                <input
+                  className={`${input} ${tone(sheet.bytes)}`}
+                  maxLength={200}
+                  disabled={disabled}
+                  placeholder="เช่น M001 มี 4 อักขระ = 4 ไบต์ = 4 × 8 = 32 บิต"
+                  value={sheet.bytes}
+                  onChange={(e) => set({ bytes: e.target.value })}
+                />
+              </Field>
+              <Field label="ฐานข้อมูลของระบบนี้ควรมีแฟ้มข้อมูล (ตาราง) อื่นอะไรอีก อย่างน้อย 2 แฟ้ม และเกี่ยวข้องกับตารางของเราอย่างไร">
+                <textarea
+                  className={`${input} ${tone(sheet.files)} min-h-24`}
+                  maxLength={600}
+                  disabled={disabled}
+                  placeholder="เช่น แฟ้มเมนู (เก็บชื่อเมนูและราคา) · แฟ้มการซื้อ (เก็บว่าสมาชิกคนไหนซื้อเมนูอะไร)"
+                  value={sheet.files}
+                  onChange={(e) => set({ files: e.target.value })}
+                />
+              </Field>
+              <Tip>บิต → ไบต์ → เขตข้อมูล → ระเบียน → แฟ้มข้อมูล → ฐานข้อมูล: ชั้นใหญ่เกิดจากชั้นเล็กหลายชิ้นรวมกัน</Tip>
+            </>
+          )}
+
           {page.id === 'pk' && (
             <>
               <p>
@@ -368,6 +448,13 @@ export function WorksheetWizard({
                 <p className="whitespace-pre-wrap">
                   <span className="text-slate-500 dark:text-dq-300">🔍 {sheet.query || '(ยังไม่มีคำถาม)'}</span>
                   <br />→ {sheet.queryResult || '-'}
+                </p>
+              )}
+              {cfg.hierarchy && (
+                <p className="whitespace-pre-wrap">
+                  <span className="text-slate-500 dark:text-dq-300">🪜 ข้อมูลที่เลือก:</span> {pickedValue(sheet) || '-'} · {sheet.bytes || '-'}
+                  <br />
+                  <span className="text-slate-500 dark:text-dq-300">แฟ้มข้อมูลอื่น:</span> {sheet.files || '-'}
                 </p>
               )}
               {submit}

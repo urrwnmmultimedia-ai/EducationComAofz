@@ -51,6 +51,21 @@ const flowBlock = z.object({
   nodes: z.array(z.object({ icon: z.string(), label: z.string(), md: z.string() })).min(2),
 })
 const widgetBlock = z.object({ kind: z.literal('widget'), name: z.string() })
+// แผนภาพเล่นเอง (components/diagram/AutoDiagram.tsx):
+//   hub     { type, title, center{icon,label}, nodes[{icon,label,md}] }   ผังความคิด
+//   layers  { type, title, nodes[{icon,label,md}] }                        ผังชั้น บนลงล่าง
+//   compare { type, title, columns[ก,ข], rows[{label,a,b}] }               ผังเปรียบเทียบ 2 ฝั่ง
+const diagramNode = z.object({ icon: z.string(), label: z.string().min(1), md: z.string() })
+const diagramBlock = z.object({
+  kind: z.literal('diagram'),
+  type: z.enum(['hub', 'layers', 'compare']),
+  title: z.string(),
+  center: z.object({ icon: z.string(), label: z.string().min(1) }).optional(),
+  nodes: z.array(diagramNode).min(2).max(8).optional(),
+  columns: z.tuple([z.string().min(1), z.string().min(1)]).optional(),
+  rows: z.array(z.object({ label: z.string().min(1), a: z.string().min(1), b: z.string().min(1) })).min(1).optional(),
+})
+export type DiagramBlock = z.infer<typeof diagramBlock>
 // เกมซ้อมเร็ว (ไม่คิดคะแนน ตรวจในเครื่อง): แตะกลุ่มที่ใช่ให้ทันเวลา — group = ลำดับใน groups
 const drillBlock = z.object({
   kind: z.literal('drill'),
@@ -66,12 +81,20 @@ const stepsBlock = z.object({
 })
 
 export const blockSchema = z.discriminatedUnion('kind', [
-  textBlock, figureBlock, tableBlock, codeBlock, realLifeBlock, tipBlock, warningBlock, beforeAfterBlock, stepsBlock, flowBlock, widgetBlock, drillBlock,
+  textBlock, figureBlock, tableBlock, codeBlock, realLifeBlock, tipBlock, warningBlock, beforeAfterBlock, stepsBlock, flowBlock, widgetBlock, drillBlock, diagramBlock,
 ])
 export type Block = z.infer<typeof blockSchema>
 
 // บล็อกที่นับเป็น "ภาพ" (ทุกการ์ดต้องมีอย่างน้อย 1)
-export const VISUAL_KINDS: Block['kind'][] = ['figure', 'table', 'code', 'beforeAfter', 'steps', 'flow', 'widget', 'drill']
+export const VISUAL_KINDS: Block['kind'][] = ['figure', 'table', 'code', 'beforeAfter', 'steps', 'flow', 'widget', 'drill', 'diagram']
+
+// แปลงบล็อกแผนภาพเป็นข้อมูลที่ AutoDiagram ใช้ — ข้อมูลไม่ครบตามชนิด = null (ไม่แสดง และเทสต์จับได้)
+export function diagramData(b: DiagramBlock): import('@/components/diagram/AutoDiagram').DiagramData | null {
+  const nodes = (b.nodes ?? []).map((n) => ({ icon: n.icon, label: n.label, detail: n.md }))
+  if (b.type === 'hub') return b.center && nodes.length >= 2 ? { type: 'hub', center: b.center, nodes } : null
+  if (b.type === 'layers') return nodes.length >= 2 ? { type: 'layers', nodes } : null
+  return b.columns && b.rows?.length ? { type: 'compare', columns: b.columns, rows: b.rows } : null
+}
 
 // ช่องไกด์คำตอบเปิดคาบ: ป้าย = ให้เขียนอะไร, hint = ประโยคตัวอย่าง (ไม่ใช่คำตอบ)
 export const guideSlotSchema = z.object({ label: z.string().min(1), hint: z.string().optional() })
@@ -131,6 +154,8 @@ export const sessionContentSchema = z.object({
           // เพิ่มส่วน "ทำไมต้องใช้ฐานข้อมูล" / "ตั้งคำถามสืบค้น + คำตอบ"
           why: z.boolean().optional(),
           query: z.boolean().optional(),
+          // เพิ่มหน้า "ไล่ลำดับชั้นข้อมูล": เลือกข้อมูล 1 ช่อง นับไบต์/บิต + แฟ้มข้อมูลอื่นในฐานข้อมูล (คาบ 3)
+          hierarchy: z.boolean().optional(),
         })
         .refine((t) => t.maxFields >= t.minFields)
         .optional(),
@@ -145,6 +170,14 @@ export const sessionContentSchema = z.object({
       levels: z
         .array(z.object({ icon: z.string(), title: z.string(), tip: z.string().optional(), widget: z.string().optional() }))
         .optional(),
+    })
+    .optional(),
+  // สอบท้ายคาบ: ตอบครบแล้วส่งครั้งเดียว ตรวจที่เซิร์ฟเวอร์ (เฉลยอยู่ใน answer_keys item_type 'quiz') เก็บคะแนนหมวดทดสอบท้ายหน่วย
+  quiz: z
+    .object({
+      title: z.string().min(1),
+      intro: z.string().optional(),
+      questions: z.array(questionSchema).min(3).max(20),
     })
     .optional(),
   summary: z.array(z.string()).length(3),

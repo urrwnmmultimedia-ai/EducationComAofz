@@ -82,6 +82,12 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
                 <span className="block text-xs text-slate-400">เต็ม {a.max_score}</span>
               </th>
             ))}
+            {gb.quizzes.map((q) => (
+              <th key={`q${q.session_no}`} className="px-2 py-2 text-center font-normal" title={`สอบท้ายคาบ ${q.session_no}`}>
+                📝 สอบคาบ {q.session_no}
+                <span className="block text-xs text-slate-400">เต็ม {q.max_score}</span>
+              </th>
+            ))}
             {CATEGORIES.map((c) => (
               <th key={c} className="border-l border-dq-100 px-2 py-2 text-center font-normal">
                 {CATEGORY_LABEL[c]}
@@ -106,6 +112,14 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
                   <WorkCellView cell={r.work[a.id]} max={a.max_score} />
                 </td>
               ))}
+              {gb.quizzes.map((q) => {
+                const res = r.quiz[String(q.session_no)]
+                return (
+                  <td key={`q${q.session_no}`} className="px-2 text-center">
+                    {res ? <span className="font-display text-dq-900">{res.score}</span> : <span className="text-slate-300">ยังไม่สอบ</span>}
+                  </td>
+                )
+              })}
               {CATEGORIES.map((c) => {
                 const s = r.scores.categories[c]
                 return (

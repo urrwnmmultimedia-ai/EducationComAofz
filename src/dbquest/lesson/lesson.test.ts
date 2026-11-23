@@ -23,6 +23,7 @@ describe('เนื้อหาคาบ sNN.json', () => {
       ...s.cards.map((c) => [c.check, 'check'] as [Question, string]),
       ...s.practice.map((q) => [q, 'practice'] as [Question, string]),
       ...(s.closing?.questions ?? []).map((q) => [q, 'wrapup'] as [Question, string]),
+      ...(s.quiz?.questions ?? []).map((q) => [q, 'quiz'] as [Question, string]),
     ]
 
     it(`คาบ ${s.session}: ทุกข้อมีเฉลยชนิดตรงกัน`, () => {

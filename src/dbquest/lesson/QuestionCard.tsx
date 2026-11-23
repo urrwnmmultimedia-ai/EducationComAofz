@@ -12,7 +12,8 @@ const LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ']
 type Verdict = 'right' | 'wrong' | null
 const choiceState = (on: boolean, verdict: Verdict) => (on ? (verdict === 'right' ? 'correct' : verdict === 'wrong' ? 'wrong' : 'picked') : verdict ? 'dim' : 'idle')
 
-function Inputs({ q, d, set, disabled, verdict }: { q: Question; d: Draft; set: (d: Draft) => void; disabled: boolean; verdict: Verdict }) {
+// ช่องตอบตามชนิดคำถาม (ใช้ซ้ำในสอบท้ายคาบ ซึ่งตอบครบแล้วส่งทีเดียว)
+export function QuestionInputs({ q, d, set, disabled, verdict }: { q: Question; d: Draft; set: (d: Draft) => void; disabled: boolean; verdict: Verdict }) {
   switch (q.type) {
     case 'mcq':
     case 'multi': {
@@ -165,7 +166,7 @@ export function QuestionCard({ question, solved, onChecked }: Props) {
       <div className="font-display text-lg text-dq-900 dark:text-white">
         <DbqMarkdown text={question.prompt} />
       </div>
-      <Inputs
+      <QuestionInputs
         q={question}
         d={draft}
         set={(d) => {

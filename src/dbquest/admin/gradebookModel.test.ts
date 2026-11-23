@@ -24,6 +24,7 @@ const gb: Gradebook = {
     { id: 'a1', item_id: 'ws-s01', title: 'ใบงานที่ 1', max_score: 5, session_no: 1 },
     { id: 'a2', item_id: 'ws-s02', title: 'ใบงานที่ 2', max_score: 5, session_no: 2 },
   ],
+  quizzes: [{ session_no: 3, max_score: 10 }],
   manual_max: { midterm: 20 },
   rows: [
     {
@@ -36,6 +37,7 @@ const gb: Gradebook = {
       classroom_name: 'ม.5/1',
       is_active: true,
       work: { a1: { status: 'graded', score: 4, submission_id: 'x' }, a2: { status: 'submitted', score: null, submission_id: 'y' } },
+      quiz: { '3': { score: 8, max: 10 } },
       manual: { midterm: { score: 15, max: 20 } },
       xp: 120,
       scores: scores(22.5),
@@ -68,6 +70,7 @@ describe('สมุดคะแนน DB Quest', () => {
     const [header, row] = buildGradebookSheet(gb)
     expect(header).toContain('ใบงานที่ 1 (5)')
     expect(header).toContain('สอบปลายภาค (20)')
-    expect(row).toEqual(['ม.5/1', 1, '55555', 'นายทดลอง ม.ห้า', 'ห้า', 4, 'รอตรวจ', 10, '', 5, '', '', 7.5, '', 22.5, '0'])
+    expect(header).toContain('สอบท้ายคาบ 3 (10)')
+    expect(row).toEqual(['ม.5/1', 1, '55555', 'นายทดลอง ม.ห้า', 'ห้า', 4, 'รอตรวจ', 8, 10, '', 5, '', '', 7.5, '', 22.5, '0'])
   })
 })

@@ -4,7 +4,8 @@ import raw from './units/course.json'
 // โครงรายวิชา DB Quest (ม.5) — ไฟล์เนื้อหาใน src/content มีแค่โจทย์/เนื้อหา ห้ามมีเฉลย
 // (เฉลยอยู่ใน Supabase ตาราง answer_keys เท่านั้น ดู scripts/check-content.mjs)
 
-const stepKey = z.enum(['warmup', 'lesson', 'practice', 'game', 'worksheet', 'wrapup'])
+// quiz = สอบท้ายคาบ (มีเฉพาะคาบที่มีข้อสอบ — เซิร์ฟเวอร์บอกว่าคาบไหนมีขั้นไหน)
+const stepKey = z.enum(['warmup', 'lesson', 'practice', 'game', 'worksheet', 'quiz', 'wrapup'])
 
 const courseSchema = z.object({
   title: z.string(),

@@ -220,7 +220,13 @@ function LessonsEditor({ data, onChanged }: { data: SessionEditData; onChanged: 
             <code>:::sort</code> <code>กลุ่ม: ก | ข</code> <code>- ข้อความ =&gt; ก</code> = เกมจัดกลุ่ม /{' '}
             <code>:::order</code> <code>- ขั้นตามลำดับที่ถูก</code> = เกมเรียงลำดับ / <code>:::flip</code> <code>- หน้า | หลัง</code> = การ์ดพลิก /{' '}
             <code>:::timeline</code> <code>- ไอคอน | ชื่อ | ช่วงเวลา | คำอธิบาย</code> = เส้นเวลา /{' '}
-            <code>:::bars หน่วย</code> <code>- ชื่อ | ตัวเลข</code> = กราฟให้ทาย / <code>:::widget latency-brake</code> = จำลองรถเบรก (บรรทัดเดียว)
+            <code>:::bars หน่วย</code> <code>- ชื่อ | ตัวเลข</code> = กราฟให้ทาย / <code>:::widget latency-brake</code> = จำลองรถเบรก · <code>:::widget ev-charge</code> = คำนวณเวลาชาร์จรถไฟฟ้า · ภาพเคลื่อนไหวคาบ 3: <code>ev-vs-gas</code> <code>ev-types</code> <code>ev-powertrain</code> <code>ev-cost-race</code> (บรรทัดเดียว)
+          </li>
+          <li>
+            แผนภาพ (เล่นเองวนไปเรื่อย ๆ ไม่มีปุ่มหยุด เหมือน flow/timeline):{' '}
+            <code>:::diagram hub</code> <code>กลาง: ไอคอน | แนวคิดหลัก</code> <code>- ไอคอน | แขนง | คำอธิบาย</code> = ผังความคิด /{' '}
+            <code>:::diagram layers</code> <code>- ไอคอน | ชั้น | คำอธิบาย</code> = ผังชั้น (บนลงล่าง) /{' '}
+            <code>:::diagram compare</code> <code>หัว: ฝั่ง ก | ฝั่ง ข</code> <code>- หัวข้อ | ก | ข</code> = ผังเปรียบเทียบ
           </li>
         </ul>
       </details>

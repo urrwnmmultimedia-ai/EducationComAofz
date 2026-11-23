@@ -25,7 +25,7 @@ describe('โครงรายวิชา', () => {
     expect(course.sessions.map((s) => s.no)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
   })
 
-  it('6 ขั้นต่อคาบรวม 120 นาที', () => {
+  it('ทุกขั้นต่อคาบรวม 120 นาที (รวมสอบท้ายคาบ)', () => {
     expect(course.steps.reduce((sum, s) => sum + s.minutes, 0)).toBe(120)
   })
 

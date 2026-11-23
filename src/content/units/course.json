@@ -45,9 +45,10 @@
   "steps": [
     { "id": "warmup", "title": "เปิดคาบ", "minutes": 10 },
     { "id": "lesson", "title": "บทเรียน", "minutes": 35 },
-    { "id": "practice", "title": "ฝึกปฏิบัติ", "minutes": 30 },
-    { "id": "game", "title": "เกมประจำหน่วย", "minutes": 25 },
+    { "id": "practice", "title": "ฝึกปฏิบัติ", "minutes": 25 },
+    { "id": "game", "title": "เกมประจำหน่วย", "minutes": 20 },
     { "id": "worksheet", "title": "ใบงาน", "minutes": 15 },
+    { "id": "quiz", "title": "สอบท้ายคาบ", "minutes": 10 },
     { "id": "wrapup", "title": "ปิดคาบ", "minutes": 5 }
   ]
 }

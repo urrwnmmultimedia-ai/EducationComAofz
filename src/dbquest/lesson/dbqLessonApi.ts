@@ -5,7 +5,17 @@ import type { StepKey } from '@/content/course'
 
 // เรียก RPC ของคาบเรียน DB Quest — เซิร์ฟเวอร์ตรวจคำตอบเอง หน้าเว็บไม่เคยเห็นเฉลย
 
-const stepKey = z.enum(['warmup', 'lesson', 'practice', 'game', 'worksheet', 'wrapup'])
+const stepKey = z.enum(['warmup', 'lesson', 'practice', 'game', 'worksheet', 'quiz', 'wrapup'])
+
+// ผลสอบท้ายคาบ: คะแนน + ถูก/ผิดรายข้อ (ไม่มีเฉลย)
+const quizResultSchema = z.object({
+  score: z.number(),
+  max: z.number(),
+  detail: z.record(z.string(), z.boolean()),
+  responses: z.record(z.string(), z.unknown()).optional(),
+  submitted_at: z.string().optional(),
+})
+export type QuizResult = z.infer<typeof quizResultSchema>
 
 const mapSchema = z.array(
   z.object({
@@ -38,6 +48,8 @@ const stateSchema = z.object({
   solved: z.array(z.string()),
   attempted: z.array(z.string()),
   submissions: z.record(z.string(), submissionSchema),
+  // ฐานข้อมูลที่ยังไม่รันอัปเดต 027 = ไม่มี
+  quiz: quizResultSchema.nullable().optional(),
   pct: z.number().nullable(),
   preview: z.boolean(),
 })
@@ -68,6 +80,7 @@ const ERRORS: Record<string, string> = {
   game_not_found: 'ไม่พบเกมนี้',
   invalid_duration: 'เล่นเร็วเกินไป ระบบไม่บันทึกรอบนี้ ลองเล่นอย่างตั้งใจอีกครั้งนะ',
   too_fast: 'ส่งผลถี่เกินไป รอสักครู่แล้วเล่นใหม่',
+  already_submitted: 'ส่งข้อสอบคาบนี้ไปแล้ว ทำได้ครั้งเดียว',
 }
 
 export class DbqError extends Error {
@@ -129,6 +142,14 @@ export async function submitGameResult(gameKey: string, score: number, durationS
   return gameResultSchema.parse(
     await rpc('dbq_submit_game_result', { p_game_key: gameKey, p_score: score, p_duration_sec: durationSec }),
   )
+}
+
+const quizSubmitSchema = quizResultSchema.extend({ ok: z.boolean(), xp: z.number(), preview: z.boolean().optional() })
+export type QuizSubmitResult = z.infer<typeof quizSubmitSchema>
+
+// ส่งข้อสอบทั้งชุดครั้งเดียว { item_id: คำตอบ }
+export async function submitQuiz(no: number, answers: Record<string, Json>): Promise<QuizSubmitResult> {
+  return quizSubmitSchema.parse(await rpc('dbq_submit_quiz', { p_session: no, p_answers: answers }))
 }
 
 export async function submitWorksheet(itemId: string, text: string): Promise<{ ok: boolean; xp: number }> {

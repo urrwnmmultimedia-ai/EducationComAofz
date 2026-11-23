@@ -33,6 +33,7 @@ export function buildGradebookSheet(gb: Gradebook): unknown[][] {
     'ชื่อ',
     'ชื่อเล่น',
     ...gb.assignments.map((a) => `${a.title} (${a.max_score})`),
+    ...gb.quizzes.map((q) => `สอบท้ายคาบ ${q.session_no} (${q.max_score})`),
     ...CATEGORIES.map((c) => `${CATEGORY_LABEL[c]} (${gb.weights[c] ?? 0})`),
     'รวม (100)',
     'เกรด',
@@ -47,6 +48,7 @@ export function buildGradebookSheet(gb: Gradebook): unknown[][] {
       const w = r.work[a.id]
       return w?.status === 'graded' ? w.score : w?.status === 'submitted' ? 'รอตรวจ' : ''
     }),
+    ...gb.quizzes.map((q) => r.quiz[String(q.session_no)]?.score ?? ''),
     ...CATEGORIES.map((c) => r.scores.categories[c]?.points ?? ''),
     r.scores.total,
     gradeOf(r.scores),

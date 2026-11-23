@@ -1,4 +1,5 @@
-import type { Block, TableData } from '@/content/lesson'
+import { AutoDiagram } from '@/components/diagram/AutoDiagram'
+import { diagramData, type Block, type TableData } from '@/content/lesson'
 import { Globe2, Lightbulb, TriangleAlert } from 'lucide-react'
 import { DbqMarkdown } from './DbqMarkdown'
 import { FIGURES } from './figures'
@@ -124,6 +125,10 @@ export function BlockView({ block }: { block: Block }) {
       )
     case 'flow':
       return <DbqFlow title={block.title} cycle={block.cycle} nodes={block.nodes} />
+    case 'diagram': {
+      const data = diagramData(block)
+      return data ? <AutoDiagram data={data} title={block.title} renderText={(md) => <DbqMarkdown text={md} />} /> : null
+    }
     case 'drill':
       return <DrillBlock title={block.title} groups={block.groups} items={block.items} rounds={block.rounds} />
     case 'widget': {

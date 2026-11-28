@@ -75,3 +75,52 @@ describe('คาบ 3 (รถยนต์ไฟฟ้า) มีภาพเค�
     }
   })
 })
+
+describe('คาบ 4 (โลจิสติกส์) มีภาพเคลื่อนไหว แผนภาพ และกิจกรรม', () => {
+  const md = lessons[3] ?? ''
+  const cards = splitCards(md, 'x')
+  it('มีบล็อกครบและไม่มีบล็อกผิดรูปแบบ', () => {
+    const kinds = cards.flatMap((c) => c.segments.map((s) => s.kind))
+    for (const k of ['order', 'diagram', 'flip', 'sort', 'flow', 'bars', 'widget']) expect(kinds).toContain(k)
+    expect(kinds).not.toContain('think-fallback')
+  })
+  it('ทุกการ์ดมีแผนภาพหรือกิจกรรม', () => {
+    const active = cards.filter((c) => c.segments.some((s) => ['diagram', 'flow', 'timeline', 'sort', 'flip', 'bars', 'order', 'widget'].includes(s.kind)))
+    expect(active.length).toBe(cards.length)
+  })
+  it('ภาพเคลื่อนไหวและเครื่องมือ 6 ชิ้นอยู่ในบทเรียน เรนเดอร์ได้ และไม่มีปุ่มหยุด', async () => {
+    const { SegmentView } = await import('./LessonCards')
+    for (const card of cards) {
+      for (const seg of card.segments) expect(() => renderToString(<SegmentView segment={seg} />)).not.toThrow()
+    }
+    const names = cards.flatMap((c) => c.segments.flatMap((s) => (s.kind === 'widget' ? [s.name] : [])))
+    const widgets = {
+      'parcel-journey': 'พัสดุ 1 กล่อง',
+      'transport-modes': 'ขนส่ง 5 แบบ',
+      'tracking-tech': 'เทคโนโลยี 4 อย่าง',
+      'smart-warehouse': 'คลังสินค้าอัจฉริยะ',
+      'barcode-check': 'เลขตรวจสอบบาร์โค้ด',
+      'route-planner': 'วางเส้นทางส่งของ',
+    }
+    for (const [name, text] of Object.entries(widgets)) {
+      expect(names).toContain(name)
+      const html = renderToString(<SegmentView segment={{ kind: 'widget', name }} />).replace(/<!-- -->/g, '')
+      expect(html, name).toContain(text)
+      expect(html, name).not.toContain('หยุด')
+    }
+  })
+  it('เลขตรวจสอบ EAN-13 และระยะทางเส้นทางคิดถูก', async () => {
+    const { eanCheck, eanBits, routeLength } = await import('./LogisticsAnimations')
+    // โจทย์ในบทเรียน: 885123456789 → 8
+    expect(eanCheck('885123456789')).toMatchObject({ odd: 33, even: 99, total: 132, check: 8 })
+    // ค่าเริ่มต้นของเครื่องมือต่างจากโจทย์: 885012345678 → 7
+    expect(eanCheck('885012345678').check).toBe(7)
+    // บาร์โค้ดมาตรฐาน 95 แถบ (ตัวอย่างจริง 4006381333931)
+    expect(eanCheck('400638133393').check).toBe(1)
+    expect(eanBits('4006381333931')).toHaveLength(95)
+    expect(routeLength(['A', 'B', 'C'])).toBe(11)
+    expect(routeLength(['B', 'A', 'C'])).toBe(18)
+    expect(routeLength(['C', 'B', 'A'])).toBe(11)
+    expect(routeLength(['A', 'C', 'B'])).toBe(15)
+  })
+})

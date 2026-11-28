@@ -220,7 +220,7 @@ function LessonsEditor({ data, onChanged }: { data: SessionEditData; onChanged: 
             <code>:::sort</code> <code>กลุ่ม: ก | ข</code> <code>- ข้อความ =&gt; ก</code> = เกมจัดกลุ่ม /{' '}
             <code>:::order</code> <code>- ขั้นตามลำดับที่ถูก</code> = เกมเรียงลำดับ / <code>:::flip</code> <code>- หน้า | หลัง</code> = การ์ดพลิก /{' '}
             <code>:::timeline</code> <code>- ไอคอน | ชื่อ | ช่วงเวลา | คำอธิบาย</code> = เส้นเวลา /{' '}
-            <code>:::bars หน่วย</code> <code>- ชื่อ | ตัวเลข</code> = กราฟให้ทาย / <code>:::widget latency-brake</code> = จำลองรถเบรก · <code>:::widget ev-charge</code> = คำนวณเวลาชาร์จรถไฟฟ้า · ภาพเคลื่อนไหวคาบ 3: <code>ev-vs-gas</code> <code>ev-types</code> <code>ev-powertrain</code> <code>ev-cost-race</code> (บรรทัดเดียว)
+            <code>:::bars หน่วย</code> <code>- ชื่อ | ตัวเลข</code> = กราฟให้ทาย / <code>:::widget latency-brake</code> = จำลองรถเบรก · <code>:::widget ev-charge</code> = คำนวณเวลาชาร์จรถไฟฟ้า · ภาพเคลื่อนไหวคาบ 3: <code>ev-vs-gas</code> <code>ev-types</code> <code>ev-powertrain</code> <code>ev-cost-race</code> · คาบ 4: <code>parcel-journey</code> <code>transport-modes</code> <code>tracking-tech</code> <code>smart-warehouse</code> <code>barcode-check</code> = เลขตรวจสอบบาร์โค้ด <code>route-planner</code> = วางเส้นทางส่งของ (บรรทัดเดียว)
           </li>
           <li>
             แผนภาพ (เล่นเองวนไปเรื่อย ๆ ไม่มีปุ่มหยุด เหมือน flow/timeline):{' '}

@@ -13,7 +13,7 @@ import { useAutoCycle } from '@/lib/useAutoPlay'
 const STEP_MS = 3600
 
 // กล่องคำอธิบายใหญ่อ่านง่าย (หน้าตาเดียวกับ AutoFlow)
-function Detail({ k, icon, title, children }: { k: string | number; icon: string; title: string; children: ReactNode }) {
+export function Detail({ k, icon, title, children }: { k: string | number; icon: string; title: string; children: ReactNode }) {
   return (
     <div aria-live="polite" className="mt-4 min-h-28">
       <AnimatePresence mode="wait">
@@ -38,7 +38,7 @@ function Detail({ k, icon, title, children }: { k: string | number; icon: string
   )
 }
 
-function Tabs({ items, active, onJump }: { items: { icon: string; label: string }[]; active: number; onJump: (i: number) => void }) {
+export function Tabs({ items, active, onJump }: { items: { icon: string; label: string }[]; active: number; onJump: (i: number) => void }) {
   return (
     <div className="mb-3 flex flex-wrap gap-1.5">
       {items.map((t, i) => (
@@ -156,7 +156,7 @@ function EvVsGas() {
 }
 
 // ตัวหนาแบบ **…** อย่างง่าย (ข้อความในไฟล์นี้เขียนเอง ไม่ใช่ข้อมูลจากผู้ใช้)
-function Md({ text }: { text: string }) {
+export function Md({ text }: { text: string }) {
   return (
     <>
       {text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>

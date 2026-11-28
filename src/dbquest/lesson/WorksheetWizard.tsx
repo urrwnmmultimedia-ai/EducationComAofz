@@ -15,6 +15,7 @@ const nextBtn =
   'tq-press min-h-12 rounded-2xl bg-action px-6 font-semibold text-white shadow-action hover:bg-brand-600 disabled:opacity-50 disabled:shadow-none'
 
 const SYSTEMS = ['ร้านชานม', 'ห้องสมุด', 'ชมรมในโรงเรียน', 'แอปเกม', 'ร้านค้าออนไลน์']
+const DBMS_NAMES = ['MySQL', 'PostgreSQL', 'SQLite', 'Microsoft Access', 'Oracle', 'MongoDB']
 
 function Field({ label, hint, children }: { label: ReactNode; hint?: string; children: ReactNode }) {
   return (
@@ -403,6 +404,62 @@ export function WorksheetWizard({
             </>
           )}
 
+          {page.id === 'dbms' && (
+            <>
+              <p>
+                ฐานข้อมูลของเราไม่ได้ทำงานเอง ต้องมี <strong>ระบบจัดการฐานข้อมูล (DBMS)</strong> คอยเก็บ ค้นหา ตรวจ และกันข้อมูลให้
+              </p>
+              <Field label="4. ระบบนี้ใช้โปรแกรม DBMS ตัวไหนได้" hint="แตะเลือกหรือพิมพ์เอง">
+                <input
+                  className={`${input} ${tone(sheet.dbmsName)}`}
+                  maxLength={80}
+                  disabled={disabled}
+                  placeholder="เช่น MySQL"
+                  value={sheet.dbmsName}
+                  onChange={(e) => set({ dbmsName: e.target.value })}
+                />
+              </Field>
+              {!disabled && (
+                <div className="flex flex-wrap gap-2">
+                  {DBMS_NAMES.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={sheet.dbmsName === d}
+                      onClick={() => set({ dbmsName: d })}
+                      className={`tq-press min-h-10 rounded-xl px-3 font-display ${
+                        sheet.dbmsName === d ? 'bg-action text-white shadow-action' : 'bg-white text-dq-700 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-100 dark:ring-dq-700'
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Field label={`หน้าที่ของ DBMS อย่างน้อย 3 อย่าง ที่ช่วยระบบ${sheet.system.trim() || 'นี้'}`} hint="บอกว่า DBMS ทำอะไร และช่วยตารางของเราอย่างไร">
+                <textarea
+                  className={`${input} ${tone(sheet.dbmsJobs)} min-h-28`}
+                  maxLength={800}
+                  disabled={disabled}
+                  placeholder="เช่น 1) ค้นหาสมาชิกจากรหัสได้เร็ว 2) ไม่ยอมให้รหัสสมาชิกซ้ำ 3) สำรองข้อมูลทุกคืน"
+                  value={sheet.dbmsJobs}
+                  onChange={(e) => set({ dbmsJobs: e.target.value })}
+                />
+              </Field>
+              <Field label="5. ใครใช้ข้อมูลนี้บ้าง (อย่างน้อย 2 กลุ่ม) แต่ละกลุ่มทำอะไรได้" hint="สิทธิ์: ดู · เพิ่ม · แก้ไข · ลบ">
+                <textarea
+                  className={`${input} ${tone(sheet.users)} min-h-24`}
+                  maxLength={600}
+                  disabled={disabled}
+                  placeholder="เช่น ลูกค้า: ดูแต้มของตัวเองได้อย่างเดียว · พนักงาน: เพิ่ม/แก้แต้มได้ แต่ลบสมาชิกไม่ได้"
+                  value={sheet.users}
+                  onChange={(e) => set({ users: e.target.value })}
+                />
+              </Field>
+              <Tip>DBMS ทำหน้าที่ เก็บ/ค้นหา · ตรวจกฎข้อมูล · กำหนดสิทธิ์ · ให้หลายคนใช้พร้อมกัน · สำรองและกู้คืน</Tip>
+            </>
+          )}
+
           {page.id === 'query' && (
             <>
               <p>
@@ -455,6 +512,15 @@ export function WorksheetWizard({
                   <span className="text-slate-500 dark:text-dq-300">🪜 ข้อมูลที่เลือก:</span> {pickedValue(sheet) || '-'} · {sheet.bytes || '-'}
                   <br />
                   <span className="text-slate-500 dark:text-dq-300">แฟ้มข้อมูลอื่น:</span> {sheet.files || '-'}
+                </p>
+              )}
+              {cfg.dbms && (
+                <p className="whitespace-pre-wrap">
+                  <span className="text-slate-500 dark:text-dq-300">🧰 DBMS:</span> {sheet.dbmsName || '-'}
+                  <br />
+                  <span className="text-slate-500 dark:text-dq-300">หน้าที่ของ DBMS:</span> {sheet.dbmsJobs || '-'}
+                  <br />
+                  <span className="text-slate-500 dark:text-dq-300">ผู้ใช้และสิทธิ์:</span> {sheet.users || '-'}
                 </p>
               )}
               {submit}

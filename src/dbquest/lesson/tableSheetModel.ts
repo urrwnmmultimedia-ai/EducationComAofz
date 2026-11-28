@@ -3,7 +3,8 @@
 
 // why/query: ใบงานมีส่วน "ทำไมต้องใช้ฐานข้อมูล" และ "ตั้งคำถามสืบค้น (Query) + คำตอบจากข้อมูลตัวอย่าง"
 // hierarchy: ใบงานมีหน้า "ไล่ลำดับชั้นข้อมูล" (คาบ 3) — เลือกข้อมูล 1 ช่อง นับไบต์/บิต และบอกแฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน
-export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean; hierarchy?: boolean }
+// dbms: ใบงานมีหน้า "ระบบจัดการฐานข้อมูล" (คาบ 4) — โปรแกรม DBMS ที่เลือก หน้าที่ของ DBMS ในระบบนี้ และผู้ใช้แต่ละกลุ่มกับสิทธิ์
+export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean; hierarchy?: boolean; dbms?: boolean }
 
 export type TableSheet = {
   kind: 'table'
@@ -20,6 +21,10 @@ export type TableSheet = {
   pick: [number, number] | null
   bytes: string
   files: string
+  // โปรแกรม DBMS · หน้าที่ของ DBMS ที่ช่วยระบบนี้ · ผู้ใช้และสิทธิ์
+  dbmsName: string
+  dbmsJobs: string
+  users: string
 }
 
 export function emptySheet(cfg: TableSheetConfig): TableSheet {
@@ -37,6 +42,9 @@ export function emptySheet(cfg: TableSheetConfig): TableSheet {
     pick: null,
     bytes: '',
     files: '',
+    dbmsName: '',
+    dbmsJobs: '',
+    users: '',
   }
 }
 
@@ -77,6 +85,9 @@ export function parseSheet(text: string | undefined): TableSheet | null {
       pick: parsePick(o.pick, rows.length, fields.length),
       bytes: str(o.bytes),
       files: str(o.files),
+      dbmsName: str(o.dbmsName),
+      dbmsJobs: str(o.dbmsJobs),
+      users: str(o.users),
     }
   } catch {
     return null
@@ -107,6 +118,9 @@ export function serializeSheet(s: TableSheet): string {
     queryResult: t(s.queryResult),
     bytes: t(s.bytes),
     files: t(s.files),
+    dbmsName: t(s.dbmsName),
+    dbmsJobs: t(s.dbmsJobs),
+    users: t(s.users),
   })
 }
 
@@ -137,11 +151,14 @@ export function missingParts(s: TableSheet, cfg: TableSheetConfig): string[] {
   if (cfg.hierarchy && !pickedValue(s)) out.push('เลือกข้อมูล 1 ช่องจากระเบียน')
   if (cfg.hierarchy && !s.bytes.trim()) out.push('นับไบต์และบิตของข้อมูลที่เลือก')
   if (cfg.hierarchy && !s.files.trim()) out.push('แฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน')
+  if (cfg.dbms && !s.dbmsName.trim()) out.push('โปรแกรม DBMS ที่เลือกใช้')
+  if (cfg.dbms && !s.dbmsJobs.trim()) out.push('หน้าที่ของ DBMS ในระบบนี้')
+  if (cfg.dbms && !s.users.trim()) out.push('ผู้ใช้แต่ละกลุ่มและสิทธิ์')
   return out
 }
 
 // ใบงานทีละหน้า: แต่ละหน้ารับผิดชอบส่วนที่ขาดของตัวเอง (ชื่อใน missingParts)
-export type SheetPage = { id: 'system' | 'fields' | 'records' | 'hierarchy' | 'pk' | 'query'; icon: string; title: string; parts: string[] }
+export type SheetPage = { id: 'system' | 'fields' | 'records' | 'hierarchy' | 'pk' | 'dbms' | 'query'; icon: string; title: string; parts: string[] }
 
 export function sheetPages(cfg: TableSheetConfig): SheetPage[] {
   return [
@@ -152,6 +169,9 @@ export function sheetPages(cfg: TableSheetConfig): SheetPage[] {
       ? [{ id: 'hierarchy' as const, icon: '🪜', title: 'ไล่ลำดับชั้นข้อมูล', parts: ['เลือกข้อมูล 1 ช่องจากระเบียน', 'นับไบต์และบิตของข้อมูลที่เลือก', 'แฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน'] }]
       : []),
     { id: 'pk', icon: '🔑', title: 'คีย์หลัก', parts: ['เลือกคีย์หลัก', 'เหตุผลที่คีย์หลักไม่ซ้ำ'] },
+    ...(cfg.dbms
+      ? [{ id: 'dbms' as const, icon: '🧰', title: 'ระบบจัดการฐานข้อมูล', parts: ['โปรแกรม DBMS ที่เลือกใช้', 'หน้าที่ของ DBMS ในระบบนี้', 'ผู้ใช้แต่ละกลุ่มและสิทธิ์'] }]
+      : []),
     ...(cfg.query ? [{ id: 'query' as const, icon: '🔍', title: 'ลองสืบค้น', parts: ['คำถามสืบค้น (Query)', 'คำตอบของคำถามสืบค้น'] }] : []),
   ]
 }

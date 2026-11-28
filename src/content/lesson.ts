@@ -156,6 +156,8 @@ export const sessionContentSchema = z.object({
           query: z.boolean().optional(),
           // เพิ่มหน้า "ไล่ลำดับชั้นข้อมูล": เลือกข้อมูล 1 ช่อง นับไบต์/บิต + แฟ้มข้อมูลอื่นในฐานข้อมูล (คาบ 3)
           hierarchy: z.boolean().optional(),
+          // เพิ่มหน้า "ระบบจัดการฐานข้อมูล": โปรแกรม DBMS ที่เลือก · หน้าที่ของ DBMS ในระบบ · ผู้ใช้และสิทธิ์ (คาบ 4)
+          dbms: z.boolean().optional(),
         })
         .refine((t) => t.maxFields >= t.minFields)
         .optional(),

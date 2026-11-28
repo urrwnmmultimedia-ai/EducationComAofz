@@ -197,6 +197,15 @@ export function TableWorksheetView({ sheet }: { sheet: TableSheet }) {
           <span className="text-slate-500">แฟ้มข้อมูลอื่นในฐานข้อมูล:</span> {sheet.files || '-'}
         </p>
       )}
+      {(sheet.dbmsName || sheet.dbmsJobs || sheet.users) && (
+        <p className="whitespace-pre-wrap">
+          <span className="text-slate-500">โปรแกรม DBMS:</span> {sheet.dbmsName || '-'}
+          <br />
+          <span className="text-slate-500">หน้าที่ของ DBMS ในระบบนี้:</span> {sheet.dbmsJobs || '-'}
+          <br />
+          <span className="text-slate-500">ผู้ใช้และสิทธิ์:</span> {sheet.users || '-'}
+        </p>
+      )}
     </div>
   )
 }

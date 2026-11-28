@@ -19,6 +19,10 @@ const RECAP_STEP_MS = 3800 // ผังสรุปมีตารางไฮ�
 //   bit-builder     (คาบ 3) แตะสวิตช์ 8 บิต ดูค่ารวมและอักขระ ASCII (สาธิตสร้างตัว A เองตอนเห็น)
 //   data-zoom       (คาบ 3) ซูมลำดับชั้นข้อมูล บิต → ไบต์ → เขตข้อมูล → ระเบียน → แฟ้มข้อมูล → ฐานข้อมูล (เล่นเองวนไป)
 //   byte-counter    (คาบ 3) พิมพ์คำ นับอักขระ ไบต์ และบิต
+//   file-vs-db      (คาบ 4) แฟ้มแยกแต่ละฝ่าย → ซ้ำซ้อน → ไม่ตรงกัน → ฐานข้อมูลที่เดียว (เล่นเองวนไป)
+//   dbms-middle     (คาบ 4) คำขอ 1 ครั้งผ่าน DBMS: ส่งคำขอ → ตรวจสิทธิ์ → ค้นข้อมูล → ส่งผลกลับ (เล่นเองวนไป)
+//   dbms-guard      (คาบ 4) เลือกคำขอ 5 แบบ ดูว่า DBMS รับ/ไม่รับ และใช้หน้าที่ไหน (สาธิตข้อแรกเองตอนเห็น)
+//   ผังสรุป recap-dbms (คาบ 4) ผู้ใช้ ⇄ DBMS ⇄ ฐานข้อมูล ไฮไลต์ตามคำใน DBMS_RECAP
 
 function Frame({ badge, title, children }: { badge: string; title: string; children: ReactNode }) {
   return (
@@ -1157,6 +1161,335 @@ function ByteCounter() {
   )
 }
 
+// ---------- คาบ 4: แฟ้มแยกของแต่ละฝ่าย vs ฐานข้อมูลที่ใช้ร่วมกัน (เล่นเองวนไป) ----------
+const FD_DEPTS = [
+  { icon: '🧑‍🏫', name: 'ครูประจำชั้น' },
+  { icon: '📚', name: 'ห้องสมุด' },
+  { icon: '🍱', name: 'โรงอาหาร' },
+]
+export const FD_STEPS = [
+  { icon: '🗂️', label: 'ต่างคนต่างเก็บ', md: 'แต่ละฝ่ายมี **แฟ้มของตัวเอง** และต่างคนต่างจดเบอร์โทรของ Mew ไว้' },
+  { icon: '📑', label: 'ข้อมูลซ้ำซ้อน', md: 'เบอร์เดียวกันถูกเก็บ **3 ที่** เรียกว่า **ความซ้ำซ้อน (Redundancy)** เปลืองที่และต้องแก้หลายรอบ' },
+  { icon: '⚠️', label: 'ข้อมูลไม่ตรงกัน', md: 'Mew เปลี่ยนเบอร์ แจ้งแค่ครูประจำชั้น แฟ้มอื่นยังเป็นเบอร์เก่า = **ความไม่สอดคล้อง (Inconsistency)**' },
+  { icon: '🗄️', label: 'ใช้ฐานข้อมูลร่วมกัน', md: 'เก็บไว้ **ที่เดียว** ในฐานข้อมูล ทุกฝ่ายอ่านจากที่เดียวกัน แก้ครั้งเดียว **ทุกฝ่ายเห็นตรงกัน**' },
+]
+const OLD_TEL = '081-111-2222'
+const NEW_TEL = '089-999-0000'
+
+function FileVsDb() {
+  const { ref, inView, active, jump, wait, tick } = useAutoCycle<HTMLDivElement>(FD_STEPS.length, 3800)
+  const st = FD_STEPS[active]!
+  const shared = active === 3
+  return (
+    <div ref={ref}>
+      <AutoFrame badge="🎬 ภาพเคลื่อนไหว" title="ต่างคนต่างเก็บแฟ้ม กับใช้ฐานข้อมูลร่วมกัน ต่างกันอย่างไร" live={inView}>
+        <div className="rounded-2xl bg-dq-50 p-3 dark:bg-dq-950">
+          {shared && (
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="tq-glow mx-auto mb-3 w-fit rounded-2xl bg-db-50 px-4 py-2 text-center ring-2 ring-db-300 dark:bg-db-900/50"
+            >
+              <p className="font-display text-base text-dq-900 dark:text-white">🗄️ ฐานข้อมูลโรงเรียน (เก็บที่เดียว)</p>
+              <p className="font-mono text-base text-emerald-700 dark:text-emerald-300">Mew · {NEW_TEL}</p>
+            </motion.div>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            {FD_DEPTS.map((d, i) => {
+              const tel = shared || (active === 2 && i === 0) ? NEW_TEL : OLD_TEL
+              const stale = active === 2 && i > 0
+              const dupOn = active === 1
+              return (
+                <div key={d.name} className="relative">
+                  {shared && <span className="absolute -top-3 left-1/2 h-3 w-0.5 -translate-x-1/2 bg-db-300" aria-hidden />}
+                  <motion.div
+                    animate={stale ? { x: [0, -3, 3, 0] } : { x: 0 }}
+                    transition={{ duration: 0.4, repeat: stale ? Infinity : 0, repeatDelay: 1 }}
+                    className={`rounded-xl p-2 text-center ring-2 transition ${
+                      stale
+                        ? 'bg-rose-50 ring-rose-300 dark:bg-rose-950/40 dark:ring-rose-700'
+                        : shared || (active === 2 && i === 0)
+                          ? 'bg-emerald-50 ring-mint-400 dark:bg-emerald-950/40'
+                          : 'bg-white ring-dq-100 dark:bg-dq-900 dark:ring-dq-800'
+                    }`}
+                  >
+                    <p className="text-2xl" aria-hidden>
+                      {d.icon}
+                    </p>
+                    <p className="font-display text-sm text-dq-900 dark:text-white">{d.name}</p>
+                    {shared ? (
+                      <p className="mt-1 text-xs text-slate-500 dark:text-dq-300">อ่านจากฐานข้อมูล</p>
+                    ) : (
+                      <p className="mt-1 text-xs text-slate-500 dark:text-dq-300">📄 แฟ้มของฝ่ายนี้</p>
+                    )}
+                    <p className={`mt-1 rounded-lg px-1 font-mono text-xs sm:text-sm ${dupOn ? 'bg-xp-300 text-ink' : 'text-dq-900 dark:text-dq-50'}`}>Mew {tel}</p>
+                    {stale && <p className="mt-1 text-xs font-semibold text-rose-700 dark:text-rose-300">เบอร์เก่า!</p>}
+                  </motion.div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        <div aria-live="polite" className="mt-4 min-h-28">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={active}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="flex gap-4 rounded-2xl bg-xp-300/35 p-4 dark:bg-xp-500/15"
+            >
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/70 text-4xl dark:bg-dq-950/60" aria-hidden>
+                {st.icon}
+              </span>
+              <div className="min-w-0 text-base leading-relaxed sm:text-lg">
+                <p className="mb-1 font-display text-xl text-dq-900 dark:text-white">{st.label}</p>
+                <DbqMarkdown text={st.md} />
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <AutoTimeline n={FD_STEPS.length} active={active} tick={tick} wait={wait} live={inView} onJump={jump} labelOf={(k) => FD_STEPS[k]?.label ?? ''} />
+      </AutoFrame>
+    </div>
+  )
+}
+
+// ---------- คาบ 4: DBMS อยู่ตรงกลางระหว่างผู้ใช้กับฐานข้อมูล (เล่นเองวนไป) ----------
+export const DM_STEPS = [
+  { icon: '📱', label: 'ส่งคำขอ', md: 'แอปของครูส่งคำขอ **"ขอดูคะแนนวิชาฟิสิกส์ของห้อง 5/1"** ไปที่ DBMS ไม่ได้เปิดไฟล์ข้อมูลเอง' },
+  { icon: '🛂', label: 'ตรวจสิทธิ์', md: 'DBMS ตรวจก่อนว่า **ผู้ขอมีสิทธิ์** ดูข้อมูลนี้ไหม ครูประจำวิชาดูได้ ✅' },
+  { icon: '🔎', label: 'ค้นในฐานข้อมูล', md: 'DBMS ไปหาในฐานข้อมูล เลือกเฉพาะ **แถวที่ตรงเงื่อนไข** ได้เร็วแม้ข้อมูลมีเป็นแสนแถว' },
+  { icon: '📬', label: 'ส่งผลกลับ', md: 'DBMS ส่ง **เฉพาะผลลัพธ์** กลับไปให้แอปแสดง ผู้ใช้ไม่ต้องรู้ว่าข้อมูลเก็บไว้ตรงไหน' },
+]
+const DM_ROWS = [
+  ['S01', 'Mew', '5/1', '18'],
+  ['S02', 'Oat', '5/1', '15'],
+  ['S03', 'Praew', '5/2', '19'],
+]
+
+function DbmsMiddle() {
+  const { ref, inView, active, jump, wait, tick } = useAutoCycle<HTMLDivElement>(DM_STEPS.length, 3600)
+  const st = DM_STEPS[active]!
+  // ตำแหน่งซองคำขอ: 0 = ผู้ใช้ → DBMS · 1 = ที่ DBMS · 2 = DBMS → ฐานข้อมูล · 3 = กลับไปผู้ใช้
+  const env = [
+    { from: '6%', to: '42%' },
+    { from: '42%', to: '42%' },
+    { from: '42%', to: '78%' },
+    { from: '78%', to: '6%' },
+  ][active]!
+  const box = (on: boolean) =>
+    `flex flex-col items-center gap-1 rounded-2xl p-3 text-center ring-2 transition ${on ? 'tq-glow bg-db-50 ring-db-300 dark:bg-db-900/50' : 'bg-white ring-dq-100 dark:bg-dq-900 dark:ring-dq-800'}`
+  return (
+    <div ref={ref}>
+      <AutoFrame badge="🎬 ภาพเคลื่อนไหว" title="คำขอข้อมูล 1 ครั้ง เดินทางผ่าน DBMS อย่างไร" live={inView}>
+        <div className="relative rounded-2xl bg-dq-50 p-3 pt-10 dark:bg-dq-950">
+          <motion.span
+            key={`${active}-${tick}`}
+            className="absolute top-2 -ml-4 text-2xl"
+            initial={{ left: env.from }}
+            animate={{ left: env.to }}
+            transition={{ duration: 1.4, ease: 'easeInOut' }}
+            aria-hidden
+          >
+            {active === 3 ? '📬' : '✉️'}
+          </motion.span>
+          <div className="grid grid-cols-3 gap-2">
+            <div className={box(active === 0 || active === 3)}>
+              <span className="text-3xl" aria-hidden>
+                🧑‍🏫📱
+              </span>
+              <span className="font-display text-sm text-dq-900 dark:text-white">ผู้ใช้ / โปรแกรม</span>
+              {active === 3 && <span className="rounded-lg bg-emerald-100 px-1.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">ได้ 2 แถว ✓</span>}
+            </div>
+            <div className={box(active === 1 || active === 2)}>
+              <span className="text-3xl" aria-hidden>
+                🧰
+              </span>
+              <span className="font-display text-sm text-dq-900 dark:text-white">DBMS</span>
+              {active === 1 && (
+                <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="rounded-lg bg-emerald-100 px-1.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                  🛂 มีสิทธิ์ ✓
+                </motion.span>
+              )}
+            </div>
+            <div className={box(active === 2)}>
+              <span className="text-3xl" aria-hidden>
+                🗄️
+              </span>
+              <span className="font-display text-sm text-dq-900 dark:text-white">ฐานข้อมูล</span>
+            </div>
+          </div>
+          <div className="mt-3 overflow-x-auto rounded-xl bg-white ring-1 ring-dq-100 dark:bg-dq-900 dark:ring-dq-800">
+            <table className="w-full border-collapse text-left text-sm sm:text-base">
+              <thead className="bg-dq-100 text-dq-900 dark:bg-dq-800 dark:text-white">
+                <tr>
+                  {['รหัส', 'ชื่อ', 'ห้อง', 'ฟิสิกส์'].map((c) => (
+                    <th key={c} className="px-3 py-1.5 font-display font-medium">
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {DM_ROWS.map((r) => {
+                  const hit = active >= 2 && r[2] === '5/1'
+                  return (
+                    <tr key={r[0]} className={`transition duration-300 ${hit ? 'bg-db-100 dark:bg-db-700/40' : active >= 2 ? 'opacity-35' : ''}`}>
+                      {r.map((c, i) => (
+                        <td key={i} className="border-t border-dq-100 px-3 py-1.5 font-mono dark:border-dq-800">
+                          {c}
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div aria-live="polite" className="mt-4 min-h-28">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={active}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="flex gap-4 rounded-2xl bg-xp-300/35 p-4 dark:bg-xp-500/15"
+            >
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/70 text-4xl dark:bg-dq-950/60" aria-hidden>
+                {st.icon}
+              </span>
+              <div className="min-w-0 text-base leading-relaxed sm:text-lg">
+                <p className="mb-1 font-display text-xl text-dq-900 dark:text-white">
+                  {active + 1}. {st.label}
+                </p>
+                <DbqMarkdown text={st.md} />
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <AutoTimeline n={DM_STEPS.length} active={active} tick={tick} wait={wait} live={inView} onJump={jump} labelOf={(k) => DM_STEPS[k]?.label ?? ''} />
+      </AutoFrame>
+    </div>
+  )
+}
+
+// ---------- คาบ 4: ส่งคำขอให้ DBMS แล้วดูว่า DBMS ทำอะไร (สาธิตข้อแรกเองตอนเห็น) ----------
+export const GUARD_CASES = [
+  { icon: '🧑‍🎓', ask: 'นักเรียนขอแก้คะแนนสอบของตัวเอง', ok: false, result: 'ปฏิเสธ: นักเรียนมีสิทธิ์ "ดู" คะแนนได้อย่างเดียว', job: 'กำหนดสิทธิ์และความปลอดภัย' },
+  { icon: '🧑‍🏫', ask: 'ครูบันทึกคะแนนเก็บ 8 จาก 10', ok: true, result: 'บันทึกแล้ว ทุกคนที่มีสิทธิ์เห็นคะแนนใหม่ทันที', job: 'เก็บและค้นคืนข้อมูล' },
+  { icon: '⌨️', ask: 'ครูพิมพ์คะแนนผิดเป็น 80 (เต็ม 10)', ok: false, result: 'ไม่รับ: ผิดกฎ "คะแนนต้องอยู่ระหว่าง 0–10"', job: 'ตรวจความถูกต้องของข้อมูล' },
+  { icon: '👥', ask: 'นักเรียน 2 คนกดจองที่นั่งสุดท้ายพร้อมกัน', ok: true, result: 'ให้ทีละคน คนแรกได้ที่นั่ง คนที่สองได้แจ้งว่าเต็มแล้ว', job: 'ควบคุมการใช้งานพร้อมกัน' },
+  { icon: '💥', ask: 'เครื่องเซิร์ฟเวอร์เสีย ข้อมูลหาย', ok: true, result: 'กู้คืนจากข้อมูลสำรองเมื่อคืน กลับมาใช้ต่อได้', job: 'สำรองและกู้คืนข้อมูล' },
+]
+
+function DbmsGuard() {
+  const [pick, setPick] = useState(0)
+  const [run, setRun] = useState(0)
+  const [done, setDone] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current)
+  }, [])
+  const send = (i: number) => {
+    if (timer.current) clearTimeout(timer.current)
+    setPick(i)
+    setDone(false)
+    setRun((r) => r + 1)
+    timer.current = setTimeout(() => setDone(true), 1300)
+  }
+  const { ref } = useAutoStart<HTMLDivElement>(() => send(0))
+  const c = GUARD_CASES[pick]!
+  return (
+    <div ref={ref}>
+      <Frame badge="🕹️ ลองเอง" title="ส่งคำขอให้ DBMS แล้วดูว่า DBMS ทำหน้าที่อะไร">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {GUARD_CASES.map((g, i) => (
+            <Chip key={g.ask} on={pick === i} onClick={() => send(i)}>
+              <span aria-hidden>{g.icon}</span> {g.ask}
+            </Chip>
+          ))}
+        </div>
+        <div className="mt-4 flex items-center gap-2 rounded-2xl bg-dq-50 p-3 dark:bg-dq-950" aria-hidden>
+          <span className="text-3xl">{c.icon}</span>
+          <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-dq-100 dark:bg-dq-800">
+            <motion.span key={run} className="absolute inset-y-0 left-0 rounded-full bg-action" initial={{ width: '0%' }} animate={{ width: run ? '100%' : '0%' }} transition={{ duration: 1.2, ease: 'easeInOut' }} />
+          </span>
+          <motion.span key={`g-${run}`} className="grid size-14 place-items-center rounded-2xl bg-white text-3xl ring-2 ring-db-300 dark:bg-dq-900" animate={done ? { scale: 1 } : { rotate: [0, -8, 8, 0] }} transition={{ duration: 0.5, repeat: done ? 0 : Infinity }}>
+            🧰
+          </motion.span>
+          <span className="text-3xl">🗄️</span>
+        </div>
+        {done ? (
+          <Verdict good={c.ok}>
+            {c.ok ? '✅' : '⛔'} {c.result}
+            <span className="mt-1 block text-base font-normal">
+              หน้าที่ของ DBMS ที่ทำงาน: <b>{c.job}</b>
+            </span>
+          </Verdict>
+        ) : (
+          <p className="mt-3 rounded-2xl bg-dq-50 px-4 py-3 font-display text-dq-700 dark:bg-dq-950 dark:text-dq-200">🧰 DBMS กำลังตรวจคำขอ…</p>
+        )}
+      </Frame>
+    </div>
+  )
+}
+
+// ---------- ผังสรุปคาบ 4: ผู้ใช้ → DBMS → ฐานข้อมูล ไฮไลต์ทีละส่วนตามคำสำคัญ ----------
+// ลำดับไฮไลต์: ฐานข้อมูล → DBMS → ข้อมูลที่เดียวตรงกัน → สิทธิ์ → กฎความถูกต้อง → สำรองและกู้คืน
+export const DBMS_RECAP = ['ฐานข้อมูล (DB)', 'ระบบจัดการฐานข้อมูล (DBMS)', 'เก็บที่เดียว ข้อมูลตรงกัน', 'กำหนดสิทธิ์ผู้ใช้', 'ตรวจความถูกต้อง', 'สำรองและกู้คืน']
+const DBMS_JOBS = [
+  { icon: '🛂', label: 'สิทธิ์', mode: 3 },
+  { icon: '✔️', label: 'กฎข้อมูล', mode: 4 },
+  { icon: '💾', label: 'สำรอง', mode: 5 },
+]
+
+function RecapDbms({ mode }: { mode: number }) {
+  const on = (m: boolean) => (m ? 'tq-glow bg-db-50 ring-2 ring-db-300 dark:bg-db-900/50' : 'bg-white ring-1 ring-dq-100 dark:bg-dq-900 dark:ring-dq-800')
+  return (
+    <div className="rounded-2xl bg-dq-50 p-3 dark:bg-dq-950">
+      <div className="grid grid-cols-[1fr_auto_1.3fr_auto_1fr] items-center gap-1.5">
+        <div className={`rounded-2xl p-2 text-center transition ${on(mode === 2)}`}>
+          <p className="text-2xl" aria-hidden>
+            🧑‍🏫🧑‍🎓
+          </p>
+          <p className="font-display text-sm text-dq-900 dark:text-white">ผู้ใช้</p>
+        </div>
+        <span className="text-dq-400" aria-hidden>
+          ⇄
+        </span>
+        <div className={`rounded-2xl p-2 text-center transition ${on(mode === 1)}`}>
+          <p className="text-2xl" aria-hidden>
+            🧰
+          </p>
+          <p className="font-display text-sm text-dq-900 dark:text-white">DBMS</p>
+          <div className="mt-1 flex flex-wrap justify-center gap-1">
+            {DBMS_JOBS.map((j) => (
+              <span key={j.label} className={`rounded-lg px-1.5 text-xs transition ${mode === j.mode ? 'bg-xp-400 text-ink' : 'bg-dq-100 text-dq-700 dark:bg-dq-800 dark:text-dq-200'}`}>
+                {j.icon} {j.label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <span className="text-dq-400" aria-hidden>
+          ⇄
+        </span>
+        <div className={`rounded-2xl p-2 text-center transition ${on(mode === 0 || mode === 2)}`}>
+          <p className="text-2xl" aria-hidden>
+            🗄️
+          </p>
+          <p className="font-display text-sm text-dq-900 dark:text-white">ฐานข้อมูล</p>
+          {mode === 2 && <p className="text-xs text-emerald-700 dark:text-emerald-300">Mew · 089-999-0000 (ที่เดียว)</p>}
+          {mode === 5 && <p className="text-xs text-dq-700 dark:text-dq-200">💾 สำเนาเมื่อคืน</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ---------- ผังสรุปปิดคาบ: คำสำคัญทีละคำ + ตารางเดียวกันที่ไฮไลต์ส่วนของคำนั้น ----------
 // ลำดับไฮไลต์ตามคำ: ฐานข้อมูล → ตาราง → ระเบียน → เขตข้อมูล → คีย์หลัก → สืบค้น
 const RC_TABS = ['นักเรียน', 'หนังสือ', 'การยืมร่ม']
@@ -1226,7 +1559,7 @@ function RecapTable({ mode }: { mode: number }) {
   )
 }
 
-// visual: 'recap-table' (คาบ 2 ตารางไฮไลต์) · 'recap-hierarchy' (คาบ 3 ลำดับชั้นข้อมูล) — ลำดับคำต้องตรงกับลำดับไฮไลต์ของภาพนั้น
+// visual: 'recap-table' (คาบ 2 ตารางไฮไลต์) · 'recap-hierarchy' (คาบ 3 ลำดับชั้นข้อมูล) · 'recap-dbms' (คาบ 4 ผู้ใช้–DBMS–ฐานข้อมูล) — ลำดับคำต้องตรงกับลำดับไฮไลต์ของภาพนั้น
 export function RecapBoard({ items, visual }: { items: { icon: string; term: string; md: string }[]; visual?: string }) {
   // สรุปเล่นเองวนทีละคำเมื่ออยู่บนจอ แตะคำไหน = ไปคำนั้นแล้วเล่นต่อ
   const { ref, inView, active, seen, jump, wait, tick } = useAutoCycle<HTMLDivElement>(items.length, RECAP_STEP_MS)
@@ -1290,6 +1623,7 @@ export function RecapBoard({ items, visual }: { items: { icon: string; term: str
           </div>
           {visual === 'recap-table' && <RecapTable mode={active} />}
           {visual === 'recap-hierarchy' && <HierarchyZoomView mode={active} />}
+          {visual === 'recap-dbms' && <RecapDbms mode={active} />}
           <AutoTimeline n={items.length} active={active} tick={tick} wait={wait} live={inView} onJump={jump} labelOf={(k) => items[k]?.term ?? ''} />
         </div>
       </div>
@@ -1307,4 +1641,7 @@ export const DBQ_WIDGETS: Record<string, ComponentType> = {
   'bit-builder': BitBuilder,
   'data-zoom': DataZoom,
   'byte-counter': ByteCounter,
+  'file-vs-db': FileVsDb,
+  'dbms-middle': DbmsMiddle,
+  'dbms-guard': DbmsGuard,
 }

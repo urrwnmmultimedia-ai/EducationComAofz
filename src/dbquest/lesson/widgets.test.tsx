@@ -9,7 +9,7 @@ import { QuizRunner } from './QuizRunner'
 import { QuizExam } from './QuizExam'
 import { emptySheet, loadSheet, missingParts, pageMissing, serializeSheet, sheetPages } from './tableSheetModel'
 import { WorksheetWizard } from './WorksheetWizard'
-import { byteChar, byteCount, byteValue, DBQ_WIDGETS, drillStars, HZ_LEVELS, pkProblems, RecapBoard, runQuery, searchSteps } from './widgets'
+import { byteChar, byteCount, byteValue, DBMS_RECAP, DBQ_WIDGETS, DM_STEPS, drillStars, FD_STEPS, GUARD_CASES, HZ_LEVELS, pkProblems, RecapBoard, runQuery, searchSteps } from './widgets'
 
 const s02 = sessionContentSchema.parse(
   JSON.parse(readFileSync(fileURLToPath(new URL('../../content/units/s02.json', import.meta.url)), 'utf8')),
@@ -233,6 +233,102 @@ describe('สอบท้ายคาบ 3', () => {
     const res = renderToString(<QuizExam no={3} quiz={s03.quiz!} result={{ score: 7, max: 10, detail }} preview={false} onSubmitted={() => {}} />).replace(/<!-- -->/g, '')
     expect(res).toContain('7/10')
     expect(res).toContain('ทดสอบท้ายหน่วย')
+  })
+})
+
+const s04 = sessionContentSchema.parse(
+  JSON.parse(readFileSync(fileURLToPath(new URL('../../content/units/s04.json', import.meta.url)), 'utf8')),
+)
+
+describe('คาบ 4 DB Quest ฐานข้อมูลกับ DBMS', () => {
+  it('เป็นคาบแบบใหม่: ช่องไกด์ครบ ทุกการ์ดมีภารกิจ ไอคอน และสื่อ', () => {
+    expect(s04.intro?.guide?.length).toBeGreaterThanOrEqual(2)
+    expect(s04.warmupGuide?.length).toBe(s04.warmup.length)
+    for (const c of s04.cards) {
+      expect(c.goal, c.id).toBeTruthy()
+      expect(c.icon, c.id).toBeTruthy()
+      expect(c.blocks.some((b) => ['widget', 'flow', 'diagram'].includes(b.kind)), c.id).toBe(true)
+    }
+    const kinds = s04.cards.flatMap((c) => c.blocks.map((b) => (b.kind === 'diagram' ? `diagram:${b.type}` : b.kind)))
+    expect(kinds).toEqual(expect.arrayContaining(['diagram:compare', 'diagram:hub', 'diagram:layers', 'widget']))
+  })
+
+  it('ชื่อ widget ทุกตัวมีอยู่จริง และทุกบล็อกเรนเดอร์ได้', () => {
+    for (const c of s04.cards)
+      for (const b of c.blocks) {
+        if (b.kind === 'widget') expect(DBQ_WIDGETS[b.name], b.name).toBeDefined()
+        expect(renderToString(<BlockView block={b} />).length).toBeGreaterThan(0)
+      }
+    for (const lv of s04.practiceLevels ?? []) if (lv.widget) expect(DBQ_WIDGETS[lv.widget], lv.widget).toBeDefined()
+    expect(s04.practiceLevels?.length).toBe(s04.practice.length)
+    expect(s04.closing?.levels?.length).toBe(s04.closing?.questions.length)
+  })
+
+  it('เกมซ้อมไม่ซ้ำคำถามที่คิดคะแนน และมีครบทุกกลุ่ม', () => {
+    const graded = JSON.stringify([...s04.practice, ...s04.cards.map((c) => c.check), ...(s04.closing?.questions ?? []), ...(s04.quiz?.questions ?? [])])
+    for (const d of (s04.practiceBonus ?? []).filter((b) => b.kind === 'drill')) {
+      expect(new Set(d.items.map((x) => x.group)).size).toBe(d.groups.length)
+      for (const x of d.items) expect(graded.includes(x.text), x.text).toBe(false)
+    }
+  })
+
+  it('ภาพเคลื่อนไหวเล่นเอง ไม่มีปุ่มหยุด · คำขอ 5 แบบครบทุกหน้าที่ · ผังสรุปตรงลำดับคำ', () => {
+    const fd = renderToString(<BlockView block={{ kind: 'widget', name: 'file-vs-db' }} />).replace(/<!-- -->/g, '')
+    expect(fd).toContain('ใช้ฐานข้อมูลร่วมกัน')
+    expect(fd).toContain('ครูประจำชั้น')
+    expect(fd).not.toContain('หยุด')
+    const dm = renderToString(<BlockView block={{ kind: 'widget', name: 'dbms-middle' }} />).replace(/<!-- -->/g, '')
+    expect(dm).toContain('ผ่าน DBMS')
+    expect(dm).not.toContain('หยุด')
+    expect(FD_STEPS).toHaveLength(4)
+    expect(DM_STEPS).toHaveLength(4)
+    expect(new Set(GUARD_CASES.map((g) => g.job)).size).toBe(5)
+    const guard = renderToString(<BlockView block={{ kind: 'widget', name: 'dbms-guard' }} />).replace(/<!-- -->/g, '')
+    expect(guard).toContain('ส่งคำขอให้ DBMS')
+    // สื่อใช้ตัวอย่างต่างจากคำถามเช็กการ์ด 3 (วันเกิด 31 กุมภาพันธ์)
+    expect(JSON.stringify(GUARD_CASES)).not.toContain('กุมภาพันธ์')
+    expect(s04.recap?.items.map((i) => i.term)).toEqual(DBMS_RECAP)
+    const html = renderToString(<RecapBoard items={s04.recap!.items} visual="recap-dbms" />)
+    expect(html).toContain('DBMS')
+    expect(html).toContain('ฐานข้อมูล')
+  })
+
+  it('ใบงาน: มีหน้าระบบจัดการฐานข้อมูล และโหลดกลับได้ครบ', () => {
+    const cfg = s04.worksheet!.table!
+    expect(sheetPages(cfg).map((p) => p.id)).toEqual(['system', 'fields', 'records', 'pk', 'dbms'])
+    const empty = emptySheet(cfg)
+    const pages = sheetPages(cfg)
+    expect(pages.flatMap((p) => pageMissing(empty, cfg, p)).sort()).toEqual([...missingParts(empty, cfg)].sort())
+    const s = { ...empty, dbmsName: 'MySQL', dbmsJobs: 'ค้นหา / ไม่ให้รหัสซ้ำ / สำรองทุกคืน', users: 'ลูกค้า: ดู · พนักงาน: เพิ่ม/แก้' }
+    expect(pageMissing(s, cfg, pages[4]!)).toEqual([])
+    expect(loadSheet(serializeSheet(s), cfg)).toMatchObject({ dbmsName: 'MySQL', users: 'ลูกค้า: ดู · พนักงาน: เพิ่ม/แก้' })
+    expect(pageMissing({ ...s, users: ' ' }, cfg, pages[4]!)).toContain('ผู้ใช้แต่ละกลุ่มและสิทธิ์')
+    // ฉบับเก่าไม่มีส่วนนี้ยังเปิดได้ · ใบงานคาบอื่นไม่ถามส่วนนี้
+    expect(loadSheet(JSON.stringify({ kind: 'table', fields: ['a'], rows: [['1']], pk: 0 }), cfg)).toMatchObject({ dbmsName: '', dbmsJobs: '', users: '' })
+    expect(missingParts(emptySheet(s03.worksheet!.table!), s03.worksheet!.table!)).not.toContain('โปรแกรม DBMS ที่เลือกใช้')
+    const html = renderToString(<WorksheetWizard sheet={empty} cfg={cfg} disabled={false} onChange={() => {}} submit={null} />).replace(/<!-- -->/g, '')
+    expect(html).toContain('หน้า 1/6')
+    expect(html).toContain('ระบบจัดการฐานข้อมูล')
+  })
+})
+
+describe('สอบท้ายคาบ 4', () => {
+  it('มี 10 ข้อ id ไม่ซ้ำ และไม่ซ้ำกับคำถามอื่นในคาบ', () => {
+    const qs = s04.quiz!.questions
+    expect(qs).toHaveLength(10)
+    const others = new Set([...s04.practice, ...s04.cards.map((c) => c.check), ...(s04.closing?.questions ?? [])].map((q) => q.prompt))
+    for (const q of qs) expect(others.has(q.prompt), q.id).toBe(false)
+    expect(new Set(qs.map((q) => q.id)).size).toBe(qs.length)
+  })
+  it('เฉลยครบทุกข้อที่คิดคะแนน และหน้าเริ่มสอบเรนเดอร์ได้', () => {
+    const keys = JSON.parse(readFileSync(fileURLToPath(new URL('../../../supabase/answer_keys/s04.json', import.meta.url)), 'utf8')) as { items: { item_id: string; item_type: string }[] }
+    const ids = new Set(keys.items.map((k) => k.item_id))
+    const graded = [...s04.cards.map((c) => c.check), ...s04.practice, ...(s04.closing?.questions ?? []), ...s04.quiz!.questions].map((q) => q.id)
+    for (const id of [...graded, 'ws-s04']) expect(ids.has(id), id).toBe(true)
+    expect(keys.items.filter((k) => k.item_type === 'quiz')).toHaveLength(10)
+    const intro = renderToString(<QuizExam no={4} quiz={s04.quiz!} result={null} preview={false} onSubmitted={() => {}} />).replace(/<!-- -->/g, '')
+    expect(intro).toContain('เริ่มทำข้อสอบ')
+    expect(intro).toContain('10 ข้อ')
   })
 })
 

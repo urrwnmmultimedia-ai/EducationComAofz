@@ -25,6 +25,12 @@ describe('วิวัฒนาการย่อยในการ์ด', () =
     expect(html).toContain('ขั้น 1/8 · ย่อย 2')
     expect(html).toContain('ลิงน้อยถือกิ่งไม้')
   })
+
+  it('มีห้องเรียน: ป้ายใต้ตัวละครแสดงห้องจริงแทน "ขั้น 1/8"', () => {
+    const html = renderToString(<ScoreEvolutionCard score={23} stages={M3_STAGES} art={EvolutionArtM3} pathLabel="ลิงสู่คน" room="ม.3/7" />).replace(/<!-- -->/g, '')
+    expect(html).toContain('🏫 ม.3/7')
+    expect(html).not.toContain('ขั้น 1/8')
+  })
 })
 
 describe('ภาพวิวัฒนาการ ม.3', () => {

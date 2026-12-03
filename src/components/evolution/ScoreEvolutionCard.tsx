@@ -43,6 +43,7 @@ export function ScoreEvolutionCard({
   gradeScale,
   footer,
   info,
+  room,
   compact = false,
   className = '',
 }: {
@@ -55,6 +56,8 @@ export function ScoreEvolutionCard({
   gradeScale?: readonly GradeStep[]
   footer?: ReactNode
   info?: EvoInfo
+  // ห้องเรียนจริงของนักเรียน (เช่น ม.3/7) แสดงที่ป้ายใต้ตัวละคร · ไม่ส่ง = แสดงขั้นแทน
+  room?: string | null
   compact?: boolean
   className?: string
 }) {
@@ -84,8 +87,14 @@ export function ScoreEvolutionCard({
           </div>
           <span aria-hidden className={`tq-evo-podium absolute left-1/2 -translate-x-1/2 ${compact ? 'bottom-0 h-2.5 w-14' : 'bottom-0 h-3 w-20 sm:h-4 sm:w-32'}`} />
           <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-b from-gold-300 to-gold-400 px-2 py-px text-[0.65rem] font-bold text-ink dark:text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_10px_-4px_rgb(180_130_0/0.7)] ring-1 ring-gold-500/50">
-            ขั้น {e.main + 1}/{mains}
-            {e.stage.minor > 0 && ` · ย่อย ${e.stage.minor}`}
+            {room ? (
+              <>🏫 {room}</>
+            ) : (
+              <>
+                ขั้น {e.main + 1}/{mains}
+                {e.stage.minor > 0 && ` · ย่อย ${e.stage.minor}`}
+              </>
+            )}
           </span>
         </div>
 

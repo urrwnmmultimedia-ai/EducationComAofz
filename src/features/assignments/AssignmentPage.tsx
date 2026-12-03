@@ -10,6 +10,7 @@ import { Markdown } from '@/features/lessons/Markdown'
 import { dueCountdown } from '@/features/student/studentApi'
 import { isGuidedTable, parseRubric } from './assignmentModel'
 import { GuidedWorksheet } from './GuidedWorksheet'
+import { QuestWorksheet } from './QuestWorksheet'
 import { fetchAssignmentForStudent } from './assignmentsApi'
 import { FileList } from './SubmissionView'
 import { useAssignmentForm } from './useAssignmentForm'
@@ -160,7 +161,12 @@ function AssignmentForm({
         <section className={guided ? 'flex flex-col gap-4' : 'flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-brand-100 sm:p-7'}>
           {!guided && <h2 className="text-lg text-brand-900">คำตอบของฉัน</h2>}
 
-          {guided && <GuidedWorksheet config={f.tableConfig} content={f.content} locked={f.locked} onChange={f.update} />}
+          {guided &&
+            (f.tableConfig.layout === 'quest' ? (
+              <QuestWorksheet config={f.tableConfig} content={f.content} locked={f.locked} onChange={f.update} />
+            ) : (
+              <GuidedWorksheet config={f.tableConfig} content={f.content} locked={f.locked} onChange={f.update} />
+            ))}
 
           {assignment.type === 'text' && (
             <textarea

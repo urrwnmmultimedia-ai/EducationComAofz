@@ -19,6 +19,20 @@ export const tableConfigSchema = z.object({
   steps: loose(z.array(z.string())),
   topic: loose(z.object({ label: z.string(), hint: z.string().optional(), choices: z.array(z.string()).optional() })),
   example: loose(z.object({ topic: z.string().optional(), rows: z.array(z.array(z.string())) })),
+  // layout "quest" = ทำทีละภารกิจ (1 แถว = 1 ภารกิจ) มีตราประทับ แผนที่ภารกิจ และบัตรสรุปตอนจบ · คำตอบยังอยู่ใน rows เหมือนเดิม
+  layout: loose(z.enum(['cards', 'quest'])),
+  // รายละเอียดต่อภารกิจ (ตรงกับ rowLabels): เรื่องเล่า + ชื่อช่อง/ตัวอย่าง/คำให้แตะ เฉพาะภารกิจนั้น (ไม่ใส่ = ใช้ของคอลัมน์)
+  missions: loose(
+    z.array(
+      z.object({
+        icon: z.string().default('🔍'),
+        story: z.string().default(''),
+        fields: z.array(z.string()).optional(),
+        hints: z.array(z.string()).optional(),
+        chips: z.array(z.array(z.string())).optional(),
+      }),
+    ),
+  ),
 })
 export type TableConfig = z.infer<typeof tableConfigSchema>
 

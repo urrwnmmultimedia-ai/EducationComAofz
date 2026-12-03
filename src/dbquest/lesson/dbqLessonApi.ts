@@ -112,15 +112,36 @@ export async function completeStep(no: number, step: StepKey, data: Json = {}): 
   return completeSchema.parse(await rpc('dbq_complete_step', { p_session: no, p_step: step, p_data: data }))
 }
 
-const deckSchema = z.object({
+const deckBase = z.object({
   game_key: z.string(),
   session_no: z.number(),
   title: z.string(),
   instructions: z.string(),
   time_limit_sec: z.number().int().positive(),
+})
+// สำรับ Memory Match (สำรับเดิมไม่มี type)
+const memoryDeckSchema = deckBase.extend({
+  type: z.literal('memory').optional(),
   pairs: z.array(z.object({ id: z.string(), term: z.string(), meaning: z.string() })).min(2),
 })
-export type GameDeck = z.infer<typeof deckSchema>
+// เกม BST Quest (คาบ 5): ด่านละต้นไม้เริ่มต้น + ภารกิจใส่/ค้นหาทีละข้อ (กติกาใน dbquest/bst.ts)
+const bstDeckSchema = deckBase.extend({
+  type: z.literal('bst'),
+  rounds: z
+    .array(
+      z.object({
+        title: z.string(),
+        story: z.string(),
+        start: z.array(z.number().int()),
+        ops: z.array(z.object({ op: z.enum(['insert', 'search']), key: z.number().int() })).min(1),
+      }),
+    )
+    .min(1),
+})
+const deckSchema = z.union([bstDeckSchema, memoryDeckSchema])
+export type MemoryDeck = z.infer<typeof memoryDeckSchema>
+export type BstDeck = z.infer<typeof bstDeckSchema>
+export type GameDeck = MemoryDeck | BstDeck
 
 const gameResultSchema = z.object({
   ok: z.boolean(),

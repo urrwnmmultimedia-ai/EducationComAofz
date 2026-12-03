@@ -5,6 +5,7 @@ import { AutoFrame, AutoTimeline } from '@/components/diagram/AutoBits'
 import { AutoFlow } from '@/components/diagram/AutoFlow'
 import { useAutoCycle, useAutoStart } from '@/lib/useAutoPlay'
 import { DbqMarkdown } from './DbqMarkdown'
+import { RecapModels, TREE_WIDGETS } from './treeWidgets'
 
 const RECAP_STEP_MS = 3800 // ผังสรุปมีตารางไฮไลต์ด้วย ให้เวลาดูนานขึ้น
 
@@ -23,6 +24,7 @@ const RECAP_STEP_MS = 3800 // ผังสรุปมีตารางไฮ�
 //   dbms-middle     (คาบ 4) คำขอ 1 ครั้งผ่าน DBMS: ส่งคำขอ → ตรวจสิทธิ์ → ค้นข้อมูล → ส่งผลกลับ (เล่นเองวนไป)
 //   dbms-guard      (คาบ 4) เลือกคำขอ 5 แบบ ดูว่า DBMS รับ/ไม่รับ และใช้หน้าที่ไหน (สาธิตข้อแรกเองตอนเห็น)
 //   ผังสรุป recap-dbms (คาบ 4) ผู้ใช้ ⇄ DBMS ⇄ ฐานข้อมูล ไฮไลต์ตามคำใน DBMS_RECAP
+//   (คาบ 5) relational-link · tree-path · bst-insert · bst-search · bst-skew · network-web · bst-lab · ผังสรุป recap-models — อยู่ใน treeWidgets.tsx
 
 function Frame({ badge, title, children }: { badge: string; title: string; children: ReactNode }) {
   return (
@@ -1559,7 +1561,7 @@ function RecapTable({ mode }: { mode: number }) {
   )
 }
 
-// visual: 'recap-table' (คาบ 2 ตารางไฮไลต์) · 'recap-hierarchy' (คาบ 3 ลำดับชั้นข้อมูล) · 'recap-dbms' (คาบ 4 ผู้ใช้–DBMS–ฐานข้อมูล) — ลำดับคำต้องตรงกับลำดับไฮไลต์ของภาพนั้น
+// visual: 'recap-table' (คาบ 2 ตารางไฮไลต์) · 'recap-hierarchy' (คาบ 3 ลำดับชั้นข้อมูล) · 'recap-dbms' (คาบ 4 ผู้ใช้–DBMS–ฐานข้อมูล) · 'recap-models' (คาบ 5 โมเดลตาราง/ต้นไม้/เครือข่าย) — ลำดับคำต้องตรงกับลำดับไฮไลต์ของภาพนั้น
 export function RecapBoard({ items, visual }: { items: { icon: string; term: string; md: string }[]; visual?: string }) {
   // สรุปเล่นเองวนทีละคำเมื่ออยู่บนจอ แตะคำไหน = ไปคำนั้นแล้วเล่นต่อ
   const { ref, inView, active, seen, jump, wait, tick } = useAutoCycle<HTMLDivElement>(items.length, RECAP_STEP_MS)
@@ -1624,6 +1626,7 @@ export function RecapBoard({ items, visual }: { items: { icon: string; term: str
           {visual === 'recap-table' && <RecapTable mode={active} />}
           {visual === 'recap-hierarchy' && <HierarchyZoomView mode={active} />}
           {visual === 'recap-dbms' && <RecapDbms mode={active} />}
+          {visual === 'recap-models' && <RecapModels mode={active} />}
           <AutoTimeline n={items.length} active={active} tick={tick} wait={wait} live={inView} onJump={jump} labelOf={(k) => items[k]?.term ?? ''} />
         </div>
       </div>
@@ -1644,4 +1647,5 @@ export const DBQ_WIDGETS: Record<string, ComponentType> = {
   'file-vs-db': FileVsDb,
   'dbms-middle': DbmsMiddle,
   'dbms-guard': DbmsGuard,
+  ...TREE_WIDGETS,
 }

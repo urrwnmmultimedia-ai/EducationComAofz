@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CircleCheck, KeyRound, Plus, X } from 'lucide-react'
-import { addField, missingParts, pageMissing, pickedValue, pkHasDuplicates, removeField, sheetPages, type TableSheet, type TableSheetConfig } from './tableSheetModel'
+import { build, inOrder, parseKeys } from '../bst'
+import { BstTreeView } from '../BstTreeView'
+import { addField, BST_MIN_KEYS, missingParts, pageMissing, pickedValue, pkHasDuplicates, removeField, sheetPages, type TableSheet, type TableSheetConfig } from './tableSheetModel'
 
 // ใบงานตารางแบบทีละหน้า (คาบแบบใหม่): เลือกระบบ → ตาราง/เขตข้อมูล → ระเบียน → คีย์หลัก → สืบค้น → ตรวจทานแล้วส่ง
 // เก็บรูปแบบเดียวกับ TableWorksheetEditor (serializeSheet) ครูตรวจหน้าเดิมได้
@@ -16,6 +18,7 @@ const nextBtn =
 
 const SYSTEMS = ['ร้านชานม', 'ห้องสมุด', 'ชมรมในโรงเรียน', 'แอปเกม', 'ร้านค้าออนไลน์']
 const DBMS_NAMES = ['MySQL', 'PostgreSQL', 'SQLite', 'Microsoft Access', 'Oracle', 'MongoDB']
+const MODEL_NAMES = ['แบบตาราง', 'แบบต้นไม้', 'แบบเครือข่าย']
 
 function Field({ label, hint, children }: { label: ReactNode; hint?: string; children: ReactNode }) {
   return (
@@ -99,6 +102,8 @@ export function WorksheetWizard({
   const go = (i: number) => setAt(Math.max(0, Math.min(all.length - 1, i)))
   const named = sheet.fields.map((f, i) => ({ f: f.trim(), i })).filter((x) => x.f)
   const dup = pkHasDuplicates(sheet)
+  const keys = parseKeys(sheet.bstKeys)
+  const tree = build(keys)
 
   return (
     <div className="space-y-5">
@@ -460,6 +465,84 @@ export function WorksheetWizard({
             </>
           )}
 
+          {page.id === 'bst' && (
+            <>
+              <p>
+                ข้อมูลจริงมักถูกเก็บให้ <strong>ค้นหาเร็ว</strong> ด้วยต้นไม้ค้นหาแบบทวิภาค ลองนำ <strong>คีย์ที่เป็นตัวเลข</strong> ของระบบ{sheet.system.trim() || 'เรา'} มาใส่ลงต้นไม้
+              </p>
+              <Field
+                label={`3. คีย์ตัวเลขอย่างน้อย ${BST_MIN_KEYS} ตัว ตามลำดับที่ใส่`}
+                hint="คั่นด้วยจุลภาค ใช้ตัวเลข 0–999 เช่น เลขท้ายของรหัส ตัวแรกจะเป็นราก ระบบวาดต้นไม้ให้ดูทันที"
+              >
+                <input
+                  className={`${input} ${tone(keys.length >= BST_MIN_KEYS ? 'ok' : '')} font-display tabular-nums`}
+                  maxLength={120}
+                  disabled={disabled}
+                  inputMode="numeric"
+                  placeholder="เช่น 50, 30, 70, 20, 40"
+                  value={sheet.bstKeys}
+                  onChange={(e) => set({ bstKeys: e.target.value })}
+                />
+              </Field>
+              {keys.length > 0 && (
+                <div className="rounded-2xl bg-dq-50 p-2 dark:bg-dq-950">
+                  <BstTreeView tree={tree} label={`ต้นไม้จากคีย์ ${keys.join(', ')}`} minLevels={3} />
+                  <p className="px-2 pb-1 text-sm text-slate-600 dark:text-dq-300">
+                    ใส่แล้ว {tree.size} ตัว · เรียงจากซ้ายไปขวา: <span className="font-display tabular-nums">{inOrder(tree).join(' · ')}</span>
+                    {tree.size < keys.length && ' · ⚠️ บางตัวลึกเกินจอ ลองสลับลำดับ'}
+                  </p>
+                </div>
+              )}
+              <Field label="4. เลือกคีย์ 1 ตัว เขียนเส้นทางค้นหาจากราก และนับว่าเทียบกี่ครั้ง" hint="ดูจากต้นไม้ด้านบน เดินจากราก น้อยกว่าไปซ้าย มากกว่าไปขวา">
+                <input
+                  className={`${input} ${tone(sheet.bstPath)}`}
+                  maxLength={200}
+                  disabled={disabled}
+                  placeholder="เช่น ค้นหา 40: 50 → 30 → 40 เทียบ 3 ครั้ง"
+                  value={sheet.bstPath}
+                  onChange={(e) => set({ bstPath: e.target.value })}
+                />
+              </Field>
+              <Tip>คีย์ในต้นไม้ห้ามซ้ำ เหมือนคีย์หลัก · ถ้าใส่ตัวเลขเรียงจากน้อยไปมาก ต้นไม้จะเอียงเป็นเส้นยาว ค้นช้าลง ลองสลับลำดับดู</Tip>
+            </>
+          )}
+
+          {page.id === 'model' && (
+            <>
+              <p>
+                5. ระบบ{sheet.system.trim() || 'ของเรา'}มีข้อมูลหลายเรื่องที่เชื่อมกัน ควรเก็บด้วย <strong>โมเดลแบบไหน</strong>
+              </p>
+              {!disabled && (
+                <div className="flex flex-wrap gap-2">
+                  {MODEL_NAMES.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={sheet.model.startsWith(m)}
+                      onClick={() => set({ model: sheet.model.startsWith(m) ? sheet.model : `${m} เพราะ ` })}
+                      className={`tq-press min-h-10 rounded-xl px-3 font-display ${
+                        sheet.model.startsWith(m) ? 'bg-action text-white shadow-action' : 'bg-white text-dq-700 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-100 dark:ring-dq-700'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Field label="โมเดลที่เลือก พร้อมเหตุผลจากข้อมูลของระบบนี้" hint="บอกว่าข้อมูลเรื่องไหนเชื่อมกันแบบใด (หนึ่งต่อหลาย หรือ หลายต่อหลาย)">
+                <textarea
+                  className={`${input} ${tone(sheet.model)} min-h-28`}
+                  maxLength={600}
+                  disabled={disabled}
+                  placeholder="เช่น แบบตาราง เพราะสมาชิก 1 คนซื้อชานมได้หลายแก้ว เก็บเป็นตารางสมาชิกกับตารางการซื้อ แล้วเชื่อมด้วยรหัสสมาชิก"
+                  value={sheet.model}
+                  onChange={(e) => set({ model: e.target.value })}
+                />
+              </Field>
+              <Tip>ตาราง = เชื่อมด้วยคีย์ ยืดหยุ่น นิยมที่สุด · ต้นไม้ = พ่อแม่ 1 มีลูกหลายตัว (1:M) · เครือข่าย = หลายต่อหลาย (M:N)</Tip>
+            </>
+          )}
+
           {page.id === 'query' && (
             <>
               <p>
@@ -522,6 +605,22 @@ export function WorksheetWizard({
                   <br />
                   <span className="text-slate-500 dark:text-dq-300">ผู้ใช้และสิทธิ์:</span> {sheet.users || '-'}
                 </p>
+              )}
+              {cfg.bst && (
+                <>
+                  {keys.length > 0 && (
+                    <div className="rounded-2xl bg-dq-50 p-2 dark:bg-dq-950">
+                      <BstTreeView tree={tree} label={`ต้นไม้จากคีย์ ${keys.join(', ')}`} />
+                    </div>
+                  )}
+                  <p className="whitespace-pre-wrap">
+                    <span className="text-slate-500 dark:text-dq-300">🌳 คีย์ที่ใส่:</span> {sheet.bstKeys || '-'}
+                    <br />
+                    <span className="text-slate-500 dark:text-dq-300">เส้นทางค้นหา:</span> {sheet.bstPath || '-'}
+                    <br />
+                    <span className="text-slate-500 dark:text-dq-300">🧭 โมเดลที่เลือก:</span> {sheet.model || '-'}
+                  </p>
+                </>
               )}
               {submit}
             </>

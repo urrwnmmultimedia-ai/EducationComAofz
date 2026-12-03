@@ -33,7 +33,8 @@ from (values
   (1, 'memory-match'),
   (2, 'db-terms-match'),
   (3, 'data-hierarchy-match'),
-  (4, 'dbms-match')
+  (4, 'dbms-match'),
+  (5, 'bst-quest')
 ) as v(session_no, game_key)
 where l.session_no = v.session_no;
 
@@ -41,7 +42,8 @@ insert into public.dbq_assignments (item_id, session_no, title, max_score, type,
   ('ws-s01', 1, 'ใบงานที่ 1: ข้อมูลหรือสารสนเทศรอบตัวฉัน', 5, 'text', 1),
   ('ws-s02', 2, 'ใบงานที่ 2: ออกแบบตารางจากชีวิตจริง', 5, 'text', 2),
   ('ws-s03', 3, 'ใบงานที่ 3: ไล่ลำดับชั้นข้อมูลจากระบบจริง', 5, 'text', 3),
-  ('ws-s04', 4, 'ใบงานที่ 4: ฐานข้อมูลและ DBMS ของระบบจริง', 5, 'text', 4)
+  ('ws-s04', 4, 'ใบงานที่ 4: ฐานข้อมูลและ DBMS ของระบบจริง', 5, 'text', 4),
+  ('ws-s05', 5, 'ใบงานที่ 5: เก็บข้อมูลของระบบจริงด้วยตารางและต้นไม้ทวิภาค', 5, 'text', 5)
 on conflict (item_id) do update
   set session_no = excluded.session_no, title = excluded.title, max_score = excluded.max_score,
       type = excluded.type, sort_order = excluded.sort_order;

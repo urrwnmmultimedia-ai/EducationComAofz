@@ -1,5 +1,7 @@
 import { KeyRound, Plus, X } from 'lucide-react'
 import { addField, pickedValue, pkHasDuplicates, removeField, type TableSheet, type TableSheetConfig } from './tableSheetModel'
+import { build, parseKeys } from '../bst'
+import { BstTreeView } from '../BstTreeView'
 
 // ใบงานแบบตาราง: ช่องกรอกสำหรับนักเรียน + มุมมองอ่านอย่างเดียวสำหรับครู
 
@@ -205,6 +207,22 @@ export function TableWorksheetView({ sheet }: { sheet: TableSheet }) {
           <br />
           <span className="text-slate-500">ผู้ใช้และสิทธิ์:</span> {sheet.users || '-'}
         </p>
+      )}
+      {(sheet.bstKeys || sheet.bstPath || sheet.model) && (
+        <div className="space-y-2">
+          {parseKeys(sheet.bstKeys).length > 0 && (
+            <div className="max-w-xl rounded-xl bg-dq-50 p-2">
+              <BstTreeView tree={build(parseKeys(sheet.bstKeys))} label={`ต้นไม้จากคีย์ ${sheet.bstKeys}`} />
+            </div>
+          )}
+          <p className="whitespace-pre-wrap">
+            <span className="text-slate-500">คีย์ที่ใส่ลงต้นไม้:</span> {sheet.bstKeys || '-'}
+            <br />
+            <span className="text-slate-500">เส้นทางค้นหา:</span> {sheet.bstPath || '-'}
+            <br />
+            <span className="text-slate-500">โมเดลที่เหมาะ:</span> {sheet.model || '-'}
+          </p>
+        </div>
       )}
     </div>
   )

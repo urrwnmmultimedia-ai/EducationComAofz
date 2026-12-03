@@ -1,10 +1,15 @@
+import { parseKeys } from '../bst'
+
 // ใบงานแบบ "ตาราง": นักเรียนออกแบบตาราง (ชื่อตาราง เขตข้อมูล ระเบียนตัวอย่าง คีย์หลัก + เหตุผล)
 // เก็บเป็น JSON ในช่อง content.text เดิม (เซิร์ฟเวอร์รับใบงานแบบข้อความ) — หน้าครูแปลงกลับเป็นตารางได้
 
 // why/query: ใบงานมีส่วน "ทำไมต้องใช้ฐานข้อมูล" และ "ตั้งคำถามสืบค้น (Query) + คำตอบจากข้อมูลตัวอย่าง"
 // hierarchy: ใบงานมีหน้า "ไล่ลำดับชั้นข้อมูล" (คาบ 3) — เลือกข้อมูล 1 ช่อง นับไบต์/บิต และบอกแฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน
 // dbms: ใบงานมีหน้า "ระบบจัดการฐานข้อมูล" (คาบ 4) — โปรแกรม DBMS ที่เลือก หน้าที่ของ DBMS ในระบบนี้ และผู้ใช้แต่ละกลุ่มกับสิทธิ์
-export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean; hierarchy?: boolean; dbms?: boolean }
+// bst: ใบงานมีหน้า "ต้นไม้ทวิภาคของคีย์" + "เลือกโมเดล" (คาบ 5) — คีย์ตัวเลขอย่างน้อย BST_MIN_KEYS ตัว (วาดต้นไม้ให้เอง) เส้นทางค้นหา 1 คีย์ และโมเดลที่เหมาะพร้อมเหตุผล
+export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean; hierarchy?: boolean; dbms?: boolean; bst?: boolean }
+
+export const BST_MIN_KEYS = 5
 
 export type TableSheet = {
   kind: 'table'
@@ -25,6 +30,10 @@ export type TableSheet = {
   dbmsName: string
   dbmsJobs: string
   users: string
+  // คีย์ที่ใส่ลงต้นไม้ (ข้อความ คั่นด้วยจุลภาค) · เส้นทางค้นหา 1 คีย์ + จำนวนครั้งที่เทียบ · โมเดลที่เหมาะ + เหตุผล
+  bstKeys: string
+  bstPath: string
+  model: string
 }
 
 export function emptySheet(cfg: TableSheetConfig): TableSheet {
@@ -45,6 +54,9 @@ export function emptySheet(cfg: TableSheetConfig): TableSheet {
     dbmsName: '',
     dbmsJobs: '',
     users: '',
+    bstKeys: '',
+    bstPath: '',
+    model: '',
   }
 }
 
@@ -88,6 +100,9 @@ export function parseSheet(text: string | undefined): TableSheet | null {
       dbmsName: str(o.dbmsName),
       dbmsJobs: str(o.dbmsJobs),
       users: str(o.users),
+      bstKeys: str(o.bstKeys),
+      bstPath: str(o.bstPath),
+      model: str(o.model),
     }
   } catch {
     return null
@@ -121,6 +136,9 @@ export function serializeSheet(s: TableSheet): string {
     dbmsName: t(s.dbmsName),
     dbmsJobs: t(s.dbmsJobs),
     users: t(s.users),
+    bstKeys: t(s.bstKeys),
+    bstPath: t(s.bstPath),
+    model: t(s.model),
   })
 }
 
@@ -154,11 +172,14 @@ export function missingParts(s: TableSheet, cfg: TableSheetConfig): string[] {
   if (cfg.dbms && !s.dbmsName.trim()) out.push('โปรแกรม DBMS ที่เลือกใช้')
   if (cfg.dbms && !s.dbmsJobs.trim()) out.push('หน้าที่ของ DBMS ในระบบนี้')
   if (cfg.dbms && !s.users.trim()) out.push('ผู้ใช้แต่ละกลุ่มและสิทธิ์')
+  if (cfg.bst && parseKeys(s.bstKeys).length < BST_MIN_KEYS) out.push(`คีย์ตัวเลขอย่างน้อย ${BST_MIN_KEYS} ตัว`)
+  if (cfg.bst && !s.bstPath.trim()) out.push('เส้นทางค้นหาและจำนวนครั้งที่เทียบ')
+  if (cfg.bst && !s.model.trim()) out.push('โมเดลที่เหมาะพร้อมเหตุผล')
   return out
 }
 
 // ใบงานทีละหน้า: แต่ละหน้ารับผิดชอบส่วนที่ขาดของตัวเอง (ชื่อใน missingParts)
-export type SheetPage = { id: 'system' | 'fields' | 'records' | 'hierarchy' | 'pk' | 'dbms' | 'query'; icon: string; title: string; parts: string[] }
+export type SheetPage = { id: 'system' | 'fields' | 'records' | 'hierarchy' | 'pk' | 'dbms' | 'bst' | 'model' | 'query'; icon: string; title: string; parts: string[] }
 
 export function sheetPages(cfg: TableSheetConfig): SheetPage[] {
   return [
@@ -171,6 +192,12 @@ export function sheetPages(cfg: TableSheetConfig): SheetPage[] {
     { id: 'pk', icon: '🔑', title: 'คีย์หลัก', parts: ['เลือกคีย์หลัก', 'เหตุผลที่คีย์หลักไม่ซ้ำ'] },
     ...(cfg.dbms
       ? [{ id: 'dbms' as const, icon: '🧰', title: 'ระบบจัดการฐานข้อมูล', parts: ['โปรแกรม DBMS ที่เลือกใช้', 'หน้าที่ของ DBMS ในระบบนี้', 'ผู้ใช้แต่ละกลุ่มและสิทธิ์'] }]
+      : []),
+    ...(cfg.bst
+      ? [
+          { id: 'bst' as const, icon: '🌳', title: 'ต้นไม้ทวิภาค', parts: [`คีย์ตัวเลขอย่างน้อย ${BST_MIN_KEYS} ตัว`, 'เส้นทางค้นหาและจำนวนครั้งที่เทียบ'] },
+          { id: 'model' as const, icon: '🧭', title: 'เลือกโมเดล', parts: ['โมเดลที่เหมาะพร้อมเหตุผล'] },
+        ]
       : []),
     ...(cfg.query ? [{ id: 'query' as const, icon: '🔍', title: 'ลองสืบค้น', parts: ['คำถามสืบค้น (Query)', 'คำตอบของคำถามสืบค้น'] }] : []),
   ]

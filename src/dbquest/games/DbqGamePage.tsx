@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, Layers, Lock, Play, RotateCcw, Star, Timer } from 'lucide-react'
+import { Layers, Lock, Play, Star, Timer } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { NongDataSays } from '@/components/illustrations/NongData'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { useAsync } from '@/lib/useAsync'
-import { completeStep, DbqError, fetchGameDeck, submitGameResult, type GameDeck, type GameResult } from '../lesson/dbqLessonApi'
+import { DbqError, fetchGameDeck, type GameDeck, type MemoryDeck } from '../lesson/dbqLessonApi'
+import { BstGame } from './BstGame'
+import { chip, clock, GameResultView, goldBtn, secondaryBtn, useGameSubmit, type Embedded } from './gameShell'
 import { canFlip, flip, hide, isComplete, isWaiting, matchScore, newGame, starDeadlines, starsForScore, timeScore, type MatchState } from './memoryMatch'
 
-const secondaryBtn =
-  'inline-flex min-h-12 items-center rounded-2xl px-4 font-display text-dq-700 ring-2 ring-dq-200 hover:bg-dq-50 dark:text-dq-200 dark:ring-dq-700 dark:hover:bg-dq-800'
-// ปุ่มทองนูน: ขอบล่างหนาให้ดูเป็นปุ่มกดจริง
-const goldBtn = 'dq-gold-btn inline-flex min-h-14 items-center gap-2 rounded-2xl px-7 font-display text-xl text-orange-950 disabled:opacity-60'
-const glassBtn =
-  'inline-flex min-h-12 items-center gap-2 rounded-2xl bg-white/10 px-5 font-display text-white ring-1 ring-white/30 hover:bg-white/20'
-const chip = 'inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/15'
-const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+export type { Embedded }
 
 type Loaded = { kind: 'ok'; deck: GameDeck } | { kind: 'locked' } | { kind: 'missing' }
 
@@ -28,15 +23,7 @@ async function loadDeck(key: string): Promise<Loaded> {
   }
 }
 
-// เกมที่ฝังอยู่ในขั้น "เกมประจำหน่วย" ของหน้าคาบ: เล่นจบแล้วไปขั้นถัดไปได้ทันที
-export interface Embedded {
-  // เซิร์ฟเวอร์บันทึกขั้นเกมแล้ว (xp ของขั้น)
-  onStepDone: (xp: number) => void
-  nextLabel: string
-  onNext: () => void
-}
-
-// หน้าเกม DB Quest: ตอนนี้มี Memory Match (สำรับมาจากเซิร์ฟเวอร์ ส่งผลผ่าน dbq_submit_game_result)
+// หน้าเกม DB Quest: Memory Match หรือ BST Quest ตาม type ของสำรับ (สำรับมาจากเซิร์ฟเวอร์ ส่งผลผ่าน dbq_submit_game_result)
 export function DbqGamePage() {
   return <GameView gameKey={useParams().gameKey ?? ''} />
 }
@@ -59,7 +46,9 @@ export function GameView({ gameKey, embedded }: { gameKey: string; embedded?: Em
       </NongDataSays>
     )
   }
-  return <MemoryMatch deck={res.data.deck} embedded={embedded} />
+  const deck = res.data.deck
+  if (deck.type === 'bst') return <BstGame deck={deck} embedded={embedded} />
+  return <MemoryMatch deck={deck} embedded={embedded} />
 }
 
 type Phase = 'intro' | 'playing' | 'result'
@@ -76,53 +65,25 @@ const PAIR_TONES = [
   'bg-lime-50 text-lime-950 ring-lime-600',
 ]
 
-function MemoryMatch({ deck, embedded }: { deck: GameDeck; embedded?: Embedded }) {
+function MemoryMatch({ deck, embedded }: { deck: MemoryDeck; embedded?: Embedded }) {
   const [phase, setPhase] = useState<Phase>('intro')
   const [round, setRound] = useState(0)
-  const [final, setFinal] = useState<{
-    score: number
-    duration: number
-    state: MatchState
-  } | null>(null)
-  const [submit, setSubmit] = useState<{
-    result?: GameResult
-    error?: string
-  } | null>(null)
-  const startedAt = useRef(0)
-  const onStepDone = useRef(embedded?.onStepDone)
-  onStepDone.current = embedded?.onStepDone
+  const [final, setFinal] = useState<{ score: number; duration: number } | null>(null)
+  const { submit, begin, finish } = useGameSubmit(deck.game_key, deck.session_no, embedded)
 
   const start = () => {
     setFinal(null)
-    setSubmit(null)
+    begin()
     setRound((r) => r + 1)
-    startedAt.current = Date.now()
     setPhase('playing')
   }
 
-  const onFinish = useCallback(
-    async (state: MatchState) => {
-      // เซิร์ฟเวอร์รับเวลาเล่นได้ไม่เกิน 7200 วินาที (เกินนั้นคะแนนต่ำสุดอยู่แล้ว)
-      const duration = Math.min(7200, Math.round((Date.now() - startedAt.current) / 1000))
-      const score = matchScore(state, duration, deck.time_limit_sec)
-      setFinal({ score, duration, state })
-      setPhase('result')
-      try {
-        const result = await submitGameResult(deck.game_key, score, duration)
-        // เล่นจบ = ผ่านขั้น "เกม" ของคาบ (เซิร์ฟเวอร์ตรวจว่ามีคะแนนจริง) ไม่ต้องกดซ้ำในหน้าคาบ
-        if (!result.preview) {
-          const step = await completeStep(deck.session_no, 'game').catch(() => null)
-          if (step) onStepDone.current?.(step.xp)
-        }
-        setSubmit({ result })
-      } catch (e) {
-        setSubmit({
-          error: e instanceof Error ? e.message : 'บันทึกคะแนนไม่สำเร็จ',
-        })
-      }
-    },
-    [deck.game_key, deck.session_no, deck.time_limit_sec],
-  )
+  const onFinish = (state: MatchState, elapsedSec: number) => {
+    const score = matchScore(state, elapsedSec, deck.time_limit_sec)
+    const duration = finish(score)
+    setFinal({ score, duration })
+    setPhase('result')
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -132,15 +93,23 @@ function MemoryMatch({ deck, embedded }: { deck: GameDeck; embedded?: Embedded }
         </Link>
       )}
       {phase === 'intro' && <Intro deck={deck} onStart={start} />}
-      {phase === 'playing' && <Board key={round} deck={deck} onFinish={(s) => void onFinish(s)} />}
+      {phase === 'playing' && <Board key={round} deck={deck} onFinish={onFinish} />}
       {phase === 'result' && final && (
-        <Result deck={deck} score={final.score} duration={final.duration} submit={submit} onAgain={start} embedded={embedded} />
+        <GameResultView
+          heading="จับคู่ครบแล้ว!"
+          score={final.score}
+          detail={`ใช้เวลา ${clock(final.duration)} · ครบ ${deck.pairs.length} คู่`}
+          sessionNo={deck.session_no}
+          submit={submit}
+          onAgain={start}
+          embedded={embedded}
+        />
       )}
     </div>
   )
 }
 
-function Intro({ deck, onStart }: { deck: GameDeck; onStart: () => void }) {
+function Intro({ deck, onStart }: { deck: MemoryDeck; onStart: () => void }) {
   const d = starDeadlines(deck.time_limit_sec)
   return (
     <section className="dq-stage relative overflow-hidden rounded-[1.75rem] px-6 py-9 text-center text-white sm:px-10 sm:py-11">
@@ -175,7 +144,7 @@ function Intro({ deck, onStart }: { deck: GameDeck; onStart: () => void }) {
   )
 }
 
-function Board({ deck, onFinish }: { deck: GameDeck; onFinish: (s: MatchState) => void }) {
+function Board({ deck, onFinish }: { deck: MemoryDeck; onFinish: (s: MatchState, elapsedSec: number) => void }) {
   const [state, setState] = useState(() => newGame(deck.pairs))
   const [elapsed, setElapsed] = useState(0)
   const finished = useRef(false)
@@ -185,7 +154,7 @@ function Board({ deck, onFinish }: { deck: GameDeck; onFinish: (s: MatchState) =
   const end = useCallback((s: MatchState) => {
     if (finished.current) return
     finished.current = true
-    latest.current.onFinish(s)
+    latest.current.onFinish(s, Math.round((Date.now() - startAt.current) / 1000))
   }, [])
 
   // จับเวลาเดินหน้า (ไม่มีหมดเวลา) — หยุดเมื่อจับคู่ครบ
@@ -275,88 +244,6 @@ function Board({ deck, onFinish }: { deck: GameDeck; onFinish: (s: MatchState) =
           )
         })}
       </ul>
-    </section>
-  )
-}
-
-function Stars({ n }: { n: number }) {
-  return (
-    <span className="inline-flex items-end gap-1.5" aria-label={`${n} ดาว`}>
-      {[1, 2, 3].map((i) => (
-        <Star
-          key={i}
-          aria-hidden
-          className={`${i === 2 ? 'size-14' : 'size-11'} ${i <= n ? 'dq-star-on fill-xp-400 text-xp-500' : 'fill-white/10 text-white/30'}`}
-          style={{ animationDelay: `${(i - 1) * 140}ms` }}
-        />
-      ))}
-    </span>
-  )
-}
-
-function Result({
-  deck,
-  score,
-  duration,
-  submit,
-  onAgain,
-  embedded,
-}: {
-  deck: GameDeck
-  score: number
-  duration: number
-  submit: { result?: GameResult; error?: string } | null
-  onAgain: () => void
-  embedded?: Embedded
-}) {
-  const r = submit?.result
-  return (
-    <section className="dq-stage space-y-5 rounded-[1.75rem] px-6 py-8 text-center text-white">
-      <h2 className="text-2xl sm:text-3xl">จับคู่ครบแล้ว!</h2>
-      <div className="mx-auto grid size-32 place-items-center rounded-full bg-linear-to-b from-white to-dq-100 text-dq-800 shadow-[0_0_0_6px_rgb(255_255_255/0.12),inset_0_-6px_12px_rgb(30_70_150/0.18),0_18px_36px_-12px_rgb(0_0_0/0.6)]">
-        <span>
-          <span className="block font-display text-5xl leading-none">{score}</span>
-          <span className="text-sm text-dq-600">คะแนน</span>
-        </span>
-      </div>
-      <p className="text-base text-dq-100">
-        ใช้เวลา {clock(duration)} · ครบ {deck.pairs.length} คู่
-      </p>
-      <div aria-live="polite" className="space-y-2">
-        {!submit && <p className="text-dq-200">กำลังบันทึกคะแนน…</p>}
-        {submit?.error && <p className="text-rose-200">{submit.error}</p>}
-        {r && (
-          <>
-            <Stars n={r.stars} />
-            {r.preview ? (
-              <p className="text-base">โหมดครู: ไม่บันทึกคะแนน</p>
-            ) : (
-              <>
-                <p className="font-display text-xl text-xp-300">
-                  {r.score >= r.best_score ? 'สถิติใหม่! คะแนนนี้นับเป็นเหรียญของคาบ' : 'ลองอีกรอบเพื่อทำคะแนนให้สูงขึ้นสิ'}
-                </p>
-                <p className="text-base text-dq-100">
-                  สถิติดีที่สุด {r.best_score} คะแนน · {r.best_stars} ดาว
-                </p>
-              </>
-            )}
-          </>
-        )}
-      </div>
-      <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={onAgain} className={glassBtn}>
-          <RotateCcw className="size-4" aria-hidden /> เล่นอีกครั้ง
-        </button>
-        {embedded ? (
-          <button type="button" onClick={embedded.onNext} disabled={!submit} className={goldBtn}>
-            {embedded.nextLabel} <ArrowRight className="size-5" aria-hidden />
-          </button>
-        ) : (
-          <Link to={`/db/lesson/${deck.session_no}?after=game`} className={goldBtn}>
-            ไปขั้นต่อไปของคาบ {deck.session_no} <ArrowRight className="size-5" aria-hidden />
-          </Link>
-        )}
-      </div>
     </section>
   )
 }

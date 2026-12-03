@@ -9,6 +9,7 @@ import { QuizRunner } from './QuizRunner'
 import { QuizExam } from './QuizExam'
 import { emptySheet, loadSheet, missingParts, pageMissing, serializeSheet, sheetPages } from './tableSheetModel'
 import { WorksheetWizard } from './WorksheetWizard'
+import { INSERT_KEYS, insertStory, LAB_START, MODELS_RECAP, NW_STEPS, RL_STEPS, SEARCH_KEYS, SEARCH_TREE, SK_STEPS, TP_STEPS } from './treeWidgets'
 import { byteChar, byteCount, byteValue, DBMS_RECAP, DBQ_WIDGETS, DM_STEPS, drillStars, FD_STEPS, GUARD_CASES, HZ_LEVELS, pkProblems, RecapBoard, runQuery, searchSteps } from './widgets'
 
 const s02 = sessionContentSchema.parse(
@@ -327,6 +328,110 @@ describe('สอบท้ายคาบ 4', () => {
     for (const id of [...graded, 'ws-s04']) expect(ids.has(id), id).toBe(true)
     expect(keys.items.filter((k) => k.item_type === 'quiz')).toHaveLength(10)
     const intro = renderToString(<QuizExam no={4} quiz={s04.quiz!} result={null} preview={false} onSubmitted={() => {}} />).replace(/<!-- -->/g, '')
+    expect(intro).toContain('เริ่มทำข้อสอบ')
+    expect(intro).toContain('10 ข้อ')
+  })
+})
+
+const s05 = sessionContentSchema.parse(
+  JSON.parse(readFileSync(fileURLToPath(new URL('../../content/units/s05.json', import.meta.url)), 'utf8')),
+)
+
+describe('คาบ 5 DB Quest โมเดลแบบตาราง ต้นไม้ และเครือข่าย', () => {
+  it('เป็นคาบแบบใหม่: ช่องไกด์ครบ ทุกการ์ดมีภารกิจ ไอคอน และสื่อ', () => {
+    expect(s05.intro?.guide?.length).toBeGreaterThanOrEqual(2)
+    expect(s05.warmupGuide?.length).toBe(s05.warmup.length)
+    for (const c of s05.cards) {
+      expect(c.goal, c.id).toBeTruthy()
+      expect(c.icon, c.id).toBeTruthy()
+      expect(c.blocks.some((b) => ['widget', 'flow', 'diagram'].includes(b.kind)), c.id).toBe(true)
+    }
+    const kinds = s05.cards.flatMap((c) => c.blocks.map((b) => (b.kind === 'diagram' ? `diagram:${b.type}` : b.kind)))
+    expect(kinds).toEqual(expect.arrayContaining(['diagram:compare', 'diagram:hub', 'diagram:layers', 'widget']))
+    expect(s05.game?.slug).toBe('bst-quest')
+  })
+
+  it('ชื่อ widget ทุกตัวมีอยู่จริง และทุกบล็อกเรนเดอร์ได้', () => {
+    for (const c of s05.cards)
+      for (const b of c.blocks) {
+        if (b.kind === 'widget') expect(DBQ_WIDGETS[b.name], b.name).toBeDefined()
+        expect(renderToString(<BlockView block={b} />).length).toBeGreaterThan(0)
+      }
+    for (const lv of s05.practiceLevels ?? []) if (lv.widget) expect(DBQ_WIDGETS[lv.widget], lv.widget).toBeDefined()
+    expect(s05.practiceLevels?.length).toBe(s05.practice.length)
+    expect(s05.closing?.levels?.length).toBe(s05.closing?.questions.length)
+    expect(renderToString(<BlockView block={{ kind: 'widget', name: 'bst-lab' }} />)).toContain('ห้องทดลอง')
+  })
+
+  it('เกมซ้อมไม่ซ้ำคำถามที่คิดคะแนน และมีครบทุกกลุ่ม', () => {
+    const graded = JSON.stringify([...s05.practice, ...s05.cards.map((c) => c.check), ...(s05.closing?.questions ?? []), ...(s05.quiz?.questions ?? [])])
+    for (const d of (s05.practiceBonus ?? []).filter((b) => b.kind === 'drill')) {
+      expect(new Set(d.items.map((x) => x.group)).size).toBe(d.groups.length)
+      for (const x of d.items) expect(graded.includes(x.text), x.text).toBe(false)
+    }
+  })
+
+  it('ภาพเคลื่อนไหวเล่นเอง ไม่มีปุ่มหยุด · สื่อไม่ใช้ข้อมูลเดียวกับคำถาม · ผังสรุปตรงลำดับคำ', () => {
+    for (const name of ['relational-link', 'tree-path', 'bst-insert', 'bst-search', 'bst-skew', 'network-web']) {
+      const html = renderToString(<BlockView block={{ kind: 'widget', name }} />).replace(/<!-- -->/g, '')
+      expect(html, name).toContain('ภาพเคลื่อนไหว')
+      expect(html, name).not.toContain('หยุด')
+    }
+    expect(renderToString(<BlockView block={{ kind: 'widget', name: 'bst-insert' }} />)).toContain('น้อยกว่าไปซ้าย')
+    expect(RL_STEPS).toHaveLength(4)
+    expect(TP_STEPS).toHaveLength(4)
+    expect(NW_STEPS).toHaveLength(4)
+    expect(SK_STEPS).toHaveLength(3)
+    expect(s05.cards).toHaveLength(5)
+    expect(s05.practice).toHaveLength(5)
+    expect(s05.warmup).toHaveLength(3)
+    expect(insertStory(INSERT_KEYS, 0)).toContain('ราก')
+    expect(insertStory(INSERT_KEYS, 4)).toContain('40 < 50')
+    // คีย์ในสื่อและห้องทดลองต่างจากต้นไม้ในคำถามเช็กการ์ด 3 (45, 25, 70, 15, 35 แล้วใส่ 30)
+    const c3 = JSON.stringify(s05.cards[2]!.check)
+    for (const k of [...INSERT_KEYS, ...SEARCH_TREE, ...LAB_START]) expect(c3.includes(`${k},`) && [45, 25, 15, 35].includes(k), String(k)).toBe(false)
+    expect(SEARCH_KEYS).toHaveLength(3)
+    expect(s05.recap?.items.map((i) => i.term)).toEqual(MODELS_RECAP)
+    const html = renderToString(<RecapBoard items={s05.recap!.items} visual="recap-models" />)
+    expect(html).toContain('ตาราง')
+    expect(html).toContain('เครือข่าย')
+  })
+
+  it('ใบงาน: มีหน้าต้นไม้ทวิภาคและเลือกโมเดล วาดต้นไม้จากคีย์ และโหลดกลับได้ครบ', () => {
+    const cfg = s05.worksheet!.table!
+    expect(sheetPages(cfg).map((p) => p.id)).toEqual(['system', 'fields', 'records', 'pk', 'bst', 'model'])
+    const empty = emptySheet(cfg)
+    const pages = sheetPages(cfg)
+    expect(pages.flatMap((p) => pageMissing(empty, cfg, p)).sort()).toEqual([...missingParts(empty, cfg)].sort())
+    const s = { ...empty, bstKeys: '52, 31, 74, 18', bstPath: 'ค้นหา 18: 52 → 31 → 18 เทียบ 3 ครั้ง', model: 'แบบตาราง เพราะ…' }
+    expect(pageMissing(s, cfg, pages[4]!)).toContain('คีย์ตัวเลขอย่างน้อย 5 ตัว')
+    expect(pageMissing({ ...s, bstKeys: '52, 31, 74, 18, 40' }, cfg, pages[4]!)).toEqual([])
+    expect(pageMissing(s, cfg, pages[5]!)).toEqual([])
+    expect(loadSheet(serializeSheet(s), cfg)).toMatchObject({ bstKeys: '52, 31, 74, 18', model: 'แบบตาราง เพราะ…' })
+    // ฉบับเก่าไม่มีส่วนนี้ยังเปิดได้ · ใบงานคาบอื่นไม่ถามส่วนนี้
+    expect(loadSheet(JSON.stringify({ kind: 'table', fields: ['a'], rows: [['1']], pk: 0 }), cfg)).toMatchObject({ bstKeys: '', bstPath: '', model: '' })
+    expect(missingParts(emptySheet(s04.worksheet!.table!), s04.worksheet!.table!)).not.toContain('โมเดลที่เหมาะพร้อมเหตุผล')
+    const html = renderToString(<WorksheetWizard sheet={empty} cfg={cfg} disabled={false} onChange={() => {}} submit={null} />).replace(/<!-- -->/g, '')
+    expect(html).toContain('หน้า 1/7')
+    expect(html).toContain('ต้นไม้ทวิภาค')
+  })
+})
+
+describe('สอบท้ายคาบ 5', () => {
+  it('มี 10 ข้อ id ไม่ซ้ำ และไม่ซ้ำกับคำถามอื่นในคาบ', () => {
+    const qs = s05.quiz!.questions
+    expect(qs).toHaveLength(10)
+    const others = new Set([...s05.practice, ...s05.cards.map((c) => c.check), ...(s05.closing?.questions ?? [])].map((q) => q.prompt))
+    for (const q of qs) expect(others.has(q.prompt), q.id).toBe(false)
+    expect(new Set(qs.map((q) => q.id)).size).toBe(qs.length)
+  })
+  it('เฉลยครบทุกข้อที่คิดคะแนน และหน้าเริ่มสอบเรนเดอร์ได้', () => {
+    const keys = JSON.parse(readFileSync(fileURLToPath(new URL('../../../supabase/answer_keys/s05.json', import.meta.url)), 'utf8')) as { items: { item_id: string; item_type: string }[] }
+    const ids = new Set(keys.items.map((k) => k.item_id))
+    const graded = [...s05.cards.map((c) => c.check), ...s05.practice, ...(s05.closing?.questions ?? []), ...s05.quiz!.questions].map((q) => q.id)
+    for (const id of [...graded, 'ws-s05']) expect(ids.has(id), id).toBe(true)
+    expect(keys.items.filter((k) => k.item_type === 'quiz')).toHaveLength(10)
+    const intro = renderToString(<QuizExam no={5} quiz={s05.quiz!} result={null} preview={false} onSubmitted={() => {}} />).replace(/<!-- -->/g, '')
     expect(intro).toContain('เริ่มทำข้อสอบ')
     expect(intro).toContain('10 ข้อ')
   })

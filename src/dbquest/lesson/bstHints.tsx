@@ -1,167 +1,80 @@
-import { AutoFrame, AutoTimeline } from '@/components/diagram/AutoBits'
-import { useAutoCycle } from '@/lib/useAutoPlay'
-import { build, insert, walk, type Bst, type BstOp } from '../bst'
+import { build, height } from '../bst'
 import { BstTreeView } from '../BstTreeView'
 import { DbqMarkdown } from './DbqMarkdown'
-import { StepDetail, useWalker } from './treeWidgets'
 
-// ภาพเคลื่อนไหวใบ้ ขั้นฝึกปฏิบัติคาบ 5 (เปิดไว้ให้เลยในด่าน 2–4) — เล่นเองวนไป ใช้ตัวเลขเดียวกับโจทย์
-// ทำให้ดูช่วงแรก (วาดต้นไม้) แล้วหยุดที่ขั้นสุดท้าย "ถึงตาเรา" ให้นักเรียนทำต่อเอง จึงไม่เฉลยคำตอบตรง ๆ
-//   bst-hint-path   ด่าน 2: ใส่ 55, 35, 80, 20, 45, 65, 90 ให้ดูทีละตัว → ถึงตาเรา: ใส่ 40 แล้วค้นหา 40
-//   bst-hint-count  ด่าน 3: ใส่ 55, 35, 80, 20, 45 ให้ดูทีละตัว → ถึงตาเรา: ค้นหา 50 นับครั้งที่เทียบ
-//   bst-hint-skew   ด่าน 4: ใส่ 101, 102, 103 ให้ดู → ถึงตาเรา: ใส่ 104, 105, 106 ต่อ แล้วดูรูปร่างต้นไม้
+// ตัวช่วยขั้นฝึกปฏิบัติคาบ 5 (เปิดไว้ให้เลยในด่าน 2–4): ภาพต้นไม้สำเร็จรูปจากตัวเลขในโจทย์ (ภาพนิ่ง ไม่ใช่ภาพเคลื่อนไหว)
+//   bst-hint-path   ด่าน 2: ต้นไม้จาก 55, 35, 80, 20, 45, 65, 90, 40 → นักเรียนเดินหา 40 เอง
+//   bst-hint-count  ด่าน 3: ต้นไม้จาก 55, 35, 80, 20, 45 → นักเรียนค้นหา 50 แล้วนับเอง
+//   bst-hint-skew   ด่าน 4: ต้นไม้จาก 101–106 (เอียงเป็นเส้นยาว วาดแนวทแยง เพราะลึก 6 ชั้นเกินผังมาตรฐาน)
 
-export interface BstHintScript {
+export interface BstHintSheet {
   title: string
-  ops: BstOp[]
-  // ขั้นสุดท้าย: ต้นไม้ที่วาดเสร็จ + ตัวเลขที่ต้องทำต่อ + คำชวนให้ทำเอง
-  ask: { keys: number[]; label: string; md: string }
+  keys: number[]
+  md: string
 }
 
-const inserts = (keys: number[]): BstOp[] => keys.map((key) => ({ op: 'insert', key }))
-
-export const HINT_PATH: BstHintScript = {
-  title: 'ใบ้ด่านนี้: วาดต้นไม้จากตัวเลขในโจทย์ทีละตัว',
-  ops: inserts([55, 35, 80, 20, 45, 65, 90]),
-  ask: {
-    keys: [40],
-    label: 'ถึงตาเรา: 40',
-    md: 'ต้นไม้พร้อมแล้ว **ถึงตาเรา!** ใส่ **40** ตัวสุดท้ายแล้วค้นหา 40 เริ่มที่ราก **55** ถามทีละโหนดว่า 40 น้อยกว่า (ไปซ้าย) หรือมากกว่า (ไปขวา) จดทุกตัวที่เทียบจนเจอ 40 แล้วนำไปเรียงในโจทย์',
-  },
+export const HINT_PATH: BstHintSheet = {
+  title: 'ต้นไม้ของโจทย์ข้อนี้ (ใส่ครบ 8 ตัวแล้ว)',
+  keys: [55, 35, 80, 20, 45, 65, 90, 40],
+  md: 'เริ่มที่ราก **55** แล้วถามทีละโหนด: 40 **น้อยกว่า** ไปซ้าย **มากกว่า** ไปขวา จดทุกตัวที่เทียบจนเจอ 40 แล้วนำไปเรียงในโจทย์',
 }
-export const HINT_COUNT: BstHintScript = {
-  title: 'ใบ้ด่านนี้: วาดต้นไม้จากตัวเลขในโจทย์ก่อน แล้วค่อยนับ',
-  ops: inserts([55, 35, 80, 20, 45]),
-  ask: {
-    keys: [50],
-    label: 'ถึงตาเรา: ค้นหา 50',
-    md: 'ต้นไม้พร้อมแล้ว **ถึงตาเรา!** ค้นหา **50** เริ่มที่ราก นับ 1 ครั้งทุกครั้งที่เทียบกับโหนดที่ **มีตัวเลข** พอเดินไปเจอ **ช่องว่าง** ให้หยุด (ช่องว่างไม่นับ) ได้กี่ครั้งตอบเลขนั้น',
-  },
+export const HINT_COUNT: BstHintSheet = {
+  title: 'ต้นไม้ของโจทย์ข้อนี้ (ใส่ครบ 5 ตัวแล้ว)',
+  keys: [55, 35, 80, 20, 45],
+  md: 'ค้นหา **50** เริ่มที่ราก **55** นับ 1 ครั้งทุกครั้งที่เทียบกับโหนดที่ **มีตัวเลข** เดินไปเจอ **ช่องว่าง** ให้หยุด (ช่องว่างไม่นับ)',
 }
-export const HINT_SKEW: BstHintScript = {
-  title: 'ใบ้ด่านนี้: ใส่รหัสสินค้าตามลำดับในโจทย์ สังเกตว่าแต่ละตัวไปทางไหน',
-  ops: inserts([101, 102, 103]),
-  ask: {
-    keys: [104, 105, 106],
-    label: 'ถึงตาเรา: 104–106',
-    md: 'ดู 3 ตัวแรกแล้ว **ถึงตาเรา!** ใส่ **104, 105, 106** ต่อเอง แต่ละตัวมากกว่าทุกตัวที่อยู่ในต้นไม้ จะไปทางไหน ต้นไม้หน้าตาเป็นแบบไหน แล้วค้นหา 106 ต้องเทียบกี่ครั้ง',
-  },
+export const HINT_SKEW: BstHintSheet = {
+  title: 'ต้นไม้ของโจทย์ข้อนี้ (ใส่ 101–106 ครบแล้ว)',
+  keys: [101, 102, 103, 104, 105, 106],
+  md: 'สังเกตว่าแต่ละรหัสไปทางไหน และถ้าค้นหา **106** ต้องเริ่มที่ราก **101** แล้วเทียบผ่านกี่โหนดจึงเจอ',
 }
 
-// สถานะของขั้นที่ i (ไม่รวมขั้นถึงตาเรา): ต้นไม้ก่อนทำ คำสั่ง และเส้นทางที่ต้องเดิน (คีย์ที่เทียบตามลำดับ)
-export function hintRun(s: BstHintScript, i: number) {
-  const before: Bst = build(s.ops.slice(0, i).map((o) => o.key))
-  const op = s.ops[i]!
-  const w = walk(before, op.key)
-  const keys = w.path.map((slot) => before.get(slot)!)
-  return { before, op, w, keys }
-}
-
-export function hintStory(s: BstHintScript, i: number): string {
-  const { op, w, keys } = hintRun(s, i)
-  const k = op.key
-  if (keys.length === 0) return `ต้นไม้ยังว่าง **${k}** ตัวแรกจึงเป็น **ราก** (บนสุด)`
-  const steps = keys.map((v, j) => `${k} ${w.moves[j] === 'L' ? '<' : '>'} ${v} → ${w.moves[j] === 'L' ? 'ซ้าย' : 'ขวา'}`)
-  return `${steps.join(' · ')} · เจอช่องว่าง **วาง ${k} ที่นี่**`
-}
-
-function BstHint({ script }: { script: BstHintScript }) {
-  const n = script.ops.length + 1
-  const { ref, inView, active, jump, wait, tick } = useAutoCycle<HTMLDivElement>(n, 5200, 9000)
-  const asking = active >= script.ops.length
-  const { before, op, w, keys } = hintRun(script, Math.min(active, script.ops.length - 1))
-  const at = useWalker(`hint-${active}-${tick}`, asking ? 0 : w.path.length + 1, 700)
-  const end = asking || at > w.path.length
-  const full = build(script.ops.map((o) => o.key))
-  const tree = asking ? full : end ? insert(before, op.key).tree : before
-  const cursor = end ? null : (w.path[Math.max(0, at - 1)] ?? null)
-  const here = cursor != null ? before.get(cursor) : undefined
-  const counted = Math.min(at, keys.length)
-  const chip = 'rounded-lg px-2 py-0.5 font-display tabular-nums transition'
-  const doneChip = 'bg-dq-100 text-slate-400 line-through dark:bg-dq-800 dark:text-dq-400'
+// ต้นไม้ที่ทุกตัวไปทางขวา (ลึกเกินผังมาตรฐาน) วาดเป็นแนวทแยง
+function ChainView({ keys }: { keys: number[] }) {
+  const pt = (i: number) => ({ x: 50 + i * 108, y: 30 + i * 46 })
   return (
-    <div ref={ref}>
-      <AutoFrame badge="💡 ภาพเคลื่อนไหวใบ้" title={script.title} live={inView}>
-        <div className="rounded-2xl bg-dq-50 p-2 dark:bg-dq-950">
-          <div className="mb-1 flex flex-wrap items-center gap-1.5 px-1 text-sm">
-            <span className="text-slate-500 dark:text-dq-300">ตัวเลขในโจทย์ (ใส่จากซ้ายไปขวา):</span>
-            {script.ops.map((o, i) => (
-              <span
-                key={i}
-                className={`${chip} ${i === active ? 'bg-action text-white' : i < active ? doneChip : 'bg-white text-dq-800 ring-1 ring-dq-200 dark:bg-dq-900 dark:text-dq-100 dark:ring-dq-700'}`}
-              >
-                {o.key}
-              </span>
-            ))}
-            {script.ask.keys.map((k) => (
-              <span key={k} className={`${chip} ${asking ? 'tq-glow bg-xp-300 text-ink' : 'border-2 border-dashed border-xp-400 bg-white text-dq-800 dark:bg-dq-900 dark:text-dq-100'}`}>
-                {k} ❓
-              </span>
-            ))}
-          </div>
-          <BstTreeView
-            tree={tree}
-            path={asking ? [] : end ? [...w.path, w.end] : w.path.slice(0, at)}
-            cursor={cursor}
-            ghost={!end && at >= w.path.length && w.path.length > 0 ? w.end : null}
-            fresh={!asking && end ? w.end : null}
-            token={asking ? { slot: 1, text: `${script.ask.keys[0]} ?`, kind: 'search' } : end ? null : { slot: cursor ?? 1, text: String(op.key), kind: 'insert' }}
-            minLevels={4}
-            label={asking ? `ต้นไม้จาก ${script.ops.map((o) => o.key).join(', ')} ถึงตาเราทำต่อ` : `ใส่ ${op.key} ลงต้นไม้`}
-          />
-          <p className="min-h-8 text-center font-display text-lg text-dq-900 dark:text-white" aria-hidden>
-            {asking ? (
-              <span className="text-action dark:text-xp-300">🙋 ถึงตาเรา! เริ่มที่ราก {script.ops[0]!.key} แล้วทำต่อเอง</span>
-            ) : here !== undefined ? (
-              <>
-                {op.key} {op.key < here ? '<' : '>'} {here} → {op.key < here ? '⬅️ ซ้าย' : 'ขวา ➡️'}
-              </>
-            ) : end ? (
-              <span className="text-emerald-700 dark:text-emerald-300">✓ วาง {op.key} แล้ว</span>
-            ) : null}
-          </p>
-          {!asking && (
-            <div className="flex flex-wrap items-center justify-center gap-1.5 px-1 pb-1 text-base">
-              <span className="text-slate-500 dark:text-dq-300">เทียบกับ:</span>
-              {keys.slice(0, counted).map((v, j) => (
-                <span key={j} className="flex items-center gap-1.5">
-                  {j > 0 && <span className="text-slate-400">→</span>}
-                  <span className={`${chip} bg-white text-dq-900 ring-1 ring-dq-200 dark:bg-dq-900 dark:text-white dark:ring-dq-700`}>{v}</span>
-                </span>
-              ))}
-              {counted === 0 && <span className="text-slate-400">– (ตัวแรก = ราก)</span>}
-            </div>
-          )}
+    <svg viewBox={`0 0 ${100 + (keys.length - 1) * 108} ${60 + (keys.length - 1) * 46}`} role="img" aria-label={`ต้นไม้จาก ${keys.join(', ')}`} className="block h-auto w-full">
+      {keys.slice(1).map((_, i) => (
+        <line key={i} x1={pt(i).x} y1={pt(i).y} x2={pt(i + 1).x} y2={pt(i + 1).y} strokeWidth={3} strokeLinecap="round" className="stroke-dq-200 dark:stroke-dq-700" />
+      ))}
+      {keys.map((k, i) => (
+        <g key={k}>
+          <circle cx={pt(i).x} cy={pt(i).y} r={23} strokeWidth={3} className="fill-white stroke-dq-300 dark:fill-dq-900 dark:stroke-dq-600" />
+          <text x={pt(i).x} y={pt(i).y + 7} textAnchor="middle" className="fill-dq-900 font-display text-[18px] dark:fill-white">
+            {k}
+          </text>
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+function BstHint({ sheet }: { sheet: BstHintSheet }) {
+  const tree = build(sheet.keys)
+  return (
+    <section className="tq-raised p-4 sm:p-5">
+      <p className="font-display text-sm text-action dark:text-dq-300">🌳 ตัวช่วย</p>
+      <p className="font-display text-lg text-dq-900 dark:text-white">{sheet.title}</p>
+      <p className="mb-2 text-sm text-slate-500 dark:text-dq-300">
+        ใส่ตามลำดับ {sheet.keys.join(', ')} · ตัวแรก {sheet.keys[0]} เป็นราก (บนสุด)
+      </p>
+      <div className="rounded-2xl bg-dq-50 p-2 dark:bg-dq-950">
+        {height(tree) >= 5 ? <ChainView keys={sheet.keys} /> : <BstTreeView tree={tree} minLevels={3} label={`ต้นไม้จาก ${sheet.keys.join(', ')}`} />}
+      </div>
+      <div className="mt-3 flex gap-3 rounded-2xl bg-xp-300/40 p-3 text-base leading-relaxed dark:bg-xp-500/15 sm:text-lg">
+        <span className="text-2xl" aria-hidden>
+          🙋
+        </span>
+        <div className="min-w-0">
+          <DbqMarkdown text={sheet.md} />
         </div>
-        {asking ? (
-          <div aria-live="polite" className="mt-4 flex gap-4 rounded-2xl bg-xp-300/45 p-4 dark:bg-xp-500/20">
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/70 text-4xl dark:bg-dq-950/60" aria-hidden>
-              🙋
-            </span>
-            <div className="min-w-0 text-base leading-relaxed sm:text-lg">
-              <p className="mb-1 font-display text-xl text-dq-900 dark:text-white">{script.ask.label}</p>
-              <DbqMarkdown text={script.ask.md} />
-            </div>
-          </div>
-        ) : (
-          <StepDetail k={active} icon="📥" title={`${active + 1}. ใส่ ${op.key}`} md={hintStory(script, active)} />
-        )}
-        <AutoTimeline
-          n={n}
-          active={active}
-          tick={tick}
-          wait={wait}
-          live={inView}
-          onJump={jump}
-          labelOf={(k) => (k >= script.ops.length ? script.ask.label : `ใส่ ${script.ops[k]!.key}`)}
-        />
-      </AutoFrame>
-    </div>
+      </div>
+    </section>
   )
 }
 
 export const BST_HINTS = {
-  'bst-hint-path': () => <BstHint script={HINT_PATH} />,
-  'bst-hint-count': () => <BstHint script={HINT_COUNT} />,
-  'bst-hint-skew': () => <BstHint script={HINT_SKEW} />,
+  'bst-hint-path': () => <BstHint sheet={HINT_PATH} />,
+  'bst-hint-count': () => <BstHint sheet={HINT_COUNT} />,
+  'bst-hint-skew': () => <BstHint sheet={HINT_SKEW} />,
 }

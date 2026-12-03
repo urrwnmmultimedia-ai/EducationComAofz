@@ -487,7 +487,7 @@ describe('คาบ 5: เกมประจำหน่วยและตัว
     expect(how).toContain('ราก')
     expect(how).not.toContain('ไพ่')
   })
-  it('ด่าน 2–4 เปิดตัวช่วยไว้เลย และเป็นภาพเคลื่อนไหวใบ้', () => {
+  it('ด่าน 2–4 เปิดตัวช่วยไว้เลย และเป็นภาพต้นไม้สำเร็จรูป', () => {
     const lv = s05.practiceLevels ?? []
     expect(lv.map((l) => !!l.open)).toEqual([false, true, true, true, false])
     expect(lv.slice(1, 4).map((l) => l.widget)).toEqual(['bst-hint-path', 'bst-hint-count', 'bst-hint-skew'])
@@ -495,26 +495,22 @@ describe('คาบ 5: เกมประจำหน่วยและตัว
       <QuizRunner questions={s05.practice.slice(1)} solved={new Set()} attempted={new Set()} onChecked={() => {}} levels={lv.slice(1)} />,
     ).replace(/<!-- -->/g, '')
     expect(html).toContain('ซ่อนตัวช่วย')
-    expect(html).toContain('ภาพเคลื่อนไหวใบ้')
+    expect(html).toContain('ต้นไม้ของโจทย์ข้อนี้')
   })
-  it('ภาพใบ้ใช้ตัวเลขของโจทย์ แต่ไม่ทำขั้นสุดท้ายให้ (ถึงตาเรา)', async () => {
-    const { HINT_PATH, HINT_COUNT, HINT_SKEW, hintStory } = await import('./bstHints')
+  it('ตัวช่วยเป็นภาพต้นไม้สำเร็จรูปจากตัวเลขของโจทย์', async () => {
+    const { HINT_PATH, HINT_COUNT, HINT_SKEW } = await import('./bstHints')
     const prompt = (id: string) => s05.practice.find((q) => q.id === id)!.prompt
-    const nums = (t: string) => /\*\*([\d, ]+)\*\*/.exec(t)![1]!.split(',').map((x) => Number(x.trim()))
-    // ตัวเลขที่ภาพใส่ให้ + ตัวที่ให้ทำเอง = ลำดับเต็มในโจทย์
-    const all = (h: typeof HINT_PATH) => [...h.ops.map((o) => o.key), ...h.ask.keys]
-    expect(all(HINT_PATH)).toEqual(nums(prompt('s05-p2')))
-    expect(HINT_COUNT.ops.map((o) => o.key)).toEqual(nums(prompt('s05-p3')))
-    expect(all(HINT_SKEW)).toEqual(nums(prompt('s05-p4')))
-    // ภาพไม่ใส่ 40 ให้ (ด่าน 2) ไม่ค้นหา 50 ให้ (ด่าน 3) ไม่ใส่ 104–106 ให้ (ด่าน 4)
-    expect(HINT_PATH.ops.some((o) => o.key === 40)).toBe(false)
-    expect(HINT_COUNT.ops.some((o) => o.op === 'search')).toBe(false)
-    expect(HINT_SKEW.ops).toHaveLength(3)
-    expect(hintStory(HINT_PATH, 4)).toBe('45 < 55 → ซ้าย · 45 > 35 → ขวา · เจอช่องว่าง **วาง 45 ที่นี่**')
-    expect(hintStory(HINT_SKEW, 2)).toContain('103 > 102 → ขวา')
-    for (const name of ['bst-hint-path', 'bst-hint-count', 'bst-hint-skew']) {
+    const nums = (t: string) => /\*\*([\d, ]+)\*\*/.exec(t)![1]!.split(',').map((v) => Number(v.trim()))
+    expect(HINT_PATH.keys).toEqual(nums(prompt('s05-p2')))
+    expect(HINT_COUNT.keys).toEqual(nums(prompt('s05-p3')))
+    expect(HINT_SKEW.keys).toEqual(nums(prompt('s05-p4')))
+    for (const [name, sheet] of [['bst-hint-path', HINT_PATH], ['bst-hint-count', HINT_COUNT], ['bst-hint-skew', HINT_SKEW]] as const) {
       const W = DBQ_WIDGETS[name]!
-      expect(renderToString(<W />)).toContain('ภาพเคลื่อนไหวใบ้')
+      const html = renderToString(<W />).replace(/<!-- -->/g, '')
+      expect(html).toContain('ตัวช่วย')
+      expect(html).not.toContain('ภาพเคลื่อนไหว')
+      for (const k of sheet.keys) expect(html, `${name} ${k}`).toContain(`>${k}</text>`)
     }
+
   })
 })

@@ -17,6 +17,11 @@ Session 3 (EV) is the newest example: `supabase/lessons/03.md`, `src/features/le
 - Live Supabase is not reachable: write a SQL file in `supabase/updates/`, the user runs it in SQL Editor. Tell them which file and what the check query should return.
 - Reply in Thai.
 
+## Session standard (user, 2026-12-03) — same as ม.5 session 5
+Every new or rebuilt ม.3 session follows the standard in `.claude/skills/dbquest-session/SKILL.md` ("Session standard"); reference ม.5 session 5 (`src/content/units/s05.json`, `src/dbquest/lesson/warmupModels.tsx`, `treeWidgets.tsx`, `games/BstGame.tsx`).
+- **ขั้นที่ 1 = กิจกรรมลงมือทำ ไม่ใช่ถามตอบ.** ม.3 has no warm-up activity mechanism yet: the first time, add one (e.g. `activity` key on the warmup step in `class_sessions.steps` → a component registered like `LESSON_WIDGETS`, rendered by the warmup step in `SessionPage.tsx` instead of `GuideBoxes`). Same UX as ม.5 `model-sort`: stages one at a time, tap to place/link, wrong = shake and retry with no penalty, insight after each stage, final tap choice answers the big question and becomes the guess compared at wrap-up. Keep old sessions unchanged when the key is absent; seed + session SQL update both.
+- Fill the whole class time with enough content per step; bespoke self-playing topic animations (3–4) including one "what goes wrong"; a game designed around the topic when the topic is a process; numeric answers asserted in tests.
+
 ## What "deluxe" means and how it switches on
 A session is deluxe when its warmup step has `guide` in `class_sessions.steps` (`deluxe = steps.some(s => s.guide?.length)` in `src/features/lessons/SessionPage.tsx`). Deluxe gives:
 - `StepStage` wrapper: 3D stage + icon orb header per step (`.tq-stage`, `.tq-orb` in `src/index.css`).

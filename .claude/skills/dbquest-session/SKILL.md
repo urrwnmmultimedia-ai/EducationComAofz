@@ -14,6 +14,14 @@ Reference implementation: `src/content/units/s03.json` + `supabase/answer_keys/s
 - Each step shows one thing at a time (ไม่ขึ้นมาพร้อมกันให้งง).
 - Content is AI draft: approximate numbers labelled as ค่าประมาณ.
 
+## Session standard (user, 2026-12-03) — reference: session 5 (`s05.json`, commits 1d33119, 22153d9)
+Every new session, ม.5 and ม.3, follows this. Read session 5 first.
+1. **เปิดคาบ = ลงมือทำ ไม่ใช่ถามตอบ.** No typing questions: `warmup: []`, no `warmupGuide`, set `warmupActivity` (enum in `src/content/lesson.ts`) and build the activity in `src/dbquest/lesson/warmup<Topic>.tsx` like `warmupModels.tsx` (`model-sort`): the topic's data hands-on in stages shown **one at a time** (tap a chip → tap a slot / tap two nodes to link), wrong move = chip shakes and returns (no penalty, count `misses`), each stage ends with a short insight box, last stage = tap one choice answering `intro.bigQuestion` → `guessText` becomes the guess the closing compares with. Route it in `WarmupStep` (`DbqLessonPage.tsx`). Rewrite `intro.bigQuestion`, `intro.guide` (after-lesson slots) and `intro.recap` so they match the activity's question. Use data different from the graded questions.
+2. **Full 2 hours (steps in `course.json`: 10/35/25/20/15/10/5).** Lesson 5 cards (split a heavy card in two) with 2+ visuals each and a `steps`/`table`/`tip`; practice 5 questions + 5 `practiceLevels` + 3 drills; worksheet pages cover every card; quiz 10; closing 4.
+3. **Animations about the topic itself, self-playing.** Bespoke widgets (e.g. `treeWidgets.tsx`: insert, search, skew) with `AutoFrame`/`useAutoCycle`/`AutoTimeline`, no buttons; one "what goes wrong" animation (e.g. skewed tree) per session.
+4. **Game built for the topic**, not only Memory Match, when the topic is a process (BST Quest: `type: 'bst'` deck in the `deckSchema` union, `BstGame.tsx` on `gameShell.tsx`). About 5 rounds / 30 moves, `time_limit_sec` 600, score 0–100 (no SQL change), includes a "trap" round and a challenge round.
+5. **Answers computed, not guessed:** every numeric/tree answer in content and keys is asserted in a test using the real logic (`bst.test.ts` style).
+
 ## Files to create/edit for session N (NN = 2-digit)
 1. `src/content/units/sNN.json` — content only, **no keys named answer/answers/correct/solution/key/keys** (`scripts/check-content.mjs` fails the build). Schema: `src/content/lesson.ts`.
 2. `supabase/answer_keys/sNN.json` — `{ session, unit, items[] }`, one item per graded question: `item_type` = `check` (card) | `practice` | `wrapup` (closing) | `quiz` | `worksheet`; `grade_type` matches the question `type` (`rubric` for worksheet). Answer formats: mcq `{choice}` (0-based) · multi `{choices[]}` · fill `{accept[]}` · order `{order[ids]}` · match/classify `{pairs{}}`. `hint` must not give the answer.

@@ -15,6 +15,7 @@ import { LessonCards } from './LessonCards'
 import { Markdown } from './Markdown'
 import { composeGuess, GAME_PASS_SCORE, warmupQuestions, type SessionStep, type StepKey, type WarmupQuestion } from './sessionSteps'
 import { useSessionPage } from './useSessionPage'
+import { WARMUP_ACTIVITIES } from './warmupActivities'
 
 const STEP_ICON: Record<StepKey, LucideIcon> = {
   warmup: Flame,
@@ -83,8 +84,8 @@ export function SessionPage() {
   const examsInWork = !steps.some((x) => x.key === 'exit')
   const examsSent = !!work && exams.every((e) => work.examsDone.includes(e.id))
   const needsAnswer = !!(current?.question || current?.items?.length)
-  // คาบแบบใหม่ (ครูตั้งช่องไกด์คำตอบไว้): ทุกขั้นอยู่ในเวทีมีมิติ และเกมเริ่มเองต่อจากบทเรียน
-  const deluxe = steps.some((s) => !!s.guide?.length)
+  // คาบแบบใหม่ (ครูตั้งช่องไกด์คำตอบ หรือเปิดคาบด้วยกิจกรรม): ทุกขั้นอยู่ในเวทีมีมิติ และเกมเริ่มเองต่อจากบทเรียน
+  const deluxe = steps.some((s) => !!s.guide?.length || !!(s.activity && WARMUP_ACTIVITIES[s.activity]))
   // ขั้นที่ทำครบแล้วผ่านเอง ไม่มีปุ่มไปขั้นถัดไป: ส่งงาน/ข้อสอบครบ หรือขั้นที่ไม่มีอะไรให้ทำ
   // (ตอบคำถามเปิดคาบ อ่านการ์ดครบ และจบคาบ มีปุ่มของขั้นนั้นเอง · เกมผ่านเมื่อได้คะแนนถึงเกณฑ์)
   const autoReady: Record<StepKey, boolean> = {
@@ -347,8 +348,31 @@ function StepBody({
       )}
     </div>
   )
+  const Activity = step.activity ? WARMUP_ACTIVITIES[step.activity] : undefined
   switch (step.key) {
     case 'warmup':
+      if (Activity) {
+        // เปิดคาบด้วยกิจกรรมลงมือทำ: ด่านสุดท้ายตอบคำถามใหญ่ คำตอบนั้นกลับมาเทียบตอนสรุป
+        return (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-start gap-3">
+              <NamWan className="hidden size-16 shrink-0 sm:block" />
+              <div>
+                <h2 className="text-xl text-brand-900">กิจกรรมเปิดคาบ: ลงมือทำก่อนเรียน</h2>
+                <p className="text-slate-600">ทำทีละด่าน วางผิดไม่หักคะแนน ลองใหม่ได้เลย ด่านสุดท้ายเลือกคำตอบตามที่คิด ท้ายคาบจะกลับมาดูกันอีกที</p>
+              </div>
+            </div>
+            <Activity question={step.question ?? ''} onGuess={onGuess} />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button loading={saving} disabled={!guess.trim()} onClick={onFinish}>
+                {stepDone ? 'บันทึกคำตอบ ไปขั้นถัดไป →' : 'เสร็จกิจกรรม ไปขั้นถัดไป →'}
+              </Button>
+              {!guess.trim() && <span className="text-sm text-slate-500">ทำให้ครบทุกด่าน แล้วเลือกคำตอบในด่านสุดท้ายก่อนนะ</span>}
+            </div>
+            <WhyGoals step={step} />
+          </div>
+        )
+      }
       if (guided) {
         return (
           <div className="flex flex-col gap-4">
@@ -486,6 +510,14 @@ function StepBody({
               <p className="mt-2 text-sm text-slate-600">เรียนจบแล้ว คำตอบนี้ถูกไหม อยากเติมอะไรเพิ่ม? คุยกับเพื่อนข้าง ๆ หรือเขียนลงสมุด</p>
             </div>
           )}
+          {step.recap && (
+            <div className="mb-4 rounded-2xl bg-emerald-50 p-4 ring-2 ring-mint-400">
+              <p className="text-sm font-semibold text-emerald-800">💡 เรียนจบแล้ว คำถามใหญ่ของคาบนี้ตอบได้ว่า</p>
+              <div className="mt-1 text-emerald-950">
+                <Markdown text={step.recap} />
+              </div>
+            </div>
+          )}
           {step.items && step.items.length > 0 ? (
             <ul className="space-y-2">
               {step.items.map((s) => (
@@ -526,7 +558,25 @@ function OpeningStep({ step, guess, onGuess, action }: { step: SessionStep; gues
         onChange={onGuess}
       />
       <div>{action}</div>
-      {(step.why || (step.goals && step.goals.length > 0)) && (
+      <WhyGoals step={step} />
+      {step.items && step.items.length > 0 && (
+        <div>
+          <p className="mb-2 font-semibold text-ink">ชวนคิดเพิ่ม (คุยกับเพื่อนข้าง ๆ แล้วครูจะสุ่มถาม)</p>
+          <ol className="list-decimal space-y-2 pl-6 text-lg">
+            {step.items.map((q) => (
+              <li key={q}>{q}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// เรียนไปทำไม + เป้าหมายของคาบ (ขั้นเปิดคาบ)
+function WhyGoals({ step }: { step: SessionStep }) {
+  if (!step.why && !step.goals?.length) return null
+  return (
         <div className="grid gap-4 md:grid-cols-2">
           {step.why && (
             <div className="rounded-2xl bg-brand-50 p-4">
@@ -552,18 +602,6 @@ function OpeningStep({ step, guess, onGuess, action }: { step: SessionStep; gues
             </div>
           )}
         </div>
-      )}
-      {step.items && step.items.length > 0 && (
-        <div>
-          <p className="mb-2 font-semibold text-ink">ชวนคิดเพิ่ม (คุยกับเพื่อนข้าง ๆ แล้วครูจะสุ่มถาม)</p>
-          <ol className="list-decimal space-y-2 pl-6 text-lg">
-            {step.items.map((q) => (
-              <li key={q}>{q}</li>
-            ))}
-          </ol>
-        </div>
-      )}
-    </div>
   )
 }
 

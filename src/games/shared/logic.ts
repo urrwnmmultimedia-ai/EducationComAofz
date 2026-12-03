@@ -215,3 +215,15 @@ export function gradeShop(product: ShopConfig['products'][number], picked: boole
   const overBudget = cost > product.budget
   return { value, cost, best, overBudget, pct: overBudget || best === 0 ? 0 : Math.round((value / best) * 100) }
 }
+
+// ---------- เส้นทางข้าวมันไก่ ----------
+// รอบเลือก: ได้ 1 คะแนนเมื่อเลือกครบทุกข้อที่ถูก และไม่เลือกข้อผิดเลย
+export function gradeJourneyPick(choices: { ok: boolean }[], picked: boolean[]): boolean {
+  return choices.every((c, i) => c.ok === !!picked[i])
+}
+
+// รอบเรียงลำดับ: order[pos] = ดัชนีของ items ที่วางไว้ตำแหน่ง pos · ถูกทุกตำแหน่งจึงได้คะแนน
+export function gradeJourneyOrder(n: number, order: number[]): { ok: boolean; inPlace: number } {
+  const inPlace = order.filter((v, pos) => v === pos).length
+  return { ok: order.length === n && inPlace === n, inPlace }
+}

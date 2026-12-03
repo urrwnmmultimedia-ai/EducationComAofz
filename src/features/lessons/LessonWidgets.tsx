@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { useAutoStart } from '@/lib/useAutoPlay'
 import { EV_WIDGETS } from './EvAnimations'
 import { LOGISTICS_WIDGETS } from './LogisticsAnimations'
+import { RICE_WIDGETS } from './RiceAnimations'
 
 // สื่อโต้ตอบเฉพาะเรื่องในบทเรียน ม.3 — เรียกในเนื้อหาด้วยบรรทัด ":::widget ชื่อ"
 //   latency-brake   คาบ 2  ความหน่วงของเครือข่ายกับระยะเบรกรถไร้คนขับ
@@ -10,6 +11,7 @@ import { LOGISTICS_WIDGETS } from './LogisticsAnimations'
 //   ev-vs-gas · ev-types · ev-powertrain · ev-cost-race   คาบ 3  ภาพเคลื่อนไหวเล่นเอง (ดู EvAnimations.tsx)
 //   parcel-journey · transport-modes · tracking-tech · smart-warehouse   คาบ 4  ภาพเคลื่อนไหวเล่นเอง
 //   barcode-check · route-planner   คาบ 4  เลขตรวจสอบ EAN-13 / วางเส้นทางส่งของ (ดู LogisticsAnimations.tsx)
+//   rice-journey · rice-cooker · pay-evolution · queue-rush   คาบ 5  ภาพเคลื่อนไหวเล่นเอง (ดู RiceAnimations.tsx)
 
 function WidgetFrame({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -273,4 +275,5 @@ export const LESSON_WIDGETS: Record<string, ComponentType> = {
   'ev-charge': EvCharge,
   ...EV_WIDGETS,
   ...LOGISTICS_WIDGETS,
+  ...RICE_WIDGETS,
 }

@@ -106,6 +106,29 @@ export const shopConfigSchema = z.object({
     .max(4),
 })
 
+// เส้นทางข้าวมันไก่ (คาบ 5): แต่ละรอบเป็นปัญหาของ 1 จุดบนเส้นทาง เลือกเทคโนโลยีที่แก้ได้ (เลือกครบทุกข้อที่ใช่)
+//   trap = รอบหลอก (ตัวเลือกที่ฟังดูล้ำแต่ไม่คุ้ม/ไม่ตรงปัญหา) · order = รอบท้าทาย เรียงวิวัฒนาการตามเวลา
+export const journeyConfigSchema = z
+  .object({
+    engine: z.literal('journey'),
+    ...base,
+    stages: z.array(z.object({ icon: z.string().min(1), label: z.string().min(1) })).min(2).max(8),
+    rounds: z
+      .array(
+        z.object({
+          stage: z.number().int().min(0),
+          problem: z.string().min(1),
+          trap: z.boolean().optional(),
+          choices: z.array(z.object({ text: z.string().min(1), ok: z.boolean(), why: z.string().optional() })).min(2).max(6),
+        }),
+      )
+      .min(1)
+      .max(10),
+    order: z.object({ prompt: z.string().min(1), items: z.array(z.string().min(1)).min(3).max(8) }).optional(),
+  })
+  .refine((c) => c.rounds.every((r) => r.stage < c.stages.length), { message: 'stage ของรอบเกินจำนวนจุดบนเส้นทาง' })
+  .refine((c) => c.rounds.every((r) => r.choices.some((x) => x.ok)), { message: 'ทุกรอบต้องมีตัวเลือกที่ถูกอย่างน้อย 1 ข้อ' })
+
 export const gameConfigSchema = z.union([
   sortConfigSchema,
   sequenceConfigSchema,
@@ -114,6 +137,7 @@ export const gameConfigSchema = z.union([
   routeConfigSchema,
   ideaConfigSchema,
   shopConfigSchema,
+  journeyConfigSchema,
 ])
 
 export type SortConfig = z.infer<typeof sortConfigSchema>
@@ -123,6 +147,7 @@ export type BossConfig = z.infer<typeof bossConfigSchema>
 export type RouteConfig = z.infer<typeof routeConfigSchema>
 export type IdeaConfig = z.infer<typeof ideaConfigSchema>
 export type ShopConfig = z.infer<typeof shopConfigSchema>
+export type JourneyConfig = z.infer<typeof journeyConfigSchema>
 export type GameConfig = z.infer<typeof gameConfigSchema>
 
 export function parseGameConfig(raw: unknown): { ok: true; config: GameConfig } | { ok: false; error: string } {

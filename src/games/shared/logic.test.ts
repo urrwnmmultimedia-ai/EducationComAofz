@@ -6,6 +6,8 @@ import {
   bossAnswer,
   bossInit,
   gradeIdea,
+  gradeJourneyOrder,
+  gradeJourneyPick,
   gradeMatch,
   gradeQuizAnswer,
   gradeRoute,
@@ -172,5 +174,35 @@ describe('seed games.json', () => {
       const r = parseGameConfig(g.config)
       if (r.ok && r.config.engine === 'route') for (const grid of r.config.grids) expect(shortestPathLength(grid)).not.toBeNull()
     }
+  })
+})
+
+describe('journey (เส้นทางข้าวมันไก่)', () => {
+  it('รอบเลือก: ต้องเลือกครบทุกข้อที่ถูก และไม่เลือกข้อผิด', () => {
+    const choices = [{ ok: true }, { ok: true }, { ok: false }]
+    expect(gradeJourneyPick(choices, [true, true, false])).toBe(true)
+    expect(gradeJourneyPick(choices, [true, false, false])).toBe(false)
+    expect(gradeJourneyPick(choices, [true, true, true])).toBe(false)
+  })
+  it('รอบเรียงลำดับ', () => {
+    expect(gradeJourneyOrder(4, [0, 1, 2, 3])).toEqual({ ok: true, inPlace: 4 })
+    expect(gradeJourneyOrder(4, [1, 0, 2, 3])).toEqual({ ok: false, inPlace: 2 })
+    expect(gradeJourneyOrder(4, [0, 1, 2])).toEqual({ ok: false, inPlace: 3 })
+  })
+  it('เกม chicken-rice-rush: 6 จุด ครบทุกจุด มีรอบหลอก 2 รอบ และรอบท้าทาย', () => {
+    const games = JSON.parse(readFileSync('supabase/games/games.json', 'utf8')) as { slug: string; config: unknown }[]
+    const r = parseGameConfig(games.find((g) => g.slug === 'chicken-rice-rush')?.config)
+    if (!r.ok || r.config.engine !== 'journey') throw new Error('config')
+    const c = r.config
+    expect(c.stages).toHaveLength(6)
+    expect(new Set(c.rounds.map((x) => x.stage)).size).toBe(6)
+    expect(c.rounds.filter((x) => x.trap)).toHaveLength(2)
+    // รอบหลอกมีตัวเลือกผิดที่ "ฟังดูล้ำ" และทุกตัวเลือกมีเหตุผล
+    for (const x of c.rounds) expect(x.choices.every((ch) => ch.why)).toBe(true)
+    expect(c.rounds.filter((x) => x.choices.filter((ch) => ch.ok).length > 1)).toHaveLength(2)
+    expect(c.order?.items).toHaveLength(4)
+    // ตอบถูกทุกข้อ = 100
+    const correct = c.rounds.filter((x) => gradeJourneyPick(x.choices, x.choices.map((ch) => ch.ok))).length + (gradeJourneyOrder(4, [0, 1, 2, 3]).ok ? 1 : 0)
+    expect(toScore({ correct, total: c.rounds.length + 1, mistakes: [] })).toBe(100)
   })
 })

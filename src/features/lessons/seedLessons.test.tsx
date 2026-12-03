@@ -124,3 +124,60 @@ describe('คาบ 4 (โลจิสติกส์) มีภาพเคล�
     expect(routeLength(['A', 'C', 'B'])).toBe(15)
   })
 })
+
+describe('คาบ 5 (ข้าวมันไก่แสนอร่อย) มีภาพเคลื่อนไหว แผนภาพ และกิจกรรม', () => {
+  const md = lessons[4] ?? ''
+  const cards = splitCards(md, 'x')
+  it('มีบล็อกครบและไม่มีบล็อกผิดรูปแบบ', () => {
+    const kinds = cards.flatMap((c) => c.segments.map((s) => s.kind))
+    for (const k of ['order', 'diagram', 'flip', 'sort', 'flow', 'bars', 'timeline', 'widget', 'check', 'think']) expect(kinds).toContain(k)
+    expect(kinds).not.toContain('think-fallback')
+    const types = cards.flatMap((c) => c.segments.flatMap((s) => (s.kind === 'diagram' ? [s.data.type] : [])))
+    expect(types).toEqual(expect.arrayContaining(['hub', 'compare', 'layers']))
+    expect(cards.length).toBeGreaterThanOrEqual(8)
+  })
+  it('ทุกการ์ดมีแผนภาพหรือกิจกรรม', () => {
+    const active = cards.filter((c) => c.segments.some((s) => ['diagram', 'flow', 'timeline', 'sort', 'flip', 'bars', 'order', 'widget'].includes(s.kind)))
+    expect(active.length).toBe(cards.length)
+  })
+  it('ภาพเคลื่อนไหว 4 ชุดอยู่ในบทเรียน เรนเดอร์ได้ และไม่มีปุ่มหยุด', async () => {
+    const { SegmentView } = await import('./LessonCards')
+    for (const card of cards) {
+      for (const seg of card.segments) expect(() => renderToString(<SegmentView segment={seg} />)).not.toThrow()
+    }
+    const names = cards.flatMap((c) => c.segments.flatMap((s) => (s.kind === 'widget' ? [s.name] : [])))
+    const widgets = {
+      'rice-journey': 'ข้าวมันไก่ 1 จาน',
+      'rice-cooker': 'หม้อหุงข้าว',
+      'pay-evolution': 'จ่ายค่าข้าวมันไก่',
+      'queue-rush': 'สิ่งที่ผิดพลาด',
+    }
+    for (const [name, text] of Object.entries(widgets)) {
+      expect(names).toContain(name)
+      const html = renderToString(<SegmentView segment={{ kind: 'widget', name }} />).replace(/<!-- -->/g, '')
+      expect(html, name).toContain(text)
+      expect(html, name).not.toContain('หยุด')
+    }
+  })
+  it('ตัวเลขคิวเที่ยงและหม้อหุงข้าวคิดถูก (ตรงกับบทเรียนและสรุปท้ายคาบ)', async () => {
+    const { simulateQueue, QUEUE_SETUP, QUEUE_MODES, COOKER } = await import('./RiceAnimations')
+    const { customers, gapMin, patienceMin } = QUEUE_SETUP
+    const run = (service: number) => simulateQueue(customers, gapMin, service, patienceMin)
+    const left = (service: number) => run(service).filter((r) => r.start === null).length
+    // แบบเดิม 2 นาที/คน → เดินกลับ 6 คน · สั่งล่วงหน้า + QR 1 นาที/คน → 0 คน
+    expect(QUEUE_MODES.map((m) => m.serviceMin)).toEqual([2, 1])
+    expect(left(2)).toBe(6)
+    expect(left(1)).toBe(0)
+    // ลองคิดดู: 10 นาทีแรก มาแล้ว 10 คน ทำเสร็จ 5 คน
+    const old = run(2)
+    expect(old.filter((r) => r.arrive < 10)).toHaveLength(10)
+    expect(old.filter((r) => r.end !== null && r.end <= 10)).toHaveLength(5)
+    expect(md).toContain('ร้านทำเสร็จแค่ **5 คน**')
+    // หม้อหุงข้าว: น้ำเดือดค้าง 100 °C จนน้ำหมด แล้วค่อยร้อนเกิน 100 °C และตัดไฟ
+    const withWater = COOKER.filter((c) => c.water > 0 && c.temp >= 100)
+    expect(withWater.every((c) => c.temp === 100)).toBe(true)
+    const cut = COOKER.findIndex((c) => !c.heat)
+    expect(COOKER[cut]!.temp).toBeGreaterThan(100)
+    expect(COOKER.slice(0, cut).every((c) => c.heat)).toBe(true)
+  })
+})

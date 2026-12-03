@@ -23,6 +23,10 @@ export const stepSchema = z.object({
   // ช่องไกด์คำตอบ แยกตามคำถาม (คำถามใหญ่ question = ชุดแรก · คำถามชวนคิด items[i] = ชุดที่ i)
   // ข้อมูลเสียให้ถือว่าไม่มี ไม่ทำให้ขั้นตอนทั้งคาบกลายเป็นค่าเริ่มต้น
   guide: z.array(z.array(guideSlotSchema)).optional().catch(undefined),
+  // ขั้นเปิดคาบแบบลงมือทำ: ชื่อกิจกรรมใน WARMUP_ACTIVITIES (warmupActivities.ts) แทนช่องพิมพ์ตอบ
+  activity: z.string().optional().catch(undefined),
+  // ขั้นสรุป: คำอธิบายคำตอบของคำถามใหญ่ แสดงต่อจาก "ก่อนเรียนเราตอบว่า…" (markdown)
+  recap: z.string().optional().catch(undefined),
 })
 export type SessionStep = z.infer<typeof stepSchema>
 

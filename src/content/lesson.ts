@@ -136,11 +136,28 @@ export const sessionContentSchema = z.object({
   practice: z.array(questionSchema),
   // ขั้นฝึกปฏิบัติแบบด่าน (ตรงลำดับกับ practice): ไอคอน ชื่อด่าน คำใบ้ และตัวช่วยทบทวน (ชื่อ widget)
   practiceLevels: z
-    .array(z.object({ icon: z.string(), title: z.string(), tip: z.string().optional(), widget: z.string().optional() }))
+    .array(
+      z.object({
+        icon: z.string(),
+        title: z.string(),
+        tip: z.string().optional(),
+        widget: z.string().optional(),
+        // true = เปิดตัวช่วยไว้ตั้งแต่เข้าด่าน (ยังกดซ่อนได้)
+        open: z.boolean().optional(),
+      }),
+    )
     .optional(),
   // ฝึกเพิ่มหลังทำด่านครบ (เช่น drill) — ไม่คิดคะแนน
   practiceBonus: z.array(blockSchema).optional(),
-  game: z.object({ slug: idSchema, title: z.string(), description: z.string() }).optional(),
+  // howTo = วิธีเล่น 3 ข้อบนแถบเหนือเกม (ไม่ใส่ = วิธีเล่นเกมจับคู่ไพ่)
+  game: z
+    .object({
+      slug: idSchema,
+      title: z.string(),
+      description: z.string(),
+      howTo: z.array(z.object({ icon: z.string(), text: z.string() })).optional(),
+    })
+    .optional(),
   worksheet: z
     .object({
       item_id: idSchema,

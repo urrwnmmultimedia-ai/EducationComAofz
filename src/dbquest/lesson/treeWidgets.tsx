@@ -17,7 +17,7 @@ import { DbqMarkdown } from './DbqMarkdown'
 //   ผังสรุป recap-models  ตาราง · ต้นไม้ · ต้นไม้ทวิภาค (ใส่/ค้นหา) · เครือข่าย ไฮไลต์ตามคำใน MODELS_RECAP
 
 // กล่องคำอธิบายของขั้นปัจจุบัน (ไอคอนใหญ่ + หัวข้อ + เนื้อหา) — แบบเดียวกับสื่อคาบ 4
-function StepDetail({ k, icon, title, md }: { k: string | number; icon: string; title: ReactNode; md: string }) {
+export function StepDetail({ k, icon, title, md }: { k: string | number; icon: string; title: ReactNode; md: string }) {
   return (
     <div aria-live="polite" className="mt-4 min-h-28">
       <AnimatePresence mode="wait">
@@ -43,7 +43,7 @@ function StepDetail({ k, icon, title, md }: { k: string | number; icon: string; 
 }
 
 // เดินทีละช่องตามเส้นทาง (หน่วงช่องละ stepMs) เริ่มใหม่ทุกครั้งที่ key เปลี่ยน — คืนจำนวนช่องที่เดินถึงแล้ว
-function useWalker(key: string, length: number, stepMs = 750, delayMs = 500) {
+export function useWalker(key: string, length: number, stepMs = 750, delayMs = 500) {
   const [at, setAt] = useState(0)
   useEffect(() => {
     setAt(0)

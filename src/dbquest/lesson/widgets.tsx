@@ -5,6 +5,7 @@ import { AutoFrame, AutoTimeline } from '@/components/diagram/AutoBits'
 import { AutoFlow } from '@/components/diagram/AutoFlow'
 import { useAutoCycle, useAutoStart } from '@/lib/useAutoPlay'
 import { DbqMarkdown } from './DbqMarkdown'
+import { BST_HINTS } from './bstHints'
 import { RecapModels, TREE_WIDGETS } from './treeWidgets'
 
 const RECAP_STEP_MS = 3800 // ผังสรุปมีตารางไฮไลต์ด้วย ให้เวลาดูนานขึ้น
@@ -1648,4 +1649,5 @@ export const DBQ_WIDGETS: Record<string, ComponentType> = {
   'dbms-middle': DbmsMiddle,
   'dbms-guard': DbmsGuard,
   ...TREE_WIDGETS,
+  ...BST_HINTS,
 }

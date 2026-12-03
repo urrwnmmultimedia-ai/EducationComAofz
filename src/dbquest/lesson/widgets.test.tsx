@@ -478,3 +478,45 @@ describe('ปิดคาบ คาบ 2 แบบใหม่', () => {
     expect(html).not.toContain('หยุด')
   })
 })
+
+describe('คาบ 5: เกมประจำหน่วยและตัวช่วยฝึกปฏิบัติ', () => {
+  it('วิธีเล่นเหนือเกมตรงกับเกมต้นไม้ ไม่ใช่เกมจับคู่ไพ่', () => {
+    const how = (s05.game?.howTo ?? []).map((h) => h.text).join(' ')
+    expect(s05.game?.howTo).toHaveLength(3)
+    expect(how).toContain('ซ้าย')
+    expect(how).toContain('ราก')
+    expect(how).not.toContain('ไพ่')
+  })
+  it('ด่าน 2–4 เปิดตัวช่วยไว้เลย และเป็นภาพเคลื่อนไหวใบ้', () => {
+    const lv = s05.practiceLevels ?? []
+    expect(lv.map((l) => !!l.open)).toEqual([false, true, true, true, false])
+    expect(lv.slice(1, 4).map((l) => l.widget)).toEqual(['bst-hint-path', 'bst-hint-count', 'bst-hint-skew'])
+    const html = renderToString(
+      <QuizRunner questions={s05.practice.slice(1)} solved={new Set()} attempted={new Set()} onChecked={() => {}} levels={lv.slice(1)} />,
+    ).replace(/<!-- -->/g, '')
+    expect(html).toContain('ซ่อนตัวช่วย')
+    expect(html).toContain('ภาพเคลื่อนไหวใบ้')
+  })
+  it('ตัวเลขในภาพใบ้ถูกต้อง และใช้เลขคนละชุดกับโจทย์', async () => {
+    const { HINT_PATH, HINT_COUNT, HINT_SKEW, hintRun, hintStory } = await import('./bstHints')
+    const last = (s: typeof HINT_PATH) => hintRun(s, s.ops.length - 1)
+    expect(last(HINT_PATH).keys).toEqual([60, 90, 75, 70])
+    expect(last(HINT_PATH).w.found).toBe(true)
+    expect(hintRun(HINT_COUNT, 0).keys).toEqual([60, 30, 45])
+    expect(hintRun(HINT_COUNT, 1).keys).toEqual([60, 90])
+    expect(hintRun(HINT_COUNT, 1).w.found).toBe(false)
+    expect(hintStory(HINT_COUNT, 1)).toContain('เทียบ **2 ครั้ง**')
+    expect(last(HINT_SKEW).keys).toEqual([50, 40, 30, 20, 10])
+    expect(last(HINT_SKEW).w.moves.every((m) => m === 'L')).toBe(true)
+    // ไม่ใช้เลขจากโจทย์ด่าน 2–4 (55, 35, 80, 20, 45, 65, 90, 40, 50, 101–106) เป็นตัวที่ค้นหา
+    const prompts = s05.practice.slice(1, 4).map((q) => q.prompt).join(' ')
+    for (const s of [HINT_PATH, HINT_COUNT, HINT_SKEW]) {
+      const target = s.ops.at(-1)!.key
+      expect(prompts.includes(`**${target}**`), String(target)).toBe(false)
+    }
+    for (const name of ['bst-hint-path', 'bst-hint-count', 'bst-hint-skew']) {
+      const W = DBQ_WIDGETS[name]!
+      expect(renderToString(<W />)).toContain('ภาพเคลื่อนไหวใบ้')
+    }
+  })
+})

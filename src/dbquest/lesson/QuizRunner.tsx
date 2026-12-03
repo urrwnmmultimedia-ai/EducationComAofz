@@ -26,7 +26,7 @@ export function QuizRunner({ questions, solved, attempted, onChecked, levels }: 
   const [advance, setAdvance] = useState<{ from: number; ms: number } | null>(null)
   const [streak, setStreak] = useState(0)
   const [burst, setBurst] = useState(0)
-  const [help, setHelp] = useState(false)
+  const [help, setHelp] = useState(() => !!levels?.[Math.max(0, questions.findIndex((q) => !attempted.has(q.id)))]?.open)
 
   useEffect(() => {
     if (!advance) return
@@ -36,7 +36,9 @@ export function QuizRunner({ questions, solved, attempted, onChecked, levels }: 
     }, advance.ms)
     return () => clearTimeout(t)
   }, [advance, total])
-  useEffect(() => setHelp(false), [index])
+  // ด่านที่ตั้ง open ไว้ = เปิดตัวช่วยให้เลยทุกครั้งที่เข้าด่าน
+  const openByDefault = !!levels?.[index]?.open
+  useEffect(() => setHelp(openByDefault), [index, openByDefault])
 
   const q = questions[Math.min(index, total - 1)]
   if (!q) return null

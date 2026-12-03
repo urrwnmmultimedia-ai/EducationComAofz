@@ -870,6 +870,13 @@ function LevelPractice({
   )
 }
 
+// วิธีเล่นเกมจับคู่ไพ่ (ใช้เมื่อเกมของคาบไม่ได้ระบุ howTo เอง)
+const MATCH_HOW_TO = [
+  ['🃏', 'เปิดไพ่ทีละ 2 ใบ'],
+  ['🔗', 'จับคู่ศัพท์กับความหมายที่ใช่'],
+  ['⭐', 'เปิดผิดน้อย จบเร็ว ได้ดาวมาก'],
+]
+
 function GameStep({
   content,
   busy,
@@ -887,11 +894,7 @@ function GameStep({
       <StepHeader step="game">{game.description}</StepHeader>
       {deluxe && (
         <ol className="grid gap-2 sm:grid-cols-3">
-          {[
-            ['🃏', 'เปิดไพ่ทีละ 2 ใบ'],
-            ['🔗', 'จับคู่ศัพท์กับความหมายที่ใช่'],
-            ['⭐', 'เปิดผิดน้อย จบเร็ว ได้ดาวมาก'],
-          ].map(([icon, t], i) => (
+          {(game.howTo?.map((h) => [h.icon, h.text]) ?? MATCH_HOW_TO).map(([icon, t], i) => (
             <li key={t} className="tq-raised flex items-center gap-3 p-3">
               <span className="tq-orb grid size-10 shrink-0 place-items-center rounded-full text-xl" aria-hidden>
                 {icon}

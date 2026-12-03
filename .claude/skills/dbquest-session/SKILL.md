@@ -61,3 +61,7 @@ Common test failures: drill text overlapping a graded prompt; recap order ≠ vi
 3. Run `supabase/updates/dbquest_content.sql` (content, worksheet, game deck, all keys incl. quiz).
 4. Teacher unlocks session N for the class in admin; open with Ctrl+F5.
 Check query: `select 'quiz' = any(public.dbq_applicable_steps(N)) as has_quiz_step, (select count(*) from public.dbq_answer_keys where session_no = N and item_type = 'quiz') as quiz_items;` → `true`, `10`.
+
+## Game how-to and practice helpers (user, 2026-12-03)
+- The how-to strip above the unit game defaults to card-matching text. Any game that is not memory-match MUST set `game.howTo` (3 × `{icon, text}`) in `sNN.json` describing that game's real controls (s05 `bst-quest` = root → left/right → 🎯).
+- Practice levels whose question needs a diagram/tree to solve: set `open: true` so the helper is open on entry, and use a self-playing hint animation with **different numbers** than the question (s05 `bst-hint-path|count|skew` in `src/dbquest/lesson/bstHints.tsx`; test asserts the hint target never appears bold in the prompts).

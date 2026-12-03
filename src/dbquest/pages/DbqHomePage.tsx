@@ -68,8 +68,8 @@ export function DbqHomePage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-xl leading-tight text-ink sm:text-2xl dark:text-white">{name ? `สวัสดี ${name}` : 'DB Quest'}</h1>
-        <p className="mt-0.5 text-base text-ink-2 dark:text-dq-300">DB Quest · 7 หน่วย 20 คาบ</p>
+        <h1 className="text-xl leading-tight text-ink sm:text-2xl dark:text-white">{name ? `สวัสดี ${name}` : 'ฐานข้อมูล ม.5'}</h1>
+        <p className="mt-0.5 text-base text-ink-2 dark:text-dq-300">ฐานข้อมูล ม.5 · 7 หน่วย 20 คาบ</p>
       </header>
       {res.status === 'loading' && <LoadingBlock />}
       {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}

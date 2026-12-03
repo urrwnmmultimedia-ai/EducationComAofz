@@ -216,9 +216,8 @@ function BrandStory() {
           <Non className="absolute -right-4 -top-10 size-24 drop-shadow-lg" />
         </article>
         <article className="relative mt-6 rotate-2 rounded-[1.75rem] bg-db-600 p-5 pr-16 text-white shadow-raise">
-          <p className="text-xl font-semibold leading-snug">{COURSES.db.name}</p>
-          <p className="text-base text-db-100">{COURSES.db.subject}</p>
-          <p className="mt-4 text-sm text-db-100">7 หน่วย · 20 คาบ</p>
+          <p className="text-xl font-semibold leading-snug">{COURSES.db.subject}</p>
+          <p className="mt-4 text-sm text-db-100">ม.5 · 7 หน่วย · 20 คาบ</p>
           <NongData mood="cheer" className="absolute -right-4 -top-11 size-24 drop-shadow-lg" />
         </article>
       </div>

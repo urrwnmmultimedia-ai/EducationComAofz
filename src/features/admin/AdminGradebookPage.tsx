@@ -5,14 +5,8 @@ import type { AppSettingsRow, AssignmentRow, StudentRow, SubmissionRow } from '@
 import { formatGrade } from '@/lib/grade'
 import { CATEGORY_LABELS } from '@/lib/scoring'
 import { useAsync } from '@/lib/useAsync'
-import {
-  buildExportSheets,
-  buildGradebook,
-  fetchSettings,
-  fullName,
-  policyFromSettings,
-  sortAssignments,
-} from '@/features/assignments/gradebookData'
+import { ClassSummary, RoomChips, SummaryTable, ViewTabs, type SummaryRow } from '@/components/gradebook/GradebookKit'
+import { buildExportSheets, buildGradebook, fetchSettings, fullName, policyFromSettings, sortAssignments } from '@/features/assignments/gradebookData'
 import { fetchGradebookSource, setScore, type GradebookSource } from './adminAssignmentsApi'
 import { downloadWorkbook } from './exportExcel'
 
@@ -28,11 +22,23 @@ export function AdminGradebookPage() {
 
 type CellState = 'saving' | 'saved' | 'error'
 
+// หัวกลุ่มที่มีคอลัมน์เดียว (กลางภาค/ปลายภาค) ใช้ชื่อสั้น
+const SHORT: Record<string, string> = { midterm: 'กลางภาค', final: 'ปลายภาค', unit_test: 'ทดสอบ' }
+
+const GROUP_TONE: Record<string, string> = {
+  work: 'bg-sky-100 text-sky-800',
+  project: 'bg-violet-100 text-violet-800',
+  unit_test: 'bg-amber-100 text-amber-800',
+  midterm: 'bg-rose-100 text-rose-800',
+  final: 'bg-rose-200 text-rose-900',
+}
+
 function Gradebook({ source, settings }: { source: GradebookSource; settings: AppSettingsRow }) {
   const [roomId, setRoomId] = useState(source.classrooms[0]?.id ?? '')
   const [subs, setSubs] = useState<SubmissionRow[]>(source.submissions)
   const [cells, setCells] = useState<Record<string, CellState>>({})
   const [exporting, setExporting] = useState(false)
+  const [view, setView] = useState<'summary' | 'detail'>('summary')
 
   const policy = policyFromSettings(settings)
   const assignments = useMemo(() => sortAssignments(source.assignments), [source.assignments])
@@ -66,7 +72,18 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
         if (exists) return list.map((s) => (s.student_id === student.id && s.assignment_id === a.id ? { ...s, ...patch } : s))
         return [
           ...list,
-          { id: key, assignment_id: a.id, student_id: student.id, content: {}, file_paths: [], submitted_at: null, score: next, feedback: null, status: 'graded', updated_at: '' },
+          {
+            id: key,
+            assignment_id: a.id,
+            student_id: student.id,
+            content: {},
+            file_paths: [],
+            submitted_at: null,
+            score: next,
+            feedback: null,
+            status: 'graded',
+            updated_at: '',
+          },
         ]
       })
       setCells((c) => ({ ...c, [key]: 'saved' }))
@@ -96,41 +113,127 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
 
   const savingAny = Object.values(cells).includes('saving')
 
+  const summaryRows: SummaryRow[] = rows.map(({ student, score }) => ({
+    id: student.id,
+    number: student.number,
+    name: fullName(student),
+    to: `/admin/progress/${student.id}`,
+    cats: score.categories.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], points: c.scaled, weight: c.weight })),
+    total: score.total,
+    grade: formatGrade(score.grade),
+    trend: score.predictedTotal,
+    trendGrade: score.predictedGrade == null ? null : formatGrade(score.predictedGrade),
+    pending: subs.filter((x) => x.student_id === student.id && x.status === 'submitted').length,
+  }))
+
+  // หัวกลุ่มของตารางรายชิ้น: งานที่หมวดเดียวกันติดกันรวมเป็นกลุ่มเดียว
+  const groups: { cat: string; n: number }[] = []
+  for (const a of assignments) {
+    const last = groups[groups.length - 1]
+    if (last && last.cat === a.category) last.n++
+    else groups.push({ cat: a.category, n: 1 })
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl text-brand-900">สมุดคะแนน</h1>
-          <p className="text-sm text-slate-500">พิมพ์คะแนนในช่องแล้วกด Tab / คลิกออก เพื่อบันทึก · ช่องว่าง = ยังไม่มีคะแนน</p>
+          <h1 className="text-2xl text-brand-900">สมุดคะแนน ม.3</h1>
+          <p className="text-sm text-slate-500">
+            {room?.name} · {students.length} คน · ภาคเรียนที่ {settings.term}/{settings.year}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500" role="status">
             {savingAny ? 'กำลังบันทึก…' : Object.values(cells).includes('saved') ? 'บันทึกแล้ว ✓' : ''}
           </span>
-          <select className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2" value={roomId} onChange={(e) => setRoomId(e.target.value)} aria-label="ห้องเรียน">
-            {source.classrooms.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <Button variant="secondary" loading={exporting} loadingText="กำลังสร้างไฟล์…" disabled={!room || students.length === 0} onClick={() => void exportXlsx()}>
+          <Button
+            variant="secondary"
+            loading={exporting}
+            loadingText="กำลังสร้างไฟล์…"
+            disabled={!room || students.length === 0}
+            onClick={() => void exportXlsx()}
+          >
             ⬇ ส่งออก Excel (ปพ.5)
           </Button>
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <RoomChips
+          rooms={source.classrooms.map((c) => ({ id: c.id, name: c.name, count: source.students.filter((s) => s.classroom_id === c.id).length }))}
+          value={roomId}
+          onChange={(id) => id && setRoomId(id)}
+        />
+        <ViewTabs
+          value={view}
+          onChange={setView}
+          tabs={[
+            { id: 'summary', label: '📊 สรุปรายคน' },
+            { id: 'detail', label: '✏️ คะแนนรายชิ้น (กรอกได้)' },
+          ]}
+        />
+      </div>
+
+      {students.length > 0 && view === 'summary' && <ClassSummary rows={summaryRows} />}
+
       {students.length === 0 ? (
         <EmptyBlock>ห้องนี้ยังไม่มีนักเรียน</EmptyBlock>
+      ) : view === 'summary' ? (
+        <SummaryTable
+          rows={summaryRows}
+          cats={(rows[0]?.score.categories ?? []).map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], weight: c.weight }))}
+          footnote={
+            <>
+              แถบ = คะแนนที่ได้เทียบกับเต็มของหมวด · แนวโน้ม = ถ้าทำได้แบบนี้ทั้งเทอม (คิดจากงานที่ตรวจแล้ว) · แถบแดงซ้าย = กลุ่มเสี่ยง · กดชื่อเพื่อดูความคืบหน้ารายคน · แก้คะแนนที่แท็บ
+              "คะแนนรายชิ้น"
+            </>
+          }
+        />
       ) : (
         <div className="max-h-[75vh] overflow-y-auto overflow-x-hidden rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
           {/* table-fixed + หัวคอลัมน์ตะแคง: ทุกงานแบ่งความกว้างพอดีกรอบ ไม่ต้องเลื่อนแนวนอน (ชื่องานเต็มอยู่ใน tooltip) */}
           <table className="w-full table-fixed border-separate border-spacing-0 text-xs sm:text-sm">
+            {/* table-fixed อ่านความกว้างจาก colgroup (แถวแรกเป็นหัวกลุ่มแบบ colSpan) */}
+            <colgroup>
+              <col className="w-32 sm:w-44" />
+              {assignments.map((a) => (
+                <col key={a.id} />
+              ))}
+              {rows[0]?.score.categories.map((c) => (
+                <col key={c.category} />
+              ))}
+              <col className="w-10 sm:w-14" />
+              <col className="w-10 sm:w-12" />
+            </colgroup>
             <thead className="sticky top-0 z-20 bg-brand-50">
+              <tr className="text-[11px]">
+                <th className="bg-brand-50" />
+                {groups.map((g, i) => (
+                  <th
+                    key={`${g.cat}${i}`}
+                    colSpan={g.n}
+                    className={`border-x border-white px-1 py-1 font-semibold ${GROUP_TONE[g.cat] ?? 'bg-slate-100 text-slate-700'}`}
+                  >
+                    <span className="block truncate" title={CATEGORY_LABELS[g.cat as keyof typeof CATEGORY_LABELS]}>
+                      {g.n === 1
+                        ? (SHORT[g.cat] ?? CATEGORY_LABELS[g.cat as keyof typeof CATEGORY_LABELS])
+                        : CATEGORY_LABELS[g.cat as keyof typeof CATEGORY_LABELS]}
+                    </span>
+                  </th>
+                ))}
+                <th colSpan={(rows[0]?.score.categories.length ?? 0) + 2} className="bg-brand-200 px-1 py-1 font-semibold text-brand-900">
+                  สรุปตามน้ำหนัก
+                </th>
+              </tr>
               <tr>
                 <th className="w-32 bg-brand-50 px-2 py-2 text-left align-bottom font-medium sm:w-44">นักเรียน</th>
                 {assignments.map((a) => (
-                  <th key={a.id} className="px-0 py-2 align-bottom text-xs font-medium" title={`${CATEGORY_LABELS[a.category]} · ${a.title} (เต็ม ${Number(a.max_score)})`}>
+                  <th
+                    key={a.id}
+                    className="px-0 py-2 align-bottom text-xs font-medium"
+                    title={`${CATEGORY_LABELS[a.category]} · ${a.title} (เต็ม ${Number(a.max_score)})`}
+                  >
                     <span className="mx-auto block max-h-36 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180 text-left leading-tight">
                       {a.title}
                     </span>
@@ -139,7 +242,9 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
                 ))}
                 {rows[0]?.score.categories.map((c) => (
                   <th key={c.category} className="bg-brand-100 px-0 py-2 align-bottom text-xs font-medium" title={CATEGORY_LABELS[c.category]}>
-                    <span className="mx-auto block max-h-36 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180 text-left leading-tight">{CATEGORY_LABELS[c.category]}</span>
+                    <span className="mx-auto block max-h-36 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180 text-left leading-tight">
+                      {CATEGORY_LABELS[c.category]}
+                    </span>
                     <span className="mt-1 block text-center text-[10px] text-slate-500">/{c.weight}</span>
                   </th>
                 ))}
@@ -149,8 +254,8 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
             </thead>
             <tbody>
               {rows.map(({ student, score }) => (
-                <tr key={student.id}>
-                  <td className="border-t border-brand-50 bg-white px-2 py-1.5">
+                <tr key={student.id} className="even:bg-slate-50/50 hover:bg-sky-50/40">
+                  <td className="border-t border-brand-50 px-2 py-1.5">
                     <span className="text-slate-400">{student.number ?? '-'}.</span> {fullName(student)}
                   </td>
                   {assignments.map((a) => {
@@ -167,7 +272,11 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
                           aria-label={`${fullName(student)} ${a.title}`}
                           placeholder={s?.status === 'submitted' ? 'รอ' : ''}
                           className={`w-full min-w-0 rounded-lg border-2 px-0 py-1 text-center outline-none ${
-                            st === 'error' ? 'border-rose-400 bg-rose-50' : st === 'saving' ? 'border-sky-300' : 'border-transparent hover:border-brand-100 focus:border-brand-500'
+                            st === 'error'
+                              ? 'border-rose-400 bg-rose-50'
+                              : st === 'saving'
+                                ? 'border-sky-300'
+                                : 'border-transparent hover:border-brand-100 focus:border-brand-500'
                           } ${s?.status === 'submitted' ? 'bg-sky-50 placeholder:text-sky-600' : ''}`}
                           onBlur={(e) => void saveCell(student, a, e.target.value)}
                           onKeyDown={(e) => {

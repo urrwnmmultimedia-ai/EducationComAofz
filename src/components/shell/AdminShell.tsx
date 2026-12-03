@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { Eye, LogOut } from 'lucide-react'
-import { BRAND, COURSES, type CourseKey } from '@/app/brand'
+import { BRAND, type CourseKey } from '@/app/brand'
 import { useAuth } from '@/app/AuthContext'
 import { Backdrop, CrestMedallion, type NavItem } from './Shell'
 
@@ -100,7 +100,7 @@ function CourseSwitch({ current }: { current: CourseKey }) {
       }`}
     >
       <span className={`size-2 rounded-full ${dot}`} aria-hidden />
-      {key === 'm3' ? 'ม.3' : COURSES.db.name}
+      {key === 'm3' ? 'ม.3' : 'ม.5'}
     </Link>
   )
   return (

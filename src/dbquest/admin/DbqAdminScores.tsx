@@ -3,7 +3,9 @@ import { Link } from 'react-router'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { downloadWorkbook } from '@/features/admin/exportExcel'
 import { useAsync } from '@/lib/useAsync'
-import { btn, displayName, input, PageHeader, panel, RoomSelect } from './adminUi'
+import { btn, displayName, input, PageHeader, panel, RoomSelect, useRooms } from './adminUi'
+import { ClassSummary, RoomChips, SummaryTable, ViewTabs, type SummaryRow } from '@/components/gradebook/GradebookKit'
+import { computeGrade, formatGrade } from '@/lib/grade'
 import {
   CATEGORIES,
   CATEGORY_LABEL,
@@ -21,6 +23,8 @@ export function DbqAdminGradebook() {
   const [room, setRoom] = useState<string | null>(null)
   const res = useAsync(() => fetchGradebook(room), [room])
   const [exporting, setExporting] = useState(false)
+  const [view, setView] = useState<'summary' | 'detail'>('summary')
+  const rooms = useRooms()
 
   const onExport = async (gb: Gradebook) => {
     setExporting(true)
@@ -35,8 +39,7 @@ export function DbqAdminGradebook() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="สมุดคะแนน">
-        <RoomSelect value={room} onChange={setRoom} />
+      <PageHeader title="สมุดคะแนน ม.5">
         <Link to="/db/admin/exams" className={btn.secondary}>
           กรอกคะแนนสอบ/อื่น ๆ
         </Link>
@@ -48,7 +51,59 @@ export function DbqAdminGradebook() {
       </PageHeader>
       {res.status === 'loading' && <LoadingBlock />}
       {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}
-      {res.status === 'success' && <GradebookTable gb={res.data} />}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <RoomChips
+          allLabel="ทุกห้อง"
+          rooms={(rooms.status === 'success' ? rooms.data : []).map((r) => ({ id: r.classroom_id, name: r.name, count: r.students }))}
+          value={room}
+          onChange={setRoom}
+        />
+        <ViewTabs
+          value={view}
+          onChange={setView}
+          tabs={[
+            { id: 'summary', label: '📊 สรุปรายคน' },
+            { id: 'detail', label: '📋 คะแนนรายชิ้น' },
+          ]}
+        />
+      </div>
+      {res.status === 'success' && (view === 'summary' ? <SummaryView gb={res.data} /> : <GradebookTable gb={res.data} />)}
+    </div>
+  )
+}
+
+// มุมมองสรุป: ภาพรวมห้อง + รายคน (แถบรายหมวด · รวม · เกรด · แนวโน้ม)
+function SummaryView({ gb }: { gb: Gradebook }) {
+  const shownCats = CATEGORIES.filter((c) => Number(gb.weights[c] ?? 0) > 0)
+  if (gb.rows.length === 0) return <p className={`${panel} text-slate-500`}>ยังไม่มีนักเรียน</p>
+  // แนวโน้ม = so_far (เฉพาะคาบที่เปิดให้ห้องแล้ว · ตัวเดียวกับวิวัฒนาการ) ฐานข้อมูลเก่าไม่มี = current_pct
+  const trendOf = (r: GradebookRow) => r.scores.so_far ?? r.scores.current_pct
+  const rows: SummaryRow[] = gb.rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    name: displayName(r),
+    sub: r.classroom_name ?? undefined,
+    to: `/db/admin/students/${r.id}`,
+    cats: shownCats.map((c) => ({ key: c, label: CATEGORY_LABEL[c], points: r.scores.categories[c]?.points ?? null, weight: Number(gb.weights[c] ?? 0) })),
+    total: r.scores.total,
+    grade: gradeOf(r.scores),
+    trend: trendOf(r),
+    trendGrade: trendOf(r) == null ? null : formatGrade(computeGrade(trendOf(r)!)),
+    pending: Object.values(r.work).filter((w) => w.status === 'submitted').length,
+  }))
+  return (
+    <div className="space-y-4">
+      <ClassSummary rows={rows} />
+      <SummaryTable
+        rows={rows}
+        cats={shownCats.map((c) => ({ key: c, label: CATEGORY_LABEL[c], weight: Number(gb.weights[c] ?? 0) }))}
+        footnote={
+          <>
+            แถบ = คะแนนที่ได้เทียบกับเต็มของหมวด · แนวโน้ม = ทำได้กี่ % ของคาบที่เปิดแล้ว (ถ้าทำแบบนี้ทั้งเทอม) · ใบงาน เกม กิจกรรมในคาบ แบ่งคาบละส่วนเท่ากัน (ยังไม่ทำ = 0) ·
+            หมวดที่ครูกรอกเองยังไม่กรอก = – (ยังไม่นับ)
+          </>
+        }
+      />
     </div>
   )
 }
@@ -67,11 +122,7 @@ function WorkCellView({ cell, max }: { cell: GradebookRow['work'][string] | unde
         รอตรวจ
       </Link>
     )
-  return (
-    <span className={cell.score != null && cell.score < max / 2 ? 'text-rose-600' : ''}>
-      {cell.score}
-    </span>
-  )
+  return <span className={cell.score != null && cell.score < max / 2 ? 'text-rose-600' : ''}>{cell.score}</span>
 }
 
 function GradebookTable({ gb }: { gb: Gradebook }) {
@@ -82,9 +133,39 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
     <div className={`${panel} overflow-hidden p-0`}>
       {/* table-fixed: ทุกคอลัมน์แบ่งความกว้างพอดีกรอบ ไม่ต้องเลื่อน */}
       <table className="w-full table-fixed text-left text-xs sm:text-sm">
+        <colgroup>
+          <col className="w-28 sm:w-40" />
+          {gb.assignments.map((a) => (
+            <col key={a.id} />
+          ))}
+          {gb.quizzes.map((q) => (
+            <col key={`q${q.session_no}`} />
+          ))}
+          {shownCats.map((c) => (
+            <col key={c} />
+          ))}
+          <col />
+          <col />
+        </colgroup>
         <thead className="bg-dq-50 text-slate-600">
+          <tr className="text-[11px]">
+            <th className="bg-dq-50" />
+            {gb.assignments.length > 0 && (
+              <th colSpan={gb.assignments.length} className="border-x border-white bg-sky-100 px-1 py-1 text-center font-semibold text-sky-800">
+                ใบงานรายคาบ (คะแนนดิบ)
+              </th>
+            )}
+            {gb.quizzes.length > 0 && (
+              <th colSpan={gb.quizzes.length} className="border-x border-white bg-amber-100 px-1 py-1 text-center font-semibold text-amber-800">
+                สอบท้ายคาบ
+              </th>
+            )}
+            <th colSpan={shownCats.length + 2} className="bg-dq-100 px-1 py-1 text-center font-semibold text-dq-900">
+              สรุปตามน้ำหนัก
+            </th>
+          </tr>
           <tr>
-            <th className="w-28 bg-dq-50 px-2 py-2 sm:w-40">นักเรียน</th>
+            <th className="bg-dq-50 px-2 py-2">นักเรียน</th>
             {gb.assignments.map((a) => (
               <th key={a.id} className="px-0.5 py-2 text-center font-normal" title={a.title}>
                 คาบ {a.session_no}
@@ -109,8 +190,8 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
         </thead>
         <tbody>
           {gb.rows.map((r) => (
-            <tr key={r.id} className="border-t border-dq-50">
-              <td className="bg-white px-2 py-2">
+            <tr key={r.id} className="border-t border-dq-50 even:bg-slate-50/50 hover:bg-sky-50/40">
+              <td className="px-2 py-2">
                 <Link to={`/db/admin/students/${r.id}`} className="text-dq-700 hover:underline">
                   {r.number ?? '-'}. {displayName(r)}
                 </Link>
@@ -125,7 +206,13 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
                 const res = r.quiz[String(q.session_no)]
                 return (
                   <td key={`q${q.session_no}`} className="px-0.5 text-center">
-                    {res ? <span className="font-display text-dq-900">{res.score}</span> : <span className="text-slate-300" title="ยังไม่สอบ">–</span>}
+                    {res ? (
+                      <span className="font-display text-dq-900">{res.score}</span>
+                    ) : (
+                      <span className="text-slate-300" title="ยังไม่สอบ">
+                        –
+                      </span>
+                    )}
                   </td>
                 )
               })}
@@ -144,7 +231,8 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
         </tbody>
       </table>
       <p className="px-3 py-2 text-xs text-slate-500">
-        ใบงาน เกม และกิจกรรมในคาบ (อุ่นเครื่อง/บทเรียน/ฝึก/ปิดคาบ ที่ทำครบ) แบ่งคะแนนเป็นรายคาบ (17 คาบเนื้อหา คาบละส่วนเท่ากัน) · ยังไม่ส่ง/ยังไม่เล่นคิดเป็น 0 · เกมใช้คะแนนดีที่สุด · หมวดที่ยังไม่กรอก ("–") ยังไม่นับ
+        ใบงาน เกม และกิจกรรมในคาบ (อุ่นเครื่อง/บทเรียน/ฝึก/ปิดคาบ ที่ทำครบ) แบ่งคะแนนเป็นรายคาบ (17 คาบเนื้อหา คาบละส่วนเท่ากัน) · ยังไม่ส่ง/ยังไม่เล่นคิดเป็น 0 · เกมใช้คะแนนดีที่สุด ·
+        หมวดที่ยังไม่กรอก ("–") ยังไม่นับ
       </p>
     </div>
   )
@@ -171,9 +259,7 @@ export function DbqAdminManualScores() {
           ดูสมุดคะแนน
         </Link>
       </PageHeader>
-      <p className="text-slate-600">
-        กรอกคะแนนดิบตามคะแนนเต็มที่ตั้ง ระบบแปลงเป็นสัดส่วนตามน้ำหนักให้เอง ลบตัวเลขออก = ยังไม่มีคะแนน บันทึกทันทีเมื่อออกจากช่อง
-      </p>
+      <p className="text-slate-600">กรอกคะแนนดิบตามคะแนนเต็มที่ตั้ง ระบบแปลงเป็นสัดส่วนตามน้ำหนักให้เอง ลบตัวเลขออก = ยังไม่มีคะแนน บันทึกทันทีเมื่อออกจากช่อง</p>
       {res.status === 'loading' && <LoadingBlock />}
       {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}
       {res.status === 'success' && <ManualTable key={`${room}:${category}`} gb={res.data} category={category} onSaved={res.reload} />}
@@ -212,9 +298,7 @@ function ManualTable({ gb, category, onSaved }: { gb: Gradebook; category: Manua
       <label className="flex items-center gap-2 text-sm">
         <span>คะแนนเต็ม</span>
         <input className={`${input} w-24`} inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} aria-invalid={!maxOk} />
-        <span className="text-slate-500">
-          → คิดเป็น {gb.weights[category] ?? 0} คะแนนในวิชา
-        </span>
+        <span className="text-slate-500">→ คิดเป็น {gb.weights[category] ?? 0} คะแนนในวิชา</span>
       </label>
       <table className="w-full text-left text-sm">
         <thead className="text-slate-500">

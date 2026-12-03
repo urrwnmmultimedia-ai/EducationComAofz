@@ -6,12 +6,24 @@ import { useAsync } from '@/lib/useAsync'
 import { btn, displayName, formatDateTime, input, PageHeader, panel, RoomSelect } from './adminUi'
 import { GradingBoard } from '@/components/GradingBoard'
 import { buildBoard, type Board } from '@/lib/gradingBoard'
-import { fetchGradebook, fetchSubmissions, gradeSubmission, returnSubmission, type Gradebook, type Submission } from './dbqAdminApi'
+import { AnswerKeyPanel } from '@/components/AnswerKeyPanel'
+import { fetchAnswerKeys, fetchGradebook, fetchSubmissions, gradeSubmission, returnSubmission, type Gradebook, type Submission } from './dbqAdminApi'
 import { parseScoreInput } from './gradebookModel'
 import { TableWorksheetView } from '../lesson/TableWorksheet'
 import { parseSheet } from '../lesson/tableSheetModel'
 
 type Status = 'pending' | 'graded' | 'returned' | 'all'
+
+// เฉลยรายคาบ (จุดที่มักผิด/คำอธิบาย) โหลดครั้งเดียวต่อคาบ ใช้ร่วมทุกการ์ด
+const keyCache = new Map<number, ReturnType<typeof fetchAnswerKeys>>()
+const keysOf = (n: number) => {
+  let p = keyCache.get(n)
+  if (!p) {
+    p = fetchAnswerKeys(n).catch(() => [])
+    keyCache.set(n, p)
+  }
+  return p
+}
 
 // ตรวจใบงาน: เห็นเกณฑ์ (rubric) + คำตอบตัวอย่าง ให้คะแนน + คอมเมนต์ ยกเลิกการตรวจได้
 // ส่งคืนให้แก้: ต้องเขียนคอมเมนต์ นักเรียนแก้แล้วส่งใหม่ = กลับมาอยู่ใน "รอตรวจ"
@@ -106,8 +118,9 @@ function GradeCard({ sub, onSaved }: { sub: Submission; onSaved: () => void }) {
   const [feedback, setFeedback] = useState(sub.feedback ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // เกณฑ์และคำตอบตัวอย่างเปิดไว้เลย ไม่ต้องกดหา
-  const [showKey, setShowKey] = useState(true)
+  const sessionNo = sub.assignment.session_no
+  const keys = useAsync(() => (sessionNo ? keysOf(sessionNo) : Promise.resolve([])), [sessionNo])
+  const keyItem = keys.status === 'success' ? keys.data.find((k) => k.item_id === sub.assignment.item_id) : undefined
   const max = sub.assignment.max_score
   // ใบงานแบบตาราง (เช่น คาบ 2) ส่งมาเป็น JSON — แสดงเป็นตาราง
   const sheet = parseSheet(sub.content.text)
@@ -157,31 +170,22 @@ function GradeCard({ sub, onSaved }: { sub: Submission; onSaved: () => void }) {
           <span className="rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-900">↩ ส่งคืนแล้ว {formatDateTime(sub.returned_at)} · รอนักเรียนแก้</span>
         )}
       </header>
-      <div className="whitespace-pre-wrap rounded-xl bg-dq-50 p-3">
-        {sheet ? <TableWorksheetView sheet={sheet} /> : sub.content.text || <span className="text-slate-400">(ไม่มีข้อความ)</span>}
-      </div>
-
-      {(sub.rubric || sub.sample) && (
-        <div>
-          <button type="button" className="text-sm text-dq-700 underline-offset-2 hover:underline" onClick={() => setShowKey((v) => !v)} aria-expanded={showKey}>
-            {showKey ? 'ซ่อนเกณฑ์และคำตอบตัวอย่าง' : 'ดูเกณฑ์และคำตอบตัวอย่าง'}
-          </button>
-          {showKey && (
-            <div className="mt-2 grid gap-3 rounded-xl bg-amber-50 p-3 text-sm md:grid-cols-2">
-              {sub.rubric && (
-                <ul className="space-y-1">
-                  {sub.rubric.map((r, i) => (
-                    <li key={i}>
-                      • {r.criterion} <span className="font-display">({r.points})</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {sub.sample && <p className="whitespace-pre-wrap text-slate-700">{sub.sample}</p>}
-            </div>
-          )}
+      {/* งานนักเรียน (ซ้าย) เทียบกับเฉลย (ขวา) ก่อนให้คะแนน */}
+      <div className="grid gap-3 xl:grid-cols-2">
+        <div className="min-w-0">
+          <p className="mb-1 text-xs font-semibold text-slate-500">งานของนักเรียน</p>
+          <div className="whitespace-pre-wrap rounded-xl bg-dq-50 p-3">
+            {sheet ? <TableWorksheetView sheet={sheet} /> : sub.content.text || <span className="text-slate-400">(ไม่มีข้อความ)</span>}
+          </div>
         </div>
-      )}
+        <div className="min-w-0">
+          <AnswerKeyPanel
+            rubric={sub.rubric}
+            sampleText={sub.sample}
+            note={[keyItem?.explanation, keyItem?.teacher_notes].filter(Boolean).join(' · ') || null}
+          />
+        </div>
+      </div>
 
       <div className="space-y-2">
         <ScoreQuickPicks max={max} value={score} disabled={busy} onPick={(v) => setScore(String(v))} />

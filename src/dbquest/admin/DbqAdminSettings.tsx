@@ -41,7 +41,7 @@ function SettingsForm({ initial }: { initial: DbqSettings }) {
 
   return (
     <div className="max-w-2xl space-y-4">
-      <PageHeader title="ตั้งค่า DB Quest" />
+      <PageHeader title="ตั้งค่า ม.5" />
       <p className="text-sm text-slate-600">
         ชื่อโรงเรียน ความยาวรหัสนักเรียน การล็อกอุปกรณ์ และรหัสครู ใช้ร่วมกันทั้งเว็บ ตั้งได้ที่{' '}
         <Link to="/admin/settings" className="font-semibold text-action-strong hover:underline">

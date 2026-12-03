@@ -6,12 +6,13 @@ import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import type { StudentRow, SubmissionRow } from '@/lib/database.types'
 import { isLate } from '@/lib/scoring'
 import { useAsync } from '@/lib/useAsync'
-import { parseRubric } from '@/features/assignments/assignmentModel'
+import { parseRubric, parseTableConfig } from '@/features/assignments/assignmentModel'
+import { AnswerKeyPanel } from '@/components/AnswerKeyPanel'
 import { signedUrls } from '@/features/assignments/assignmentsApi'
 import { fullName } from '@/features/assignments/gradebookData'
 import { SubmissionView } from '@/features/assignments/SubmissionView'
 import { Markdown } from '@/features/lessons/Markdown'
-import { fetchGradingData, gradeSubmission, setScore, type GradingData } from './adminAssignmentsApi'
+import { fetchAssignmentKey, fetchGradingData, gradeSubmission, setScore, type GradingData } from './adminAssignmentsApi'
 
 type Filter = 'pending' | 'returned' | 'all'
 
@@ -51,10 +52,11 @@ function Grader({ data }: { data: GradingData }) {
     showParam === 'pending' || showParam === 'returned' || showParam === 'all' ? showParam : assignment.type === 'score_only' ? 'all' : 'pending',
   )
   const subByStudent = useMemo(() => new Map(subs.map((s) => [s.student_id, s])), [subs])
+  // เฉลยของงานนี้ (โหลดครั้งเดียว ใช้กับทุกคน)
+  const key = useAsync(() => fetchAssignmentKey(assignment.title), [assignment.title])
 
   const students = data.students.filter((s) => !roomId || s.classroom_id === roomId)
-  const visible =
-    filter === 'all' ? students : students.filter((s) => subByStudent.get(s.id)?.status === (filter === 'pending' ? 'submitted' : 'returned'))
+  const visible = filter === 'all' ? students : students.filter((s) => subByStudent.get(s.id)?.status === (filter === 'pending' ? 'submitted' : 'returned'))
   const [selectedId, setSelectedId] = useState<string | null>(visible[0]?.id ?? null)
   const selected = students.find((s) => s.id === selectedId) ?? visible[0] ?? null
 
@@ -110,11 +112,19 @@ function Grader({ data }: { data: GradingData }) {
             คะแนนเต็ม {Number(assignment.max_score)} · รอตรวจ {pendingCount} · ตรวจแล้ว {gradedCount}/{students.length}
           </p>
           <div className="mt-1.5 h-2 w-64 max-w-full overflow-hidden rounded-full bg-brand-50">
-            <div className="h-full rounded-full bg-gradient-to-r from-mint-400 to-mint-500 transition-[width]" style={{ width: `${students.length ? (gradedCount / students.length) * 100 : 0}%` }} />
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-mint-400 to-mint-500 transition-[width]"
+              style={{ width: `${students.length ? (gradedCount / students.length) * 100 : 0}%` }}
+            />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 text-sm" value={roomId} onChange={(e) => setRoomId(e.target.value)} aria-label="ห้องเรียน">
+          <select
+            className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 text-sm"
+            value={roomId}
+            onChange={(e) => setRoomId(e.target.value)}
+            aria-label="ห้องเรียน"
+          >
             {classrooms.map((c) => {
               const n = roomPending(c.id)
               return (
@@ -125,7 +135,12 @@ function Grader({ data }: { data: GradingData }) {
             })}
             <option value="">ทุกห้อง</option>
           </select>
-          <select className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 text-sm" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="ตัวกรอง">
+          <select
+            className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 text-sm"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as Filter)}
+            aria-label="ตัวกรอง"
+          >
             <option value="pending">เฉพาะรอตรวจ</option>
             <option value="returned">ส่งคืนแล้ว (รอนักเรียนแก้)</option>
             <option value="all">ทุกคน</option>
@@ -171,6 +186,7 @@ function Grader({ data }: { data: GradingData }) {
             submission={subByStudent.get(selected.id) ?? null}
             onSaved={(patch) => onSaved(selected.id, patch)}
             onNext={goNext}
+            answerKey={key.status === 'success' ? key.data : null}
           />
         ) : (
           <EmptyBlock>เลือกนักเรียนทางซ้ายเพื่อเริ่มตรวจ</EmptyBlock>
@@ -186,14 +202,17 @@ function GradePanel({
   submission,
   onSaved,
   onNext,
+  answerKey,
 }: {
   data: GradingData
+  answerKey: Awaited<ReturnType<typeof fetchAssignmentKey>>
   student: StudentRow
   submission: SubmissionRow | null
   onSaved: (patch: Partial<SubmissionRow>) => void
   onNext: () => void
 }) {
   const { assignment } = data
+  const config = parseTableConfig(assignment.config)
   const max = Number(assignment.max_score)
   const rubric = parseRubric(assignment.rubric)
   const [rubricPoints, setRubricPoints] = useState<number[]>(() => rubric.map(() => 0))
@@ -274,21 +293,68 @@ function GradePanel({
         </Button>
       </div>
 
-      {assignment.type !== 'score_only' &&
-        (submission && submission.status !== 'draft' ? (
-          <SubmissionView assignment={assignment} submission={submission} fileUrls={urls} />
-        ) : (
-          <p className="rounded-2xl bg-slate-50 p-4 text-slate-500">
-            {submission?.status === 'draft' ? 'นักเรียนบันทึกร่างไว้ แต่ยังไม่กดส่ง' : 'ยังไม่ส่งงานในเว็บ (กรอกคะแนนได้ถ้าส่งเป็นกระดาษ)'}
-          </p>
-        ))}
+      {/* งานนักเรียน (ซ้าย) เทียบกับเฉลย (ขวา) ก่อนให้คะแนน */}
+      <div className={`grid gap-4 ${assignment.type !== 'score_only' ? 'xl:grid-cols-2' : ''}`}>
+        {assignment.type !== 'score_only' && (
+          <div className="flex min-w-0 flex-col gap-3">
+            <p className="text-xs font-semibold text-slate-500">งานของนักเรียน</p>
+            {submission && submission.status !== 'draft' ? (
+              <SubmissionView assignment={assignment} submission={submission} fileUrls={urls} />
+            ) : (
+              <p className="rounded-2xl bg-slate-50 p-4 text-slate-500">
+                {submission?.status === 'draft' ? 'นักเรียนบันทึกร่างไว้ แต่ยังไม่กดส่ง' : 'ยังไม่ส่งงานในเว็บ (กรอกคะแนนได้ถ้าส่งเป็นกระดาษ)'}
+              </p>
+            )}
 
-      {assignment.instructions_md && assignment.type !== 'score_only' && (
-        <details className="rounded-2xl bg-brand-50 p-3 text-sm">
-          <summary className="cursor-pointer font-display text-brand-700">คำชี้แจงงาน</summary>
-          <Markdown text={assignment.instructions_md} />
-        </details>
-      )}
+            {assignment.instructions_md && (
+              <details className="rounded-2xl bg-brand-50 p-3 text-sm">
+                <summary className="cursor-pointer font-display text-brand-700">คำชี้แจงงาน</summary>
+                <Markdown text={assignment.instructions_md} />
+              </details>
+            )}
+          </div>
+        )}
+        <div className="min-w-0 xl:sticky xl:top-4 xl:self-start">
+          <AnswerKeyPanel
+            rubric={rubric}
+            sampleText={answerKey?.sample}
+            sampleRows={answerKey?.sample_rows}
+            columns={assignment.type === 'table' ? config.columns : undefined}
+            lookFor={answerKey?.look_for}
+            extra={
+              config.example?.rows.length ? (
+                <details className="rounded-xl bg-white/70 px-3 py-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-amber-800">
+                    ตัวอย่างที่นักเรียนเห็นในใบงาน{config.example.topic ? ` (${config.example.topic})` : ''}
+                  </summary>
+                  <table className="mt-2 w-full text-left text-[13px]">
+                    <thead className="text-amber-900">
+                      <tr>
+                        {config.columns.map((c) => (
+                          <th key={c} className="px-2 py-1 font-medium">
+                            {c}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {config.example.rows.map((row, i) => (
+                        <tr key={i} className="border-t border-amber-100 align-top">
+                          {row.map((cell, j) => (
+                            <td key={j} className="px-2 py-1 text-slate-700">
+                              {cell}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              ) : null
+            }
+          />
+        </div>
+      </div>
 
       <div className="grid gap-4 rounded-2xl bg-brand-50 p-4 sm:grid-cols-2">
         {rubric.length > 0 && (

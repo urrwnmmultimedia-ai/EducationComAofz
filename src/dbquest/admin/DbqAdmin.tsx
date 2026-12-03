@@ -20,7 +20,7 @@ const NAV: NavItem[] = [
 
 // หน้าครูของ DB Quest — ใช้รหัสครูเดียวกับเว็บ ม.3 สลับวิชาได้จากแถบด้านซ้าย
 export function DbqAdminLayout() {
-  return <AdminShell course="db" nav={NAV} previewTo="/db/map" title="DB Quest – หน้าครู" />
+  return <AdminShell course="db" nav={NAV} previewTo="/db/map" title="หน้าครู ม.5 · TechQuest" />
 }
 
 // จัดการรายชื่อ/ห้องของ DB Quest (ใช้หน้าเดียวกับ ม.3 แต่เห็นเฉพาะห้อง ม.5)

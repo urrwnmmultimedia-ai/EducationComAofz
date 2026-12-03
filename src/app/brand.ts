@@ -11,5 +11,5 @@ export type CourseKey = 'm3' | 'db'
 
 export const COURSES: Record<CourseKey, { name: string; subject: string }> = {
   m3: { name: 'ห้องเรียนเทคโนโลยี ม.3', subject: 'การออกแบบและเทคโนโลยี' },
-  db: { name: 'DB Quest', subject: 'ฐานข้อมูล ม.5' },
+  db: { name: 'ห้องเรียนฐานข้อมูล ม.5', subject: 'ระบบฐานข้อมูล' },
 }

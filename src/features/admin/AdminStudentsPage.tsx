@@ -53,7 +53,7 @@ export function AdminStudentsPage({ course = M3 }: { course?: CourseKey }) {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl text-ink">{course === M3 ? 'นักเรียน ม.3' : 'รายชื่อนักเรียน DB Quest'}</h1>
+          <h1 className="text-2xl text-ink">{course === M3 ? 'นักเรียน ม.3' : 'นักเรียน ม.5'}</h1>
           <p className="text-sm text-slate-500">ทั้งหมด {students.length} คน · ใช้งานอยู่ {students.filter((s) => s.is_active).length} คน</p>
         </div>
         <div className="flex flex-wrap gap-2">

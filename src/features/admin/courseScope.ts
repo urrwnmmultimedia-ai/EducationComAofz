@@ -7,7 +7,7 @@ export const M3: CourseKey = 'design_m3'
 export const DBQ: CourseKey = 'dbquest_m5'
 
 export const COURSE_GRADE: Record<CourseKey, number> = { design_m3: 3, dbquest_m5: 5 }
-export const COURSE_LABEL: Record<CourseKey, string> = { design_m3: 'ม.3', dbquest_m5: 'DB Quest ม.5' }
+export const COURSE_LABEL: Record<CourseKey, string> = { design_m3: 'ม.3', dbquest_m5: 'ม.5' }
 
 // เรียงห้องตาม sort_order แล้วตามเลขห้องแบบตัวเลข (ม.3/6, 7, … 10, 11, 12 ไม่ใช่ 10, 11, 12, 6)
 const roomName = new Intl.Collator('th', { numeric: true })

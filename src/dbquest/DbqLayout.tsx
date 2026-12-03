@@ -25,7 +25,7 @@ export function DbqLayout() {
 
   useEffect(() => {
     const prev = document.title
-    document.title = 'DB Quest · TechQuest'
+    document.title = 'ม.5 · TechQuest'
     return () => {
       document.title = prev
     }
@@ -44,7 +44,7 @@ export function DbqLayout() {
         <PreviewBanner>
           โหมดดูตัวอย่างของครู{' '}
           <Link to="/db/admin" className="font-semibold underline">
-            กลับหน้าครู DB Quest
+            กลับหน้าครู ม.5
           </Link>
         </PreviewBanner>
       )}

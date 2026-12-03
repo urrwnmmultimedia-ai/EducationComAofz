@@ -132,3 +132,23 @@ export async function fetchGradebookSource(): Promise<GradebookSource> {
     games,
   }
 }
+
+// เฉลยใบงาน ม.3 (ตาราง assignment_keys · อ่านได้เฉพาะครู) — ยังไม่รันอัปเดต 031 = ไม่มีเฉลย (ไม่ error)
+export interface AssignmentKey {
+  sample: string | null
+  sample_rows: string[][] | null
+  look_for: string[]
+}
+
+export async function fetchAssignmentKey(title: string): Promise<AssignmentKey | null> {
+  const { data, error } = await (supabase as unknown as import('@supabase/supabase-js').SupabaseClient)
+    .from('assignment_keys')
+    .select('sample, sample_rows, look_for')
+    .eq('title', title)
+    .maybeSingle()
+  if (error || !data) return null
+  const d = data as { sample: string | null; sample_rows: unknown; look_for: unknown }
+  const rows = Array.isArray(d.sample_rows) ? d.sample_rows.filter(Array.isArray).map((r: unknown[]) => r.map(String)) : null
+  const look = Array.isArray(d.look_for) ? d.look_for.map(String) : []
+  return { sample: d.sample, sample_rows: rows, look_for: look }
+}

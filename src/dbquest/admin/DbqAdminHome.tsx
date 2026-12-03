@@ -67,7 +67,7 @@ export function DbqAdminHome() {
     <div className="flex flex-col gap-5">
       <DashHero
         tone="dq"
-        title="สวัสดีครับครู · ภาพรวม DB Quest ม.5"
+        title="สวัสดีครับครู · ภาพรวม ม.5"
         subtitle={`${o.classrooms.length} ห้อง · นักเรียน ${students} คน · เรียนถึงคาบ ${reachedMax || '–'} จาก ${o.sessions.length} คาบ`}
         actions={[
           { to: '/db/admin/unlock', label: 'ปลดล็อกคาบ', icon: Unlock },
@@ -95,7 +95,7 @@ export function DbqAdminHome() {
 
       {rooms.length === 0 ? (
         <Panel title="รายห้อง">
-          <p className="text-slate-500">ยังไม่มีห้อง DB Quest — เพิ่มห้องที่เมนู "ห้องเรียน"</p>
+          <p className="text-slate-500">ยังไม่มีห้อง ม.5 — เพิ่มห้องที่เมนู "ห้องเรียน"</p>
         </Panel>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">

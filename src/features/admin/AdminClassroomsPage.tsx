@@ -34,7 +34,7 @@ export function AdminClassroomsPage({ course = M3 }: { course?: CourseKey }) {
         <p className="text-sm text-slate-500">
           {course === M3
             ? 'เพิ่ม/แก้ชื่อห้องของวิชา ม.3 แล้วไปเปิด-ปิดคาบรายห้องที่หน้า "บทเรียน / คาบเรียน"'
-            : 'เพิ่ม/แก้ชื่อห้องของ DB Quest ม.5 แล้วไปเปิด-ปิดคาบรายห้องที่หน้า "ปลดล็อกคาบ"'}
+            : 'เพิ่ม/แก้ชื่อห้องของ ม.5 แล้วไปเปิด-ปิดคาบรายห้องที่หน้า "ปลดล็อกคาบ"'}
         </p>
       </div>
       {state.status === 'loading' && <LoadingBlock />}

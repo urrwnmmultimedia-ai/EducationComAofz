@@ -34,7 +34,7 @@ export function DbqAdminUnlock() {
         นักเรียนเข้าได้เฉพาะคาบที่ครูเปิดให้ห้องตรงนี้ คาบที่ล็อกไว้ นักเรียนเปิดไม่ได้แม้ทำคาบก่อนหน้าครบแล้ว
       </p>
       {error && <p className="text-rose-600">{error}</p>}
-      {rooms.data.length === 0 && <p className={`${panel} text-slate-500`}>ยังไม่มีห้อง DB Quest</p>}
+      {rooms.data.length === 0 && <p className={`${panel} text-slate-500`}>ยังไม่มีห้อง ม.5</p>}
       {rooms.data.map((r) => (
         <section key={r.classroom_id} className={panel}>
           <h2 className="mb-3 text-lg text-dq-900">

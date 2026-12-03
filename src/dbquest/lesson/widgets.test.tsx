@@ -9,6 +9,7 @@ import { QuizRunner } from './QuizRunner'
 import { QuizExam } from './QuizExam'
 import { emptySheet, loadSheet, missingParts, pageMissing, serializeSheet, sheetPages } from './tableSheetModel'
 import { WorksheetWizard } from './WorksheetWizard'
+import { guessText, MODEL_CHOICES, ModelSortWarmup, NET_LINKS, NET_PLAYLISTS, NET_SONGS, STAGES, TABLE_ROWS, TREE_ALBUMS } from './warmupModels'
 import { INSERT_KEYS, insertStory, LAB_START, MODELS_RECAP, NW_STEPS, RL_STEPS, SEARCH_KEYS, SEARCH_TREE, SK_STEPS, TP_STEPS } from './treeWidgets'
 import { byteChar, byteCount, byteValue, DBMS_RECAP, DBQ_WIDGETS, DM_STEPS, drillStars, FD_STEPS, GUARD_CASES, HZ_LEVELS, pkProblems, RecapBoard, runQuery, searchSteps } from './widgets'
 
@@ -340,7 +341,7 @@ const s05 = sessionContentSchema.parse(
 describe('คาบ 5 DB Quest โมเดลแบบตาราง ต้นไม้ และเครือข่าย', () => {
   it('เป็นคาบแบบใหม่: ช่องไกด์ครบ ทุกการ์ดมีภารกิจ ไอคอน และสื่อ', () => {
     expect(s05.intro?.guide?.length).toBeGreaterThanOrEqual(2)
-    expect(s05.warmupGuide?.length).toBe(s05.warmup.length)
+    expect(s05.warmupGuide?.length ?? 0).toBe(s05.warmup.length)
     for (const c of s05.cards) {
       expect(c.goal, c.id).toBeTruthy()
       expect(c.icon, c.id).toBeTruthy()
@@ -384,7 +385,8 @@ describe('คาบ 5 DB Quest โมเดลแบบตาราง ต้น
     expect(SK_STEPS).toHaveLength(3)
     expect(s05.cards).toHaveLength(5)
     expect(s05.practice).toHaveLength(5)
-    expect(s05.warmup).toHaveLength(3)
+    expect(s05.warmupActivity).toBe('model-sort')
+    expect(s05.warmup).toHaveLength(0)
     expect(insertStory(INSERT_KEYS, 0)).toContain('ราก')
     expect(insertStory(INSERT_KEYS, 4)).toContain('40 < 50')
     // คีย์ในสื่อและห้องทดลองต่างจากต้นไม้ในคำถามเช็กการ์ด 3 (45, 25, 70, 15, 35 แล้วใส่ 30)
@@ -414,6 +416,30 @@ describe('คาบ 5 DB Quest โมเดลแบบตาราง ต้น
     const html = renderToString(<WorksheetWizard sheet={empty} cfg={cfg} disabled={false} onChange={() => {}} submit={null} />).replace(/<!-- -->/g, '')
     expect(html).toContain('หน้า 1/7')
     expect(html).toContain('ต้นไม้ทวิภาค')
+  })
+})
+
+describe('เปิดคาบ 5: กิจกรรมจัดข้อมูลลง 3 โมเดล (ไม่ใช่ถามตอบ)', () => {
+  it('เริ่มที่ด่านตาราง แสดงทีละด่าน ไม่มีช่องพิมพ์ตอบ', () => {
+    const html = renderToString(<ModelSortWarmup question={s05.intro!.bigQuestion} footer={() => null} />).replace(/<!-- -->/g, '')
+    expect(html).toContain('ด่าน 1: จัดลงตาราง')
+    expect(html).not.toContain('ด่าน 2: จัดเป็นต้นไม้')
+    expect(html).not.toContain('<textarea')
+    for (const s of STAGES) expect(html).toContain(s.title)
+  })
+  it('ข้อมูลในโน้ตตรงกับช่องที่ต้องวาง และคำถามสุดท้ายเลือกได้ 3 โมเดล', () => {
+    expect(TABLE_ROWS).toHaveLength(3)
+    expect(TREE_ALBUMS.flatMap((a) => a.songs)).toHaveLength(4)
+    // เครือข่ายต้องเป็นหลายต่อหลายจริง: มีเพลงที่อยู่ ≥2 เพลย์ลิสต์ และเพลย์ลิสต์ที่มี ≥2 เพลง
+    const bySong = NET_SONGS.map((_, i) => NET_LINKS.filter(([, s]) => s === i).length)
+    const byList = NET_PLAYLISTS.map((_, i) => NET_LINKS.filter(([p]) => p === i).length)
+    expect(Math.max(...bySong)).toBeGreaterThanOrEqual(2)
+    expect(Math.max(...byList)).toBeGreaterThanOrEqual(2)
+    expect(bySong.every((n) => n >= 1)).toBe(true)
+    expect(MODEL_CHOICES).toHaveLength(3)
+    expect(guessText(2, 1)).toContain('แบบเครือข่าย')
+    expect(s05.intro!.bigQuestion).toContain('ฝนตก')
+    expect(s05.intro!.recap).toContain('เครือข่าย')
   })
 })
 

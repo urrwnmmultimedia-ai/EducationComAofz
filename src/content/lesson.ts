@@ -115,6 +115,9 @@ export const sessionContentSchema = z.object({
     })
     .optional(),
   warmup: z.array(z.string()).max(3),
+  // เปิดคาบด้วยกิจกรรมลงมือทำแทนการพิมพ์ตอบ (ข้อเลือกสุดท้ายของกิจกรรมเป็นคำตอบก่อนเรียน)
+  //   model-sort = จัดข้อมูลเพลงลง 3 โมเดล ตาราง ต้นไม้ เครือข่าย (คาบ 5 ม.5)
+  warmupActivity: z.enum(['model-sort']).optional(),
   // ช่องไกด์ของคำถามชวนคิดแต่ละข้อ (ตรงลำดับกับ warmup)
   warmupGuide: z.array(z.array(guideSlotSchema).max(4)).max(3).optional(),
   cards: z

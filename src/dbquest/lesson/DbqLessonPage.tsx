@@ -37,6 +37,7 @@ import { TableWorksheetEditor } from './TableWorksheet'
 import { WorksheetWizard } from './WorksheetWizard'
 import { loadSheet, missingParts, serializeSheet } from './tableSheetModel'
 import { composeGuide, FREE_SLOT, savedSlots } from './warmupGuide'
+import { guessText, ModelSortWarmup } from './warmupModels'
 
 const STEP_TITLE = Object.fromEntries(course.steps.map((s) => [s.id, s.title])) as Record<StepKey, string>
 const STEP_ICON: Record<StepKey, LucideIcon> = {
@@ -321,7 +322,58 @@ function Intro({ intro }: { intro: NonNullable<SessionContent['intro']> }) {
 type WarmupProps = StepProps & { guess: string; onGuess: (g: string) => void; saved?: unknown }
 
 function WarmupStep(props: WarmupProps) {
+  if (props.content.warmupActivity === 'model-sort' && props.content.intro) return <ActivityWarmup {...props} />
   return props.content.intro?.guide?.length ? <GuidedWarmup {...props} /> : <PlainWarmup {...props} />
+}
+
+// เปิดคาบด้วยกิจกรรม: ลงมือจัดข้อมูลแทนการพิมพ์ตอบ ข้อเลือกสุดท้าย = คำตอบก่อนเรียน (ท้ายคาบกลับมาเทียบ)
+function ActivityWarmup({ content, busy, done, finish, onGuess }: WarmupProps) {
+  const intro = content.intro!
+  const onSave = (choice: number, misses: number) => {
+    const guess = guessText(choice, misses)
+    onGuess(guess)
+    void finish('warmup', { guess, answers: [guess], activity: { kind: 'model-sort', choice, misses } })
+  }
+  return (
+    <section className="space-y-5">
+      <StepHeader step="warmup">ลองลงมือจัดข้อมูลเพลงชุดเดียวกันเป็น 3 แบบ ไม่มีถูกผิด วางผิดก็ลองใหม่ได้</StepHeader>
+      <div className="relative overflow-hidden rounded-[1.5rem] bg-db-600 p-5 pr-24 text-white sm:p-6 sm:pr-32">
+        <NongData mood="think" className="pointer-events-none absolute -bottom-3 -right-3 size-28 drop-shadow-lg sm:size-32" />
+        <p className="text-sm font-semibold text-db-100">ภารกิจเปิดคาบ</p>
+        <p className="mt-1 text-xl font-semibold leading-snug sm:text-2xl">🎧 จัดคลังเพลงของฉัน 3 แบบ: ตาราง → ต้นไม้ → เครือข่าย</p>
+      </div>
+      <ModelSortWarmup
+        question={intro.bigQuestion}
+        footer={({ choice, misses, stage }) =>
+          stage === 3 && (
+            <div className="tq-raised flex flex-wrap items-center gap-3 p-4">
+              <p className="min-w-0 flex-1">
+                {choice === null ? 'แตะเลือก 1 แบบก่อน แล้วไปเรียนกัน' : <span className="font-semibold text-mint-500 dark:text-emerald-300">พร้อมเรียนแล้ว!</span>}
+              </p>
+              {done && <DoneNote />}
+              <button type="button" className={primaryBtn} disabled={busy || choice === null} onClick={() => choice !== null && onSave(choice, misses)}>
+                {done ? 'บันทึกอีกครั้ง' : 'ไปเรียนกันเลย'}
+              </button>
+            </div>
+          )
+        }
+      />
+      {intro.goals && (
+        <div className="rounded-[1.25rem] bg-surface/70 p-4 dark:bg-dq-950">
+          <p className="mb-2 flex items-center gap-1.5 font-semibold text-ink dark:text-white">
+            <Target className="size-5 text-action" aria-hidden /> จบคาบนี้ เราจะ…
+          </p>
+          <ol className="list-decimal space-y-1 pl-6">
+            {intro.goals.map((g) => (
+              <li key={g} className="leading-relaxed">
+                {g}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
+  )
 }
 
 // กล่องคำถาม 1 ข้อ: ป้ายบอกว่าต้องเขียนอะไร + ประโยคตัวอย่างในช่อง

@@ -75,73 +75,76 @@ function WorkCellView({ cell, max }: { cell: GradebookRow['work'][string] | unde
 }
 
 function GradebookTable({ gb }: { gb: Gradebook }) {
+  // หมวดที่น้ำหนัก 0 ไม่นับเกรด ไม่ต้องแสดง (เช่น เข้าเรียน หลังย้ายน้ำหนักไปกิจกรรมในคาบ)
+  const shownCats = CATEGORIES.filter((c) => Number(gb.weights[c] ?? 0) > 0)
   if (gb.rows.length === 0) return <p className={`${panel} text-slate-500`}>ยังไม่มีนักเรียน</p>
   return (
-    <div className={`${panel} overflow-x-auto p-0`}>
-      <table className="w-full min-w-max text-left text-sm">
+    <div className={`${panel} overflow-hidden p-0`}>
+      {/* table-fixed: ทุกคอลัมน์แบ่งความกว้างพอดีกรอบ ไม่ต้องเลื่อน */}
+      <table className="w-full table-fixed text-left text-xs sm:text-sm">
         <thead className="bg-dq-50 text-slate-600">
           <tr>
-            <th className="sticky left-0 bg-dq-50 px-3 py-2">นักเรียน</th>
+            <th className="w-28 bg-dq-50 px-2 py-2 sm:w-40">นักเรียน</th>
             {gb.assignments.map((a) => (
-              <th key={a.id} className="px-2 py-2 text-center font-normal" title={a.title}>
+              <th key={a.id} className="px-0.5 py-2 text-center font-normal" title={a.title}>
                 คาบ {a.session_no}
                 <span className="block text-xs text-slate-400">เต็ม {a.max_score}</span>
               </th>
             ))}
             {gb.quizzes.map((q) => (
-              <th key={`q${q.session_no}`} className="px-2 py-2 text-center font-normal" title={`สอบท้ายคาบ ${q.session_no}`}>
-                📝 สอบคาบ {q.session_no}
+              <th key={`q${q.session_no}`} className="px-0.5 py-2 text-center font-normal" title={`สอบท้ายคาบ ${q.session_no}`}>
+                📝 สอบ {q.session_no}
                 <span className="block text-xs text-slate-400">เต็ม {q.max_score}</span>
               </th>
             ))}
-            {CATEGORIES.map((c) => (
-              <th key={c} className="border-l border-dq-100 px-2 py-2 text-center font-normal">
+            {shownCats.map((c) => (
+              <th key={c} className="border-l border-dq-100 px-0.5 py-2 text-center font-normal">
                 {CATEGORY_LABEL[c]}
                 <span className="block text-xs text-slate-400">{gb.weights[c] ?? 0}</span>
               </th>
             ))}
-            <th className="border-l border-dq-100 px-3 py-2 text-center">รวม</th>
-            <th className="px-3 py-2 text-center">เกรด</th>
+            <th className="border-l border-dq-100 px-0.5 py-2 text-center">รวม</th>
+            <th className="px-0.5 py-2 text-center">เกรด</th>
           </tr>
         </thead>
         <tbody>
           {gb.rows.map((r) => (
             <tr key={r.id} className="border-t border-dq-50">
-              <td className="sticky left-0 bg-white px-3 py-2">
+              <td className="bg-white px-2 py-2">
                 <Link to={`/db/admin/students/${r.id}`} className="text-dq-700 hover:underline">
                   {r.number ?? '-'}. {displayName(r)}
                 </Link>
                 <span className="block text-xs text-slate-400">{r.classroom_name}</span>
               </td>
               {gb.assignments.map((a) => (
-                <td key={a.id} className="px-2 text-center">
+                <td key={a.id} className="px-0.5 text-center">
                   <WorkCellView cell={r.work[a.id]} max={a.max_score} />
                 </td>
               ))}
               {gb.quizzes.map((q) => {
                 const res = r.quiz[String(q.session_no)]
                 return (
-                  <td key={`q${q.session_no}`} className="px-2 text-center">
-                    {res ? <span className="font-display text-dq-900">{res.score}</span> : <span className="text-slate-300">ยังไม่สอบ</span>}
+                  <td key={`q${q.session_no}`} className="px-0.5 text-center">
+                    {res ? <span className="font-display text-dq-900">{res.score}</span> : <span className="text-slate-300" title="ยังไม่สอบ">–</span>}
                   </td>
                 )
               })}
-              {CATEGORIES.map((c) => {
+              {shownCats.map((c) => {
                 const s = r.scores.categories[c]
                 return (
-                  <td key={c} className="border-l border-dq-50 px-2 text-center">
+                  <td key={c} className="border-l border-dq-50 px-0.5 text-center">
                     {s?.points == null ? <span className="text-slate-300">–</span> : s.points}
                   </td>
                 )
               })}
-              <td className="border-l border-dq-50 px-3 text-center font-display text-dq-900">{r.scores.total}</td>
-              <td className="px-3 text-center font-display">{gradeOf(r.scores)}</td>
+              <td className="border-l border-dq-50 px-0.5 text-center font-display text-dq-900">{r.scores.total}</td>
+              <td className="px-0.5 text-center font-display">{gradeOf(r.scores)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="px-3 py-2 text-xs text-slate-500">
-        ใบงานและเกมแบ่งคะแนนเป็นรายคาบ (17 คาบเนื้อหา คาบละส่วนเท่ากัน) · ยังไม่ส่ง/ยังไม่เล่นคิดเป็น 0 · เกมใช้คะแนนดีที่สุด · หมวดที่ยังไม่กรอก ("–") ยังไม่นับ
+        ใบงาน เกม และกิจกรรมในคาบ (อุ่นเครื่อง/บทเรียน/ฝึก/ปิดคาบ ที่ทำครบ) แบ่งคะแนนเป็นรายคาบ (17 คาบเนื้อหา คาบละส่วนเท่ากัน) · ยังไม่ส่ง/ยังไม่เล่นคิดเป็น 0 · เกมใช้คะแนนดีที่สุด · หมวดที่ยังไม่กรอก ("–") ยังไม่นับ
       </p>
     </div>
   )

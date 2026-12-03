@@ -123,32 +123,34 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
       {students.length === 0 ? (
         <EmptyBlock>ห้องนี้ยังไม่มีนักเรียน</EmptyBlock>
       ) : (
-        <div className="max-h-[75vh] overflow-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
-          <table className="border-separate border-spacing-0 text-sm">
+        <div className="max-h-[75vh] overflow-y-auto overflow-x-hidden rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
+          {/* table-fixed + หัวคอลัมน์ตะแคง: ทุกงานแบ่งความกว้างพอดีกรอบ ไม่ต้องเลื่อนแนวนอน (ชื่องานเต็มอยู่ใน tooltip) */}
+          <table className="w-full table-fixed border-separate border-spacing-0 text-xs sm:text-sm">
             <thead className="sticky top-0 z-20 bg-brand-50">
               <tr>
-                <th className="sticky left-0 z-30 min-w-52 bg-brand-50 px-3 py-2 text-left font-medium">นักเรียน</th>
+                <th className="w-32 bg-brand-50 px-2 py-2 text-left align-bottom font-medium sm:w-44">นักเรียน</th>
                 {assignments.map((a) => (
-                  <th key={a.id} className="min-w-20 max-w-28 px-2 py-2 text-center align-bottom text-xs font-medium" title={a.title}>
-                    <span className="block text-[10px] text-brand-500">{CATEGORY_LABELS[a.category]}</span>
-                    <span className="line-clamp-2">{a.title}</span>
-                    <span className="text-slate-400">/{Number(a.max_score)}</span>
+                  <th key={a.id} className="px-0 py-2 align-bottom text-xs font-medium" title={`${CATEGORY_LABELS[a.category]} · ${a.title} (เต็ม ${Number(a.max_score)})`}>
+                    <span className="mx-auto block max-h-36 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180 text-left leading-tight">
+                      {a.title}
+                    </span>
+                    <span className="mt-1 block text-center text-[10px] text-slate-400">/{Number(a.max_score)}</span>
                   </th>
                 ))}
                 {rows[0]?.score.categories.map((c) => (
-                  <th key={c.category} className="min-w-20 bg-brand-100 px-2 py-2 text-center text-xs font-medium">
-                    {CATEGORY_LABELS[c.category]}
-                    <span className="block text-slate-500">/{c.weight}</span>
+                  <th key={c.category} className="bg-brand-100 px-0 py-2 align-bottom text-xs font-medium" title={CATEGORY_LABELS[c.category]}>
+                    <span className="mx-auto block max-h-36 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180 text-left leading-tight">{CATEGORY_LABELS[c.category]}</span>
+                    <span className="mt-1 block text-center text-[10px] text-slate-500">/{c.weight}</span>
                   </th>
                 ))}
-                <th className="min-w-16 bg-brand-100 px-2 py-2 text-center font-medium">รวม</th>
-                <th className="min-w-14 bg-brand-100 px-2 py-2 text-center font-medium">เกรด</th>
+                <th className="w-10 bg-brand-100 px-0 py-2 text-center align-bottom font-medium sm:w-14">รวม</th>
+                <th className="w-10 bg-brand-100 px-0 py-2 text-center align-bottom font-medium sm:w-12">เกรด</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(({ student, score }) => (
                 <tr key={student.id}>
-                  <td className="sticky left-0 z-10 border-t border-brand-50 bg-white px-3 py-1.5">
+                  <td className="border-t border-brand-50 bg-white px-2 py-1.5">
                     <span className="text-slate-400">{student.number ?? '-'}.</span> {fullName(student)}
                   </td>
                   {assignments.map((a) => {
@@ -157,14 +159,14 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
                     const value = s?.status === 'graded' && s.score != null ? String(Number(s.score)) : ''
                     const st = cells[key]
                     return (
-                      <td key={a.id} className="border-t border-brand-50 px-1 py-1 text-center">
+                      <td key={a.id} className="border-t border-brand-50 px-0 py-1 text-center">
                         <input
                           key={value}
                           defaultValue={value}
                           inputMode="decimal"
                           aria-label={`${fullName(student)} ${a.title}`}
                           placeholder={s?.status === 'submitted' ? 'รอ' : ''}
-                          className={`w-16 rounded-lg border-2 px-1 py-1 text-center outline-none ${
+                          className={`w-full min-w-0 rounded-lg border-2 px-0 py-1 text-center outline-none ${
                             st === 'error' ? 'border-rose-400 bg-rose-50' : st === 'saving' ? 'border-sky-300' : 'border-transparent hover:border-brand-100 focus:border-brand-500'
                           } ${s?.status === 'submitted' ? 'bg-sky-50 placeholder:text-sky-600' : ''}`}
                           onBlur={(e) => void saveCell(student, a, e.target.value)}
@@ -176,12 +178,12 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
                     )
                   })}
                   {score.categories.map((c) => (
-                    <td key={c.category} className="border-t border-brand-50 bg-brand-50/50 px-2 py-1.5 text-center">
+                    <td key={c.category} className="border-t border-brand-50 bg-brand-50/50 px-0 py-1.5 text-center">
                       {c.scaled}
                     </td>
                   ))}
-                  <td className="border-t border-brand-50 bg-brand-50/50 px-2 py-1.5 text-center font-display text-brand-800">{score.total}</td>
-                  <td className="border-t border-brand-50 bg-brand-50/50 px-2 py-1.5 text-center font-display text-brand-800">{formatGrade(score.grade)}</td>
+                  <td className="border-t border-brand-50 bg-brand-50/50 px-0 py-1.5 text-center font-display text-brand-800">{score.total}</td>
+                  <td className="border-t border-brand-50 bg-brand-50/50 px-0 py-1.5 text-center font-display text-brand-800">{formatGrade(score.grade)}</td>
                 </tr>
               ))}
             </tbody>

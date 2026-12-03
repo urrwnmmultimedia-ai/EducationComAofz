@@ -117,7 +117,7 @@ export function AdminExamResultsPage() {
             <EmptyBlock>ยังไม่มีนักเรียนทำชุดนี้</EmptyBlock>
           </div>
         ) : (
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="bg-brand-50 text-slate-600">
               <tr>
                 <th className="px-3 py-2 font-medium">นักเรียน</th>
@@ -161,7 +161,7 @@ export function AdminExamResultsPage() {
           </p>
         )}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="text-slate-500">
               <tr>
                 <th className="px-2 py-1 font-medium">ข้อ</th>

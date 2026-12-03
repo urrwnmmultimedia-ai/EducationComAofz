@@ -15,7 +15,9 @@ import {
 import { DEFAULT_GRADE_SCALE } from './grade'
 
 // ตั้งค่าแบบเดิม (ยังไม่มีเกม) — งาน 30
-const NO_GAME = { ...DEFAULT_WEIGHTS, work: 30, game: 0 }
+const NO_GAME = { ...DEFAULT_WEIGHTS, work: 30, game: 0, activity: 0, project: 15 }
+// ตั้งค่าที่มีเกมแต่ยังไม่มีกิจกรรมในคาบ — งาน 20 + เกม 10
+const WITH_GAME = { ...DEFAULT_WEIGHTS, work: 20, game: 10, activity: 0, project: 15 }
 
 const policy: ScoringPolicy = {
   weights: NO_GAME,
@@ -168,11 +170,12 @@ describe('weights', () => {
 })
 
 describe('หมวดเกมประจำคาบ (ม.3)', () => {
-  const withGame: ScoringPolicy = { ...policy, latePenaltyEnabled: false, weights: { ...DEFAULT_WEIGHTS } }
+  const withGame: ScoringPolicy = { ...policy, latePenaltyEnabled: false, weights: WITH_GAME }
   const game = (n: number, max = 100): ScoredItem => ({ id: `game:s${n}`, category: 'game', maxScore: max, dueAt: null, sessionNo: n })
 
-  it('ค่าเริ่มต้น: งาน 20 + เกม 10 รวม 100', () => {
+  it('ค่าเริ่มต้น: งาน 15 + เกม 10 + กิจกรรมในคาบ 10 รวม 100', () => {
     expect(DEFAULT_WEIGHTS.game).toBe(10)
+    expect(DEFAULT_WEIGHTS.activity).toBe(10)
     expect(weightsTotal(DEFAULT_WEIGHTS)).toBe(100)
   })
 
@@ -192,5 +195,23 @@ describe('หมวดเกมประจำคาบ (ม.3)', () => {
     expect(parseWeights({ work: 30, project: 15, unit_test: 15, midterm: 20, final: 20 }).game).toBe(0)
     const r = computeStudentScore([game(1)], new Map(), { ...withGame, weights: NO_GAME })
     expect(r.categories.some((c) => c.category === 'game')).toBe(false)
+  })
+})
+
+describe('หมวดกิจกรรมในคาบ', () => {
+  const p: ScoringPolicy = { ...policy, latePenaltyEnabled: false, weights: { ...DEFAULT_WEIGHTS } }
+  const act = (n: number, max = 4): ScoredItem => ({ id: `activity:s${n}`, category: 'activity', maxScore: max, dueAt: null, sessionNo: n })
+
+  it('คาบละส่วนเท่ากัน: ขั้นที่ทำครบ / ขั้นกิจกรรมของคาบ · ยังไม่ทำ = 0', () => {
+    // คาบ 1 ครบ 4/4 · คาบ 2 ทำ 2/4 · คาบ 3 ไม่ได้ทำ → (1 + 0.5 + 0) / 3 × 10 = 5
+    const e = new Map([['activity:s1', { score: 4, submittedAt: null }], ['activity:s2', { score: 2, submittedAt: null }]])
+    const r = computeStudentScore([act(1), act(2), act(3)], e, p)
+    expect(r.categories.find((c) => c.category === 'activity')?.scaled).toBe(5)
+  })
+
+  it('ตั้งค่าเก่าที่ไม่มีกิจกรรมในคาบ: ไม่มีช่องนี้', () => {
+    expect(parseWeights({ work: 20, game: 10, project: 15, unit_test: 15, midterm: 20, final: 20 }).activity).toBe(0)
+    const r = computeStudentScore([act(1)], new Map(), { ...p, weights: WITH_GAME })
+    expect(r.categories.some((c) => c.category === 'activity')).toBe(false)
   })
 })

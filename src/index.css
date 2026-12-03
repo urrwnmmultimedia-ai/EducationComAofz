@@ -115,6 +115,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  /* ทุกตารางพอดีกรอบ ไม่ต้องเลื่อนแนวนอน: คำยาว (รหัส ลิงก์ ชื่อยาว) ตัดขึ้นบรรทัดใหม่แทนการดันตารางให้กว้าง */
+  th,
+  td {
+    overflow-wrap: anywhere;
+  }
   html {
     -webkit-tap-highlight-color: transparent;
     /* ย่อทั้งหน้า (ทุกอย่างใช้ rem จึงย่อพร้อมกัน): มือถือ/แท็บเล็ต 87.5% · จอใหญ่ 75% */

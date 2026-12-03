@@ -56,7 +56,7 @@ export function AdminProgressPage() {
           {res.data.rows.length === 0 ? (
             <p className="p-5 text-slate-500">ยังไม่มีนักเรียนในห้องนี้</p>
           ) : (
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full text-left text-sm">
               <thead className="bg-brand-50 text-slate-600">
                 <tr className="[&_th]:px-3 [&_th]:py-2 [&_th]:font-medium">
                   <th>ห้อง</th>

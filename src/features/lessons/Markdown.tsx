@@ -19,7 +19,7 @@ const components: Components = {
   ),
   table: ({ children }) => (
     <div className="my-3 overflow-x-auto rounded-2xl ring-1 ring-brand-100">
-      <table className="w-full min-w-[480px] border-collapse text-left text-sm">{children}</table>
+      <table className="w-full border-collapse text-left text-sm">{children}</table>
     </div>
   ),
   thead: ({ children }) => <thead className="bg-brand-100 text-brand-900">{children}</thead>,

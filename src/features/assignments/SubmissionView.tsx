@@ -18,7 +18,7 @@ export function SubmissionView({
     <div className="flex flex-col gap-3">
       {assignment.type === 'table' && (
         <div className="overflow-x-auto rounded-2xl ring-1 ring-brand-100">
-          <table className="w-full min-w-[480px] text-left text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="bg-brand-100 text-brand-900">
               <tr>
                 {config.columns.map((c) => (

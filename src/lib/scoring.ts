@@ -5,12 +5,14 @@ export const CATEGORIES = ['work', 'project', 'unit_test', 'midterm', 'final'] a
 export type Category = (typeof CATEGORIES)[number]
 
 // หมวดที่คิดคะแนน = หมวดของงาน + เกมประจำคาบ (คะแนนเกมดีที่สุดของแต่ละคาบ คาบละส่วนเท่ากัน)
-export const SCORE_CATEGORIES = ['work', 'game', 'project', 'unit_test', 'midterm', 'final'] as const
+//   + กิจกรรมในคาบ (ขั้นอุ่นเครื่อง/เนื้อหา/Exit ticket/สรุป ที่ทำครบ ของแต่ละคาบ คาบละส่วนเท่ากัน)
+export const SCORE_CATEGORIES = ['work', 'game', 'activity', 'project', 'unit_test', 'midterm', 'final'] as const
 export type ScoreCategory = (typeof SCORE_CATEGORIES)[number]
 
 export const CATEGORY_LABELS: Record<ScoreCategory | 'affective', string> = {
   work: 'งาน/ใบกิจกรรม',
   game: 'เกมประจำคาบ',
+  activity: 'กิจกรรมในคาบ',
   project: 'โครงงาน',
   unit_test: 'ทดสอบท้ายหน่วย',
   midterm: 'สอบกลางภาค',
@@ -22,6 +24,8 @@ export const scoreWeightsSchema = z.object({
   work: z.number().min(0).max(100),
   // ตั้งค่าเดิมที่ยังไม่มีเกม = 0 (รัน supabase/updates/m3_game_score.sql เพื่อแบ่งน้ำหนักให้เกม)
   game: z.number().min(0).max(100).default(0),
+  // ตั้งค่าเดิมที่ยังไม่มีกิจกรรมในคาบ = 0 (รัน supabase/updates/activity_score.sql เพื่อแบ่งน้ำหนักให้)
+  activity: z.number().min(0).max(100).default(0),
   project: z.number().min(0).max(100),
   unit_test: z.number().min(0).max(100),
   midterm: z.number().min(0).max(100),
@@ -30,7 +34,7 @@ export const scoreWeightsSchema = z.object({
 })
 export type ScoreWeights = z.infer<typeof scoreWeightsSchema>
 
-export const DEFAULT_WEIGHTS: ScoreWeights = { work: 20, game: 10, project: 15, unit_test: 15, midterm: 20, final: 20, affective: 0 }
+export const DEFAULT_WEIGHTS: ScoreWeights = { work: 15, game: 10, activity: 10, project: 10, unit_test: 15, midterm: 20, final: 20, affective: 0 }
 
 export const gradeScaleSchema = z.array(z.object({ min: z.number().min(0).max(100), grade: z.number().min(0).max(4) })).min(1)
 
@@ -136,8 +140,8 @@ export function computeStudentScore(
   policy: ScoringPolicy,
   totalXp = 0,
 ): StudentScore {
-  // เกมแสดงเมื่อครูให้น้ำหนักแล้วเท่านั้น (ตั้งค่าเก่าที่ยังไม่มีเกม = ไม่มีช่องเกม)
-  const cats = SCORE_CATEGORIES.filter((c) => c !== 'game' || policy.weights.game > 0)
+  // เกม/กิจกรรมในคาบ แสดงเมื่อครูให้น้ำหนักแล้วเท่านั้น (ตั้งค่าเก่าที่ยังไม่มี = ไม่มีช่องนี้)
+  const cats = SCORE_CATEGORIES.filter((c) => (c !== 'game' && c !== 'activity') || policy.weights[c] > 0)
   const categories: CategoryResult[] = cats.map((category) => {
     const inCat = items.filter((i) => i.category === category)
     let raw = 0

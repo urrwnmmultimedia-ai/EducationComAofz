@@ -8,7 +8,7 @@ import { BstTreeView } from '../BstTreeView'
 const input =
   'w-full rounded-xl border-2 border-dq-200 bg-white px-3 py-2 outline-none focus:border-dq-500 disabled:opacity-70 dark:border-dq-700 dark:bg-dq-950'
 const cellInput =
-  'w-full min-w-28 rounded-lg border border-transparent bg-transparent px-2 py-1.5 outline-none hover:border-dq-200 focus:border-dq-500 focus:bg-white disabled:hover:border-transparent dark:hover:border-dq-700 dark:focus:bg-dq-950'
+  'w-full min-w-0 rounded-lg border border-transparent bg-transparent px-2 py-1.5 outline-none hover:border-dq-200 focus:border-dq-500 focus:bg-white disabled:hover:border-transparent dark:hover:border-dq-700 dark:focus:bg-dq-950'
 
 export function TableWorksheetEditor({
   sheet,
@@ -153,7 +153,7 @@ export function TableWorksheetView({ sheet }: { sheet: TableSheet }) {
           <thead className="bg-dq-100 text-dq-900">
             <tr>
               {sheet.fields.map((f, c) => (
-                <th key={c} className="px-3 py-2 font-display font-medium whitespace-nowrap">
+                <th key={c} className="px-3 py-2 font-display font-medium">
                   {f || <span className="text-slate-400">(ว่าง)</span>}
                   {sheet.pk === c && <span className="ml-1 rounded bg-xp-300 px-1 text-xs text-ink">PK</span>}
                 </th>

@@ -82,7 +82,8 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
           </button>
         </div>
       </aside>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
+      {/* หน้าครูใช้ความกว้างเต็มจอ (px ไม่ใช่ rem เพราะจอใหญ่ย่อ rem เหลือ 75%) ตารางจะได้พอดีไม่ต้องเลื่อน */}
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 md:px-8 md:py-8">
         <Outlet />
       </main>
     </div>

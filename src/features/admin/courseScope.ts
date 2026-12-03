@@ -9,8 +9,15 @@ export const DBQ: CourseKey = 'dbquest_m5'
 export const COURSE_GRADE: Record<CourseKey, number> = { design_m3: 3, dbquest_m5: 5 }
 export const COURSE_LABEL: Record<CourseKey, string> = { design_m3: 'ม.3', dbquest_m5: 'DB Quest ม.5' }
 
+// เรียงห้องตาม sort_order แล้วตามเลขห้องแบบตัวเลข (ม.3/6, 7, … 10, 11, 12 ไม่ใช่ 10, 11, 12, 6)
+const roomName = new Intl.Collator('th', { numeric: true })
+export function sortRooms<T>(rooms: T[]): T[] {
+  const k = (r: T) => r as { name?: string; sort_order?: number }
+  return [...rooms].sort((a, b) => (k(a).sort_order ?? 0) - (k(b).sort_order ?? 0) || roomName.compare(k(a).name ?? '', k(b).name ?? ''))
+}
+
 export function roomsOf<T extends Pick<ClassroomRow, 'course'>>(rooms: T[], course: CourseKey): T[] {
-  return rooms.filter((r) => r.course === course)
+  return sortRooms(rooms.filter((r) => r.course === course))
 }
 
 export function studentsIn<S extends { classroom_id: string | null }>(students: S[], rooms: { id: string }[], course: CourseKey): S[] {

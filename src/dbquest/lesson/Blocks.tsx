@@ -20,7 +20,7 @@ function DataTable({ t }: { t: TableData }) {
         <thead className="bg-dq-100 text-dq-900 dark:bg-dq-800 dark:text-white">
           <tr>
             {t.columns.map((c) => (
-              <th key={c.name} className="px-3 py-2 font-display font-medium whitespace-nowrap">
+              <th key={c.name} className="px-3 py-2 font-display font-medium">
                 {c.name}
                 {c.role && (
                   <span className="ml-1 rounded bg-xp-300 px-1 text-xs text-ink uppercase">{c.role}</span>

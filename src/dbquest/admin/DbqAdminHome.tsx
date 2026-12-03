@@ -38,7 +38,7 @@ export function DbqAdminHome() {
           <p className="text-slate-500">ยังไม่มีห้อง DB Quest — เพิ่มห้องที่เมนู "ห้องเรียน"</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-sm">
+            <table className="w-full text-left text-sm">
               <thead className="text-slate-500">
                 <tr>
                   <th className="py-2">ห้อง</th>

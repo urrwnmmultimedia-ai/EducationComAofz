@@ -59,7 +59,7 @@ export function AdminAssignmentsPage() {
       <p className="-mt-2 text-xs text-slate-500">ระบบแปลงผลรวมคะแนนเต็มของแต่ละประเภทเป็นสัดส่วนในตั้งค่าอัตโนมัติ เพิ่ม/ลดงานได้ไม่ต้องคิดเลขเอง</p>
 
       <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead className="bg-brand-50 text-slate-600">
             <tr>
               <th className="px-3 py-2 font-medium">คาบ</th>

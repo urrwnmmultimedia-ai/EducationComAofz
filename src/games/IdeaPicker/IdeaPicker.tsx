@@ -23,7 +23,7 @@ export function IdeaPicker({ config, onFinish, sfx }: GameProps<IdeaConfig>) {
     <div className="flex flex-col gap-4">
       <p className="rounded-2xl bg-sky-50 p-3 text-sky-950 ring-1 ring-sky-200">🎯 ปัญหา: {config.problem}</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] border-separate border-spacing-1 text-sm">
+        <table className="w-full border-separate border-spacing-1 text-sm">
           <thead>
             <tr>
               <th className="p-2 text-left font-display text-brand-900">แนวคิด</th>

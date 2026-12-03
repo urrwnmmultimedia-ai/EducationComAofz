@@ -3,7 +3,8 @@ import { supabase } from '@/lib/supabase'
 
 // RPC หลังบ้านครู DB Quest — คำนวณคะแนนที่เซิร์ฟเวอร์ (dbq_student_scores) หน้าเว็บแค่แสดงผล
 
-export const CATEGORIES = ['worksheet', 'unit_quiz', 'game', 'project', 'attendance', 'midterm', 'final'] as const
+// activity = กิจกรรมในคาบ (ขั้นอุ่นเครื่อง/บทเรียน/ฝึก/ปิดคาบ ที่ทำครบ คาบละส่วนเท่ากัน · migration 030)
+export const CATEGORIES = ['worksheet', 'unit_quiz', 'game', 'activity', 'project', 'attendance', 'midterm', 'final'] as const
 export type Category = (typeof CATEGORIES)[number]
 export const MANUAL_CATEGORIES = ['unit_quiz', 'project', 'attendance', 'midterm', 'final'] as const
 export type ManualCategory = (typeof MANUAL_CATEGORIES)[number]
@@ -12,6 +13,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   worksheet: 'ใบงาน',
   unit_quiz: 'ทดสอบท้ายหน่วย',
   game: 'เกม',
+  activity: 'กิจกรรมในคาบ',
   project: 'โครงงาน',
   attendance: 'จิตพิสัย',
   midterm: 'สอบกลางภาค',
@@ -24,7 +26,8 @@ const numOrNull = z.coerce.number().nullable()
 // unit = 'session': earned/max นับเป็นคาบ (ใบงาน/เกม แบ่งคาบละส่วนเท่ากัน)
 const categoryScore = z.object({ weight: num, earned: numOrNull, max: numOrNull, unit: z.string().nullish(), pct: numOrNull, points: numOrNull })
 export const scoresSchema = z.object({
-  categories: z.record(z.enum(CATEGORIES), categoryScore),
+  // partialRecord: ฐานข้อมูลที่ยังไม่รันอัปเดต 030 ไม่มีหมวด activity
+  categories: z.partialRecord(z.enum(CATEGORIES), categoryScore),
   total: num,
   available: num,
   current_pct: numOrNull,

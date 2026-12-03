@@ -29,7 +29,7 @@ export function DbqAdminStudents() {
           {res.data.length === 0 ? (
             <p className="text-slate-500">ยังไม่มีนักเรียนในห้องนี้</p>
           ) : (
-            <table className="w-full min-w-[720px] text-left text-sm [&_td]:px-2 [&_th]:px-2">
+            <table className="w-full text-left text-sm [&_td]:px-2 [&_th]:px-2">
               <thead className="text-slate-500">
                 <tr>
                   <th className="py-2">ห้อง</th>
@@ -73,7 +73,7 @@ export function ScoreBreakdown({ scores }: { scores: Scores }) {
   return (
     <div className="space-y-2">
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {CATEGORIES.map((c) => {
+        {CATEGORIES.filter((c) => (scores.categories[c]?.weight ?? 0) > 0).map((c) => {
           const s = scores.categories[c]
           return (
             <li key={c} className="rounded-xl bg-dq-50 p-3">

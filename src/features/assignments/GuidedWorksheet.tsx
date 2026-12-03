@@ -92,7 +92,7 @@ export function GuidedWorksheet({
                     <p className="mb-2 font-display text-amber-900">ตัวอย่างเรื่อง: {config.example.topic} (ใบงานจริงให้เลือกเรื่องอื่น)</p>
                   )}
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[480px] text-left text-sm">
+                    <table className="w-full text-left text-sm">
                       <thead>
                         <tr>
                           {config.columns.map((c) => (

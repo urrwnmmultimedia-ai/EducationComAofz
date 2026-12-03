@@ -31,7 +31,7 @@ export function AdminGamesPage() {
         <p className="text-sm text-slate-500">แก้คำถาม/การ์ดของเกม ดูสถิติ และทดลองเล่น (ทดลองเล่นไม่บันทึกคะแนน)</p>
       </div>
       <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead className="bg-brand-50 text-slate-600">
             <tr>
               <th className="px-3 py-2 font-medium">เกม</th>

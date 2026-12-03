@@ -175,7 +175,7 @@ function AssignmentForm({
 
           {assignment.type === 'table' && !guided && (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[540px] text-sm">
+              <table className="w-full text-sm">
                 <thead>
                   <tr>
                     {f.tableConfig.columns.map((c) => (

@@ -163,7 +163,7 @@ function TableStage({ onMiss, onDone }: { onMiss: () => void; onDone: () => void
         <b>ปลายฟ้า</b>
       </Note>
       <div className="overflow-x-auto rounded-2xl ring-2 ring-dq-200 dark:ring-dq-700">
-        <table className="w-full min-w-[22rem] text-center">
+        <table className="w-full text-center">
           <thead className="bg-dq-100 font-display text-dq-900 dark:bg-dq-800 dark:text-white">
             <tr>
               <th className="p-2">🔑 รหัสเพลง</th>

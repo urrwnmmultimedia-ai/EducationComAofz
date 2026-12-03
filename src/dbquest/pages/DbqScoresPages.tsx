@@ -105,7 +105,7 @@ function ScoreSummary({ data }: { data: MyScoresData }) {
       <section className={card}>
         <h2 className="mb-3 text-xl text-dq-900 dark:text-white">แยกตามประเภท</h2>
         <ul className="flex flex-col gap-3">
-          {CATEGORIES.map((c) => {
+          {CATEGORIES.filter((c) => (s.categories[c]?.weight ?? 0) > 0).map((c) => {
             const x = s.categories[c]
             return (
               <li key={c}>

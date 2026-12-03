@@ -33,13 +33,14 @@ export function GradingBoard({
           <span className="rounded-full bg-orange-100 px-3 py-1 text-orange-900">↩ ส่งคืนรอนักเรียนแก้ {board.totalReturned}</span>
         )}
       </div>
-      <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
-        <table className="w-full text-sm" style={{ minWidth: 220 + board.rooms.length * 120 }}>
+      <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
+        {/* table-fixed: แบ่งความกว้างให้ทุกห้องเท่ากัน พอดีกรอบ ไม่ต้องเลื่อน */}
+        <table className="w-full table-fixed text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th className="sticky left-0 z-10 bg-slate-50 px-3 py-2 text-left font-medium">งาน</th>
+              <th className="w-32 bg-slate-50 px-2 py-2 text-left font-medium sm:w-48">งาน</th>
               {board.rooms.map((r) => (
-                <th key={r.id} className="px-2 py-2 text-center font-medium">
+                <th key={r.id} className="px-1 py-2 text-center text-xs font-medium sm:text-sm">
                   {r.name}
                   {(board.roomPending[r.id] ?? 0) === 0 && <span className="ml-1 text-emerald-600" aria-label="ตรวจครบ">✓</span>}
                 </th>
@@ -49,8 +50,8 @@ export function GradingBoard({
           <tbody>
             {board.rows.map((row) => (
               <tr key={row.assignment.id} className="border-t border-slate-100">
-                <th scope="row" className="sticky left-0 z-10 max-w-60 bg-white px-3 py-2 text-left font-normal">
-                  {row.assignment.session_no != null && <span className="mr-1 font-display text-slate-500">คาบ {row.assignment.session_no}</span>}
+                <th scope="row" className="bg-white px-2 py-2 text-left text-xs font-normal sm:text-sm">
+                  {row.assignment.session_no != null && <span className="block font-display text-slate-500">คาบ {row.assignment.session_no}</span>}
                   <span className="line-clamp-2">{row.assignment.title}</span>
                 </th>
                 {board.rooms.map((r) => {
@@ -58,7 +59,7 @@ export function GradingBoard({
                   const label = `${row.assignment.title} ห้อง ${r.name}: ${cellText(c)}`
                   const body = <CellBody c={c} />
                   return (
-                    <td key={r.id} className="px-1.5 py-1.5 text-center">
+                    <td key={r.id} className="px-0.5 py-1 text-center sm:px-1">
                       {c.state === 'empty' ? (
                         body
                       ) : linkTo ? (
@@ -101,12 +102,12 @@ const TONE: Record<BoardCell['state'], string> = {
 
 function CellBody({ c }: { c: BoardCell }) {
   return (
-    <span className={`block rounded-xl px-2 py-1.5 ${TONE[c.state]}`}>
-      <span className="block font-display text-sm leading-tight">
+    <span className={`block rounded-xl px-1 py-1.5 ${TONE[c.state]}`}>
+      <span className="block font-display text-xs leading-tight sm:text-sm">
         {c.state === 'done' ? '✓ ' : c.state === 'returned' ? '↩ ' : ''}
         {cellText(c)}
       </span>
-      <span className="block text-xs opacity-80">
+      <span className="block text-[11px] leading-tight opacity-80">
         ส่ง {c.submitted}/{c.students}
         {c.state === 'pending' && c.returned > 0 ? ` · คืน ${c.returned}` : ''}
       </span>

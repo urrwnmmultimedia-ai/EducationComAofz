@@ -397,6 +397,8 @@ r = await db.query(`select score_weights w from public.app_settings where id = 1
 check('026: weights include game 10 and still sum 100', r.rows[0].w.game == 10 && Object.values(r.rows[0].w).reduce((x, y) => x + Number(y), 0) == 100)
 r = await as(G, `select * from public.m3_game_best()`)
 check('026: m3_game_best returns own best only', r.length >= 1 && r.every((x) => x.student_id === sidG) && r.some((x) => x.session_no === 2))
+r = (await db.query(`select score_weights as w from public.app_settings where id = 1`)).rows[0].w
+check('030: ม.3 weights get activity 10 (work 15, project 10) total 100', r.activity == 10 && r.work == 15 && r.project == 10 && Object.values(r).reduce((x, y) => x + Number(y), 0) === 100)
 r = await as(G, `select public.my_medals() as r`)
 check('023: graded full marks = gold medal', r[0].r.find((m) => m.session_no === 2)?.tier === 'gold' && r[0].r.find((m) => m.session_no === 2)?.pct == 100)
 r = await as(G, `select public.m3_session_medals('${sidG}') as r`).catch(() => 'denied')
@@ -745,10 +747,13 @@ check('dbq013: ม.3 student cannot read DB Quest scores', r === 'forbidden')
 // คะแนนของฉัน (แบ่งรายคาบ 17 คาบเนื้อหา): ใบงานคาบ 1 ได้ 4/5 = 0.8 คาบ · เกมคาบ 1 ได้ 100 = 1 คาบ
 r = await as(D5, `select public.dbq_my_scores() as r`)
 let sc = r[0].r.scores
-check('dbq013: worksheet category counts missing work as 0', sc.categories.worksheet.earned == 0.8 && sc.categories.worksheet.max == 17 && sc.categories.worksheet.unit === 'session' && sc.categories.worksheet.pct == 4.71 && sc.categories.worksheet.points == 1.18)
+check('dbq013: worksheet category counts missing work as 0', sc.categories.worksheet.earned == 0.8 && sc.categories.worksheet.max == 17 && sc.categories.worksheet.unit === 'session' && sc.categories.worksheet.pct == 4.71 && sc.categories.worksheet.points == 0.94)
 check('dbq022: game category = best score per session slot', sc.categories.game.earned == 1 && sc.categories.game.max == 17 && sc.categories.game.pct == 5.88 && sc.categories.game.points == 0.59)
-check('dbq013: manual categories empty until entered', sc.categories.midterm.pct === null && sc.total == 1.77 && sc.available == 35)
-check('025: so_far uses only open sessions (ws 0.8 x25 + game 1 x10) / 35', sc.so_far == 85.71)
+check('dbq013: manual categories empty until entered', sc.categories.midterm.pct === null && sc.total == 2.12 && sc.available == 55)
+// 030 กิจกรรมในคาบ: คาบ 1 ทำ warmup/lesson/practice/wrapup ครบ = 1 คาบจาก 17 · น้ำหนักใหม่ ใบงาน 20 กิจกรรม 10 เข้าเรียน 0
+check('030: activity category = steps done per session slot', sc.categories.activity.earned == 1 && sc.categories.activity.max == 17 && sc.categories.activity.unit === 'session' && sc.categories.activity.points == 0.59 && sc.categories.activity.weight == 10)
+check('030: weights moved to activity', sc.categories.worksheet.weight == 20 && sc.categories.attendance.weight == 0)
+check('025: so_far uses only open sessions (ws 0.8 x20 + game 1 x10 + activity 1 x10) / 40', sc.so_far == 90)
 // เหรียญ DB Quest (023): คาบ 1 = เฉลี่ย ใบงาน 80% กับ เกม 100% = 90% ทอง · คาบ 2 = 0 ไม่มีเหรียญ
 check('023: dbq session medals', r[0].r.medals.find((m) => m.session_no === 1)?.pct == 90 && r[0].r.medals.find((m) => m.session_no === 1)?.tier === 'gold' && r[0].r.medals.find((m) => m.session_no === 2)?.tier === null)
 check('dbq013: my_scores lists assignments with status', r[0].r.assignments.map((a) => `${a.item_id}:${a.status}`).join() === 'ws-s01:graded,ws-s02:missing')
@@ -761,8 +766,8 @@ const sidD5 = (await db.query(`select id from public.students where student_code
 r = await as(T, `select public.dbq_admin_set_manual_score('${sidD5}', 'midterm', 15, 20)`)
 r = await as(D5, `select public.dbq_my_scores() as r`)
 sc = r[0].r.scores
-check('dbq013: manual midterm 15/20 -> 7.5 points', sc.categories.midterm.pct == 75 && sc.categories.midterm.points == 7.5 && sc.total == 9.27 && sc.available == 45)
-check('025: so_far includes entered manual score', sc.so_far == 83.33)
+check('dbq013: manual midterm 15/20 -> 7.5 points', sc.categories.midterm.pct == 75 && sc.categories.midterm.points == 7.5 && sc.total == 9.62 && sc.available == 65)
+check('025: so_far includes entered manual score', sc.so_far == 87)
 r = await as(T, `select public.dbq_admin_set_manual_score('${sidD5}', 'midterm', 25, 20)`).catch(err)
 check('dbq013: manual score over max rejected', r === 'invalid_score')
 r = await as(T, `select public.dbq_admin_set_manual_score('${sidD5}', 'worksheet', 5, 10)`).catch(err)
@@ -822,7 +827,7 @@ r = await as(T, `select public.dbq_admin_students(null) as r`)
 const d5row = r[0].r.find((x) => x.student_code === '55555')
 check('dbq013: students list', d5row.xp === meXp && d5row.sessions_done === 1 && d5row.badges === 2 && d5row.classroom_name === 'ม.5/1' && r[0].r.every((x) => x.classroom_name.startsWith('ม.5')))
 r = await as(T, `select public.dbq_admin_student_detail('${sidD5}') as r`)
-check('dbq013: student detail', r[0].r.sessions.length === 20 && r[0].r.sessions[0].pct === 100 && r[0].r.scores.total == 9.27 && r[0].r.games.length === 1 && r[0].r.recent_xp.length > 0)
+check('dbq013: student detail', r[0].r.sessions.length === 20 && r[0].r.sessions[0].pct === 100 && r[0].r.scores.total == 9.62 && r[0].r.games.length === 1 && r[0].r.recent_xp.length > 0)
 const sidD3 = (await db.query(`select id from public.students where student_code = '33333'`)).rows[0].id
 r = await as(T, `select public.dbq_admin_student_detail('${sidD3}') as r`).catch(err)
 check('dbq013: ม.3 student not in DB Quest detail', r === 'not_found')
@@ -831,7 +836,7 @@ check('dbq013: gradebook filtered by room', r[0].r.rows.length >= 1 && r[0].r.ro
 r = await as(T, `select public.dbq_admin_gradebook(null) as r`)
 const gb5 = r[0].r.rows.find((x) => x.student_code === '55555')
 const ws1 = r[0].r.assignments.find((a) => a.item_id === 'ws-s01').id
-check('dbq013: gradebook cells', gb5.work[ws1].status === 'graded' && gb5.work[ws1].score == 4 && gb5.manual.midterm.score == 15 && gb5.scores.total == 9.27 && r[0].r.manual_max.midterm == 20)
+check('dbq013: gradebook cells', gb5.work[ws1].status === 'graded' && gb5.work[ws1].score == 4 && gb5.manual.midterm.score == 15 && gb5.scores.total == 9.62 && r[0].r.manual_max.midterm == 20)
 
 // ตั้งค่า
 r = await as(T, `select public.dbq_admin_set_setting('score_weights', '{"worksheet":25,"unit_quiz":15,"game":10,"project":15,"attendance":5,"midterm":10,"final":19}')`).catch(err)
@@ -845,6 +850,12 @@ check('dbq013: boolean setting checked', r === 'invalid_value')
 await as(T, `select public.dbq_admin_set_setting('score_weights', '{"worksheet":50,"unit_quiz":0,"game":50,"project":0,"attendance":0,"midterm":0,"final":0}')`)
 r = await as(D5, `select public.dbq_my_scores() as r`)
 check('dbq013: new weights applied', r[0].r.scores.total == 5.3)
+r = await as(T, `select public.dbq_admin_set_setting('score_weights', '{"worksheet":50,"unit_quiz":0,"game":50,"project":0,"attendance":0,"midterm":0,"final":0,"hack":0}')`).catch(err)
+check('030: unknown weight key rejected', r === 'invalid_value')
+await as(T, `select public.dbq_admin_set_setting('score_weights', '{"worksheet":40,"unit_quiz":0,"game":40,"activity":20,"project":0,"attendance":0,"midterm":0,"final":0}')`)
+r = await as(D5, `select public.dbq_my_scores() as r`)
+// ใบงาน 0.8/17 × 40 = 1.88 · เกม 1/17 × 40 = 2.35 · กิจกรรม 1/17 × 20 = 1.18
+check('030: activity weight saved and applied', r[0].r.scores.categories.activity.weight == 20 && r[0].r.scores.total == 5.41)
 await as(T, `select public.dbq_admin_set_setting('score_weights', '{"worksheet":25,"unit_quiz":15,"game":10,"project":15,"attendance":5,"midterm":10,"final":20}')`)
 
 // อันดับ

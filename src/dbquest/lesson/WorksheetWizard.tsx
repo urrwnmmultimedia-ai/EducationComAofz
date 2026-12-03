@@ -45,7 +45,7 @@ export function SheetPreview({ sheet, highlightPk = true }: { sheet: TableSheet;
         <thead className="bg-dq-100 text-dq-900 dark:bg-dq-800 dark:text-white">
           <tr>
             {cols.map(({ f, i }) => (
-              <th key={i} className={`px-3 py-2 font-display font-medium whitespace-nowrap ${highlightPk && sheet.pk === i ? 'bg-xp-300 text-ink' : ''}`}>
+              <th key={i} className={`px-3 py-2 font-display font-medium ${highlightPk && sheet.pk === i ? 'bg-xp-300 text-ink' : ''}`}>
                 {f}
                 {highlightPk && sheet.pk === i && <span className="ml-1 rounded bg-ink px-1 text-xs text-white">PK</span>}
               </th>
@@ -297,7 +297,7 @@ export function WorksheetWizard({
                   <thead className="bg-dq-100 text-dq-900 dark:bg-dq-800 dark:text-white">
                     <tr>
                       {named.map(({ f, i }) => (
-                        <th key={i} className="px-3 py-2 font-display font-medium whitespace-nowrap">
+                        <th key={i} className="px-3 py-2 font-display font-medium">
                           {f}
                         </th>
                       ))}

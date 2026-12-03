@@ -72,7 +72,7 @@ export function AdminStudentsPage({ course = M3 }: { course?: CourseKey }) {
       <ImportPanel course={course} onImported={state.reload} />
 
       <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
-        <table className="w-full min-w-[860px] text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead className="bg-brand-50 text-slate-600">
             <tr>
               <th className="px-3 py-2 font-medium">รหัส</th>

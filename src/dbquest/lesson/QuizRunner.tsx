@@ -26,7 +26,6 @@ export function QuizRunner({ questions, solved, attempted, onChecked, levels }: 
   const [advance, setAdvance] = useState<{ from: number; ms: number } | null>(null)
   const [streak, setStreak] = useState(0)
   const [burst, setBurst] = useState(0)
-  const [help, setHelp] = useState(() => !!levels?.[Math.max(0, questions.findIndex((q) => !attempted.has(q.id)))]?.open)
 
   useEffect(() => {
     if (!advance) return
@@ -36,9 +35,6 @@ export function QuizRunner({ questions, solved, attempted, onChecked, levels }: 
     }, advance.ms)
     return () => clearTimeout(t)
   }, [advance, total])
-  // ด่านที่ตั้ง open ไว้ = เปิดตัวช่วยให้เลยทุกครั้งที่เข้าด่าน
-  const openByDefault = !!levels?.[index]?.open
-  useEffect(() => setHelp(openByDefault), [index, openByDefault])
 
   const q = questions[Math.min(index, total - 1)]
   if (!q) return null
@@ -107,29 +103,12 @@ export function QuizRunner({ questions, solved, attempted, onChecked, levels }: 
           </div>
         </div>
       )}
+      {/* ตัวช่วยเปิดไว้เสมอ ไม่มีปุ่มซ่อน/แสดง (ครูขอ) */}
       {Helper && (
-        <div>
-          <button
-            type="button"
-            aria-expanded={help}
-            onClick={() => setHelp(!help)}
-            className="tq-press min-h-10 rounded-xl bg-white px-3 font-display text-dq-700 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-200 dark:ring-dq-700"
-          >
-            {help ? 'ซ่อนตัวช่วย' : '🔦 เปิดตัวช่วยทบทวนก่อนตอบ'}
-          </button>
-          <AnimatePresence>
-            {help && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden pt-3"
-              >
-                <Helper />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        <motion.div key={`help-${q.id}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+          <p className="mb-2 font-display text-base text-dq-700 dark:text-dq-200">🔦 ตัวช่วยทบทวนก่อนตอบ</p>
+          <Helper />
+        </motion.div>
       )}
 
       <motion.div

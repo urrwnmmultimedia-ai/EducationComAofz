@@ -142,8 +142,6 @@ export const sessionContentSchema = z.object({
         title: z.string(),
         tip: z.string().optional(),
         widget: z.string().optional(),
-        // true = เปิดตัวช่วยไว้ตั้งแต่เข้าด่าน (ยังกดซ่อนได้)
-        open: z.boolean().optional(),
       }),
     )
     .optional(),

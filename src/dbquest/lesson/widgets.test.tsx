@@ -487,14 +487,15 @@ describe('คาบ 5: เกมประจำหน่วยและตัว
     expect(how).toContain('ราก')
     expect(how).not.toContain('ไพ่')
   })
-  it('ด่าน 2–4 เปิดตัวช่วยไว้เลย และเป็นภาพต้นไม้สำเร็จรูป', () => {
+  it('ตัวช่วยเปิดไว้เสมอ และด่าน 2–4 เป็นภาพต้นไม้สำเร็จรูป', () => {
     const lv = s05.practiceLevels ?? []
-    expect(lv.map((l) => !!l.open)).toEqual([false, true, true, true, false])
     expect(lv.slice(1, 4).map((l) => l.widget)).toEqual(['bst-hint-path', 'bst-hint-count', 'bst-hint-skew'])
     const html = renderToString(
       <QuizRunner questions={s05.practice.slice(1)} solved={new Set()} attempted={new Set()} onChecked={() => {}} levels={lv.slice(1)} />,
     ).replace(/<!-- -->/g, '')
-    expect(html).toContain('ซ่อนตัวช่วย')
+    // ตัวช่วยเปิดไว้เสมอ ไม่มีปุ่มซ่อน/แสดง
+    expect(html).not.toContain('ซ่อนตัวช่วย')
+    expect(html).toContain('ตัวช่วยทบทวนก่อนตอบ')
     expect(html).toContain('ต้นไม้ของโจทย์ข้อนี้')
   })
   it('ตัวช่วยเป็นภาพต้นไม้สำเร็จรูปจากตัวเลขของโจทย์', async () => {

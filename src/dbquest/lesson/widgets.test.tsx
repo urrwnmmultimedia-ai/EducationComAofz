@@ -497,23 +497,21 @@ describe('คาบ 5: เกมประจำหน่วยและตัว
     expect(html).toContain('ซ่อนตัวช่วย')
     expect(html).toContain('ภาพเคลื่อนไหวใบ้')
   })
-  it('ตัวเลขในภาพใบ้ถูกต้อง และใช้เลขคนละชุดกับโจทย์', async () => {
-    const { HINT_PATH, HINT_COUNT, HINT_SKEW, hintRun, hintStory } = await import('./bstHints')
-    const last = (s: typeof HINT_PATH) => hintRun(s, s.ops.length - 1)
-    expect(last(HINT_PATH).keys).toEqual([60, 90, 75, 70])
-    expect(last(HINT_PATH).w.found).toBe(true)
-    expect(hintRun(HINT_COUNT, 0).keys).toEqual([60, 30, 45])
-    expect(hintRun(HINT_COUNT, 1).keys).toEqual([60, 90])
-    expect(hintRun(HINT_COUNT, 1).w.found).toBe(false)
-    expect(hintStory(HINT_COUNT, 1)).toContain('เทียบ **2 ครั้ง**')
-    expect(last(HINT_SKEW).keys).toEqual([50, 40, 30, 20, 10])
-    expect(last(HINT_SKEW).w.moves.every((m) => m === 'L')).toBe(true)
-    // ไม่ใช้เลขจากโจทย์ด่าน 2–4 (55, 35, 80, 20, 45, 65, 90, 40, 50, 101–106) เป็นตัวที่ค้นหา
-    const prompts = s05.practice.slice(1, 4).map((q) => q.prompt).join(' ')
-    for (const s of [HINT_PATH, HINT_COUNT, HINT_SKEW]) {
-      const target = s.ops.at(-1)!.key
-      expect(prompts.includes(`**${target}**`), String(target)).toBe(false)
-    }
+  it('ภาพใบ้ใช้ตัวเลขของโจทย์ แต่ไม่ทำขั้นสุดท้ายให้ (ถึงตาเรา)', async () => {
+    const { HINT_PATH, HINT_COUNT, HINT_SKEW, hintStory } = await import('./bstHints')
+    const prompt = (id: string) => s05.practice.find((q) => q.id === id)!.prompt
+    const nums = (t: string) => /\*\*([\d, ]+)\*\*/.exec(t)![1]!.split(',').map((x) => Number(x.trim()))
+    // ตัวเลขที่ภาพใส่ให้ + ตัวที่ให้ทำเอง = ลำดับเต็มในโจทย์
+    const all = (h: typeof HINT_PATH) => [...h.ops.map((o) => o.key), ...h.ask.keys]
+    expect(all(HINT_PATH)).toEqual(nums(prompt('s05-p2')))
+    expect(HINT_COUNT.ops.map((o) => o.key)).toEqual(nums(prompt('s05-p3')))
+    expect(all(HINT_SKEW)).toEqual(nums(prompt('s05-p4')))
+    // ภาพไม่ใส่ 40 ให้ (ด่าน 2) ไม่ค้นหา 50 ให้ (ด่าน 3) ไม่ใส่ 104–106 ให้ (ด่าน 4)
+    expect(HINT_PATH.ops.some((o) => o.key === 40)).toBe(false)
+    expect(HINT_COUNT.ops.some((o) => o.op === 'search')).toBe(false)
+    expect(HINT_SKEW.ops).toHaveLength(3)
+    expect(hintStory(HINT_PATH, 4)).toBe('45 < 55 → ซ้าย · 45 > 35 → ขวา · เจอช่องว่าง **วาง 45 ที่นี่**')
+    expect(hintStory(HINT_SKEW, 2)).toContain('103 > 102 → ขวา')
     for (const name of ['bst-hint-path', 'bst-hint-count', 'bst-hint-skew']) {
       const W = DBQ_WIDGETS[name]!
       expect(renderToString(<W />)).toContain('ภาพเคลื่อนไหวใบ้')

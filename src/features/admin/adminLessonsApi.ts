@@ -7,7 +7,7 @@ import type {
   LessonRow,
   UnitRow,
 } from '@/lib/database.types'
-import type { SessionStep } from '@/features/lessons/sessionSteps'
+import { parseSteps, type SessionStep } from '@/features/lessons/sessionSteps'
 import { M3, roomsOf, studentsIn } from './courseScope'
 
 export interface AdminSessionsData {
@@ -17,6 +17,8 @@ export interface AdminSessionsData {
   units: UnitRow[]
   // จำนวนนักเรียนในห้องที่เข้าเรียนคาบนั้นแล้ว (มีความคืบหน้าอย่างน้อย 1 ขั้น) key = `${session_no}:${classroom_id}`
   attended: Map<string, number>
+  // จำนวนนักเรียนที่ทำครบทุกขั้นของคาบนั้น (key เดียวกับ attended)
+  finished: Map<string, number>
   roomSize: Map<string, number>
 }
 
@@ -39,13 +41,17 @@ export async function fetchAdminSessions(): Promise<AdminSessionsData> {
   const roomSize = new Map<string, number>()
   for (const rid of roomOf.values()) if (rid) roomSize.set(rid, (roomSize.get(rid) ?? 0) + 1)
   const attended = new Map<string, number>()
+  const finished = new Map<string, number>()
+  const stepsOf = new Map(sessions.data.map((s) => [s.session_no, parseSteps(s.steps).map((x) => x.key as string)]))
   for (const p of progress) {
     const rid = roomOf.get(p.student_id)
     if (!rid || p.completed_steps.length === 0) continue
     const key = `${p.session_no}:${rid}`
     attended.set(key, (attended.get(key) ?? 0) + 1)
+    const steps = stepsOf.get(p.session_no) ?? []
+    if (steps.length > 0 && steps.every((k) => p.completed_steps.includes(k))) finished.set(key, (finished.get(key) ?? 0) + 1)
   }
-  return { sessions: sessions.data, classrooms: rooms, unlocks: unlocks.data, units: units.data, attended, roomSize }
+  return { sessions: sessions.data, classrooms: rooms, unlocks: unlocks.data, units: units.data, attended, finished, roomSize }
 }
 
 // ความคืบหน้าทุกแถว (เกิน 1000 แถวได้ จึงดึงทีละหน้า)

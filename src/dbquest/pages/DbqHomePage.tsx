@@ -11,7 +11,10 @@ import { EvolutionSlot } from '@/components/evolution/ScoreEvolutionCard'
 import { EvolutionCard } from '../EvolutionCard'
 import { unitIcon } from '../unitIcons'
 import { countMedals } from '@/components/medals/Medals'
-import { evoScore } from '../admin/dbqAdminApi'
+import { CATEGORIES, CATEGORY_LABEL, evoScore } from '../admin/dbqAdminApi'
+import { gradeOf } from '../admin/gradebookModel'
+import { CoursePath, type PathItem } from '@/components/home/CoursePath'
+import { ScoreSummaryCard } from '@/components/home/ScoreSummaryCard'
 import { fetchMyScores } from './dbqStudentApi'
 
 // คาบปัจจุบัน = คาบที่ครูปลดล็อกให้ห้องของนักเรียนล่าสุด (เหมือนหน้าแรก ม.3)
@@ -27,6 +30,20 @@ export function nextSession(map: MapItem[]): MapItem | undefined {
 function courseProgress(map: MapItem[]): number {
   const lessons = map.filter((m) => m.kind === 'lesson')
   return lessons.length ? Math.round(lessons.reduce((s, m) => s + (m.pct ?? 0), 0) / lessons.length) : 0
+}
+
+// จุดบนเส้นทาง 20 คาบ: ครบ 100% = done · ทำไปบ้าง = doing · เปิดแล้วยังไม่เริ่ม = open · คาบสอบ/โครงงาน = ดาว
+function pathItems(map: MapItem[]): PathItem[] {
+  return [...map]
+    .sort((a, b) => a.session_no - b.session_no)
+    .map((m) => ({
+      no: m.session_no,
+      title: m.title,
+      state: !m.open ? 'locked' : (m.pct ?? 0) >= 100 ? 'done' : (m.pct ?? 0) > 0 ? 'doing' : 'open',
+      special: m.kind !== 'lesson',
+      pct: m.pct ?? undefined,
+      to: `/db/lesson/${m.session_no}`,
+    }))
 }
 
 // 6 ขั้นในทุกคาบ (แสดงในการ์ดเรียนต่อ)
@@ -49,7 +66,7 @@ export function DbqHomePage() {
   const res = useAsync(() => Promise.all([fetchMap(), fetchMyScores()]), [])
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <header>
         <h1 className="text-xl leading-tight text-ink sm:text-2xl dark:text-white">{name ? `สวัสดี ${name}` : 'DB Quest'}</h1>
         <p className="mt-0.5 text-base text-ink-2 dark:text-dq-300">DB Quest · 7 หน่วย 20 คาบ</p>
@@ -76,14 +93,14 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
       {/* minmax(0, …): คอลัมน์ไม่ถูกข้อความบรรทัดเดียวในการ์ดวิวัฒนาการดันจนล้นขวา */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {next ? (
-          <div className="tq-stack mb-4 mt-3 flex min-w-0 flex-col sm:mt-6 lg:mb-6 lg:mt-10">
-            <section className={`${card} tq-arrive relative flex flex-1 flex-col p-5 pr-24 sm:p-8 sm:pr-44`}>
+          <div className="tq-stack mb-4 mt-1 flex min-w-0 flex-col lg:mb-6 lg:mt-2">
+            <section className={`${card} tq-arrive relative flex flex-1 flex-col p-5 sm:p-7`}>
               <NongData
                 mood="cheer"
                 className="pointer-events-none absolute -right-2 -top-5 size-24 drop-shadow-xl sm:-right-3 sm:-top-9 sm:size-32 lg:-right-4 lg:-top-14 lg:size-40"
               />
-              <h2 className="text-[1.6rem] leading-[1.25] text-ink sm:text-[2.1rem] lg:text-[2.6rem] dark:text-white">{next.title}</h2>
-              <p className="mt-2 text-base text-ink-2 dark:text-dq-300">
+              <h2 className="pr-20 text-[1.6rem] leading-[1.25] text-ink sm:pr-36 sm:text-[2rem] lg:text-[2.25rem] dark:text-white">{next.title}</h2>
+              <p className="mt-2 pr-20 text-base text-ink-2 sm:pr-36 dark:text-dq-300">
                 คาบ {next.session_no} · {next.pct ? `ทำไปแล้ว ${next.pct}%` : 'ยังไม่ได้เริ่ม'}
               </p>
               {next.pct != null && (
@@ -140,7 +157,9 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
         </EvolutionSlot>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <CoursePath items={pathItems(map)} current={next?.session_no} medals={scores.preview ? [] : scores.medals} dark />
+
+      <div className="grid gap-6 lg:grid-cols-3">
         <section className={`${card} p-5 sm:p-6`}>
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink dark:text-white">งานค้าง</h2>
@@ -174,6 +193,20 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
             </ul>
           )}
         </section>
+
+        <ScoreSummaryCard
+          dark
+          total={scores.preview ? 0 : scores.scores.total}
+          grade={scores.preview ? '–' : gradeOf(scores.scores)}
+          note={scores.preview ? 'โหมดครู: ตัวอย่างหน้าตา ไม่มีคะแนนจริง' : `คิดจากคะแนนที่ได้ทั้งเทอม (ที่ยังไม่ทำ = 0)`}
+          cats={CATEGORIES.map((c) => ({
+            key: c,
+            label: CATEGORY_LABEL[c],
+            points: scores.preview ? null : (scores.scores.categories[c]?.points ?? null),
+            weight: scores.preview ? 0 : (scores.scores.categories[c]?.weight ?? 0),
+          }))}
+          to="/db/me"
+        />
 
         <section className={`${card} p-5 sm:p-6`}>
           <div className="mb-2 flex items-baseline justify-between">

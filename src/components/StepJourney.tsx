@@ -117,8 +117,8 @@ export function StepJourney({ steps, current, done, onSelect, label = 'ขั้
 // แถบย่อ "ในคาบนี้มีอะไรบ้าง" (ใช้ในการ์ดเรียนต่อ หน้าหลัก)
 export function StepPreview({ steps }: { steps: { label: string; icon: LucideIcon }[] }) {
   return (
-    // บรรทัดเดียวเสมอ: ไม่ตัดขึ้นบรรทัดใหม่ จอแคบมากเลื่อนแนวนอนได้
-    <ol className="-mx-1 flex flex-nowrap items-center gap-0.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="ขั้นในคาบนี้">
+    // ตัดขึ้นบรรทัดใหม่ได้: การ์ดแคบก็เห็นครบทุกขั้น ไม่ถูกตัดหายเหมือนข้อมูลขาด
+    <ol className="flex flex-wrap items-center gap-x-0.5 gap-y-1.5 py-0.5" aria-label="ขั้นในคาบนี้">
       {steps.map(({ label, icon: Icon }, i) => (
         <li key={label} className="flex shrink-0 items-center gap-0.5">
           <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-surface px-2 py-0.5 text-[0.7rem] font-semibold sm:px-2.5 sm:text-xs text-ink-2 ring-1 ring-line dark:bg-dq-800 dark:text-dq-200 dark:ring-dq-800">

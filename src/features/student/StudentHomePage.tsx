@@ -9,10 +9,14 @@ import { fetchSessionList, fetchUnits } from '@/features/lessons/lessonsApi'
 import { courseProgressPercent, progressPercent } from '@/features/lessons/sessionSteps'
 import { EvolutionSlot } from '@/components/evolution/ScoreEvolutionCard'
 import { EvolutionCardM3 } from './EvolutionCardM3'
-import type { GradeStep } from '@/lib/grade'
+import { formatGrade, type GradeStep } from '@/lib/grade'
+import { CATEGORY_LABELS, type StudentScore } from '@/lib/scoring'
+import { CoursePath, type PathItem } from '@/components/home/CoursePath'
+import { ScoreSummaryCard } from '@/components/home/ScoreSummaryCard'
 import { fetchMyScore } from './myScore'
 import { dueCountdown, fetchMyMedals, fetchStudentStats } from './studentApi'
 import { useViewer } from './viewer'
+import { SessionBadge } from '@/components/home/SessionBadge'
 
 // คาบปัจจุบัน = คาบที่ครูปลดล็อกล่าสุด
 function currentSession(list: SessionListItem[]): SessionListItem | null {
@@ -33,13 +37,13 @@ export function StudentHomePage() {
       fetchMyScore(studentId),
       fetchMyMedals(),
     ])
-    return { units, sessions, stats, score: mine.score.total, gradeScale: mine.policy.gradeScale, medals }
+    return { units, sessions, stats, score: mine.score.total, detail: mine.score, gradeScale: mine.policy.gradeScale, medals }
   }, [studentId])
 
   if (!student) return null
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <header>
         <h1 className="text-xl leading-tight text-ink sm:text-2xl">สวัสดี {student.nickname || student.first_name}</h1>
         <p className="mt-0.5 text-ink-2">
@@ -72,6 +76,7 @@ function Dashboard({
   sessions,
   stats,
   score,
+  detail,
   gradeScale,
   medals,
 }: {
@@ -79,6 +84,7 @@ function Dashboard({
   sessions: SessionListItem[]
   stats: Awaited<ReturnType<typeof fetchStudentStats>>
   score: number // คะแนนรวม 0–100 เท่ากับในสมุดคะแนน (ใช้กับวิวัฒนาการ)
+  detail: StudentScore
   gradeScale: readonly GradeStep[]
   medals: Medal[]
 }) {
@@ -91,17 +97,31 @@ function Dashboard({
       {/* minmax(0, …): คอลัมน์ไม่ถูกข้อความบรรทัดเดียวในการ์ดวิวัฒนาการดันจนล้นขวา */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {/* การ์ดหลัก: สิ่งเดียวที่ควรทำต่อ — แผ่นซ้อนด้านหลัง */}
-        <div className="tq-stack mb-4 mt-3 flex min-w-0 flex-col sm:mt-6 lg:mb-6 lg:mt-10">
-          <section className="tq-card tq-arrive relative flex flex-1 flex-col p-5 sm:p-8">
+        <div className="tq-stack mb-4 mt-1 flex min-w-0 flex-col lg:mb-6 lg:mt-2">
+          <section className="tq-card tq-arrive relative flex flex-1 flex-col p-5 sm:p-7">
             {current ? (
               <>
-                <h2 className="text-[1.6rem] leading-[1.25] text-ink sm:text-[2.1rem] lg:text-[2.6rem]">{current.title}</h2>
-                <p className="mt-2 text-ink-2">คาบที่ {current.session_no} · เรียนต่อจากที่ค้างไว้</p>
-                <div className="mt-4 flex max-w-sm items-center gap-3">
-                  <ProgressBar value={pct} className="flex-1" />
-                  <span className="text-sm font-semibold tabular-nums text-ink-2">{pct}%</span>
+                {/* หัวการ์ด: ชื่อคาบ + ภาพป้ายคาบ/วงแหวนความคืบหน้า (การ์ดไม่โล่งเหมือนรูปหาย) */}
+                <div className="flex items-start gap-4">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[1.6rem] leading-[1.25] text-ink sm:text-[2rem] lg:text-[2.25rem]">{current.title}</h2>
+                    <p className="mt-2 text-ink-2">คาบที่ {current.session_no} · เรียนต่อจากที่ค้างไว้</p>
+                    <div className="mt-3 flex max-w-sm items-center gap-3">
+                      <ProgressBar value={pct} className="flex-1" />
+                      <span className="text-sm font-semibold tabular-nums text-ink-2">{pct}%</span>
+                    </div>
+                  </div>
+                  <div className="hidden shrink-0 sm:block">
+                    <SessionBadge
+                      no={current.session_no}
+                      pct={pct}
+                      done={Math.min(current.completed_steps.length, current.total_steps)}
+                      total={current.total_steps}
+                      icon={BookOpen}
+                    />
+                  </div>
                 </div>
-                <div className="mt-5 space-y-2.5">
+                <div className="mt-4 space-y-2.5">
                   {currentUnit && (
                     <p className="text-sm font-semibold text-m3-700">
                       หน่วยที่ {currentUnit.no} · {currentUnit.title}
@@ -109,7 +129,7 @@ function Dashboard({
                   )}
                   <StepPreview steps={M3_STEPS} />
                 </div>
-                <div className="mt-auto flex flex-wrap gap-3 pt-6">
+                <div className="mt-auto flex flex-wrap gap-3 pt-5">
                   <Link
                     to={`/sessions/${current.session_no}`}
                     className="tq-press inline-flex min-h-12 items-center gap-2 rounded-2xl bg-action px-6 text-base font-semibold text-white shadow-action hover:-translate-y-px hover:bg-brand-600"
@@ -150,7 +170,9 @@ function Dashboard({
         </EvolutionSlot>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <CoursePath items={pathItems(sessions)} current={current?.session_no} medals={medals} />
+
+      <div className="grid gap-6 lg:grid-cols-3">
         <section className="tq-card p-5 sm:p-6">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink">งานค้าง</h2>
@@ -192,6 +214,14 @@ function Dashboard({
           )}
         </section>
 
+        <ScoreSummaryCard
+          total={detail.total}
+          grade={formatGrade(detail.grade)}
+          note={detail.predictedGrade != null ? `ถ้าทำได้แบบนี้ทั้งเทอม คาดว่าได้เกรด ${formatGrade(detail.predictedGrade)}` : undefined}
+          cats={detail.categories.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], points: c.scaled, weight: c.weight }))}
+          to="/profile?tab=scores"
+        />
+
         <section className="tq-card p-5 sm:p-6">
           <h2 className="mb-2 text-lg text-ink">หน่วยการเรียนรู้</h2>
           {units.length === 0 ? (
@@ -222,6 +252,24 @@ function Dashboard({
       </div>
     </>
   )
+}
+
+// จุดบนเส้นทาง 20 คาบ: ครบทุกขั้น = done · ทำไปบ้าง = doing · เปิดแล้วยังไม่เริ่ม = open
+function pathItems(sessions: SessionListItem[]): PathItem[] {
+  return [...sessions]
+    .sort((a, b) => a.session_no - b.session_no)
+    .map((s) => {
+      const done = Math.min(s.completed_steps.length, s.total_steps)
+      const state = !s.is_unlocked ? 'locked' : s.total_steps > 0 && done >= s.total_steps ? 'done' : done > 0 ? 'doing' : 'open'
+      return {
+        no: s.session_no,
+        title: s.title,
+        state,
+        special: /สอบกลางภาค|สอบปลายภาค/.test(s.title),
+        pct: s.total_steps > 0 ? Math.round((100 * done) / s.total_steps) : undefined,
+        to: `/sessions/${s.session_no}`,
+      }
+    })
 }
 
 // ปุ่มรอง "บทเรียน" (ข้างปุ่มเข้าห้องเรียน): ปุ่มขาวนูน → หน้ารายการคาบทั้งหมด

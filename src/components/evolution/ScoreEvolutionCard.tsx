@@ -228,5 +228,5 @@ export function ScoreEvolutionCard({
 // h-0 + min-h-full = ไม่นับความสูงตัวเองตอนจัดแถว แต่ยืดเต็มความสูงแถว · ระยะบน-ล่างเท่าการ์ดเรียนต่อ (ใช้ padding แทน margin)
 // fit=false (การ์ดข้าง ๆ เตี้ย เช่น ยังไม่มีคาบเปิด): ใช้ความสูงของการ์ดเองตามปกติ กันเนื้อหาถูกตัด
 export function EvolutionSlot({ fit = true, children }: { fit?: boolean; children: ReactNode }) {
-  return <div className={`min-w-0 ${fit ? 'pb-4 pt-3 sm:pt-6 lg:h-0 lg:min-h-full lg:pb-6 lg:pt-10' : ''}`}>{children}</div>
+  return <div className={`min-w-0 ${fit ? 'pb-4 pt-1 lg:h-0 lg:min-h-full lg:pb-6 lg:pt-2' : ''}`}>{children}</div>
 }

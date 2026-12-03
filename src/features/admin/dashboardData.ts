@@ -20,7 +20,7 @@ export function averageByClassroom(rows: GradebookRow[], roomName: Map<string, s
       average: Math.round((totals.reduce((a, b) => a + b, 0) / totals.length) * 10) / 10,
       students: totals.length,
     }))
-    .sort((a, b) => a.classroom.localeCompare(b.classroom, 'th'))
+    .sort((a, b) => a.classroom.localeCompare(b.classroom, 'th', { numeric: true }))
 }
 
 export interface MissedQuestion {

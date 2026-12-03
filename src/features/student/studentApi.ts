@@ -6,7 +6,7 @@ import type { AssignmentRow } from '@/lib/database.types'
 export interface StudentStats {
   totalXp: number
   badgeCount: number
-  pending: AssignmentRow[] // งานที่ยังไม่ส่ง เรียงตามกำหนดส่ง
+  pending: (AssignmentRow & { returned: boolean })[] // งานที่ครูส่งคืนให้แก้ก่อน แล้วตามด้วยงานที่ยังไม่ส่ง เรียงตามกำหนดส่ง
 }
 
 export async function fetchStudentStats(studentId: string): Promise<StudentStats> {
@@ -24,9 +24,11 @@ export async function fetchStudentStats(studentId: string): Promise<StudentStats
   const done = new Set(
     submissions.data.filter((s) => s.status === 'submitted' || s.status === 'graded').map((s) => s.assignment_id),
   )
+  const returned = new Set(submissions.data.filter((s) => s.status === 'returned').map((s) => s.assignment_id))
   const pending = assignments.data
     .filter((a) => !done.has(a.id) && a.type !== 'score_only')
-    .sort((a, b) => (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'))
+    .map((a) => ({ ...a, returned: returned.has(a.id) }))
+    .sort((a, b) => Number(b.returned) - Number(a.returned) || (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'))
 
   return {
     totalXp: xp.data.reduce((sum, e) => sum + e.xp, 0),

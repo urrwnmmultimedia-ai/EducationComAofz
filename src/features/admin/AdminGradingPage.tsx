@@ -13,7 +13,7 @@ import { SubmissionView } from '@/features/assignments/SubmissionView'
 import { Markdown } from '@/features/lessons/Markdown'
 import { fetchGradingData, gradeSubmission, setScore, type GradingData } from './adminAssignmentsApi'
 
-type Filter = 'pending' | 'all'
+type Filter = 'pending' | 'returned' | 'all'
 
 const STATUS_CHIP: Record<SubmissionRow['status'] | 'none', string> = {
   none: 'bg-slate-100 text-slate-500',
@@ -47,7 +47,8 @@ function Grader({ data }: { data: GradingData }) {
   const subByStudent = useMemo(() => new Map(subs.map((s) => [s.student_id, s])), [subs])
 
   const students = data.students.filter((s) => !roomId || s.classroom_id === roomId)
-  const visible = filter === 'pending' ? students.filter((s) => subByStudent.get(s.id)?.status === 'submitted') : students
+  const visible =
+    filter === 'all' ? students : students.filter((s) => subByStudent.get(s.id)?.status === (filter === 'pending' ? 'submitted' : 'returned'))
   const [selectedId, setSelectedId] = useState<string | null>(visible[0]?.id ?? null)
   const selected = students.find((s) => s.id === selectedId) ?? visible[0] ?? null
 
@@ -115,6 +116,7 @@ function Grader({ data }: { data: GradingData }) {
           </select>
           <select className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 text-sm" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="ตัวกรอง">
             <option value="pending">เฉพาะรอตรวจ</option>
+            <option value="returned">ส่งคืนแล้ว (รอนักเรียนแก้)</option>
             <option value="all">ทุกคน</option>
           </select>
         </div>
@@ -207,6 +209,12 @@ function GradePanel({
 
   const save = async (mode: 'graded' | 'returned', thenNext: boolean, override?: number) => {
     if (status === 'saving') return
+    // ส่งคืน: ต้องบอกว่าแก้ตรงไหน คะแนนถูกล้าง (ตรวจใหม่เมื่อนักเรียนส่งฉบับแก้ไข)
+    if (mode === 'returned' && !feedback.trim()) {
+      setStatus('error')
+      setMessage('เขียนคอมเมนต์บอกนักเรียนก่อนว่าต้องแก้ตรงไหน แล้วกดส่งคืนอีกครั้ง')
+      return
+    }
     const text = override != null ? String(override) : score
     const n = text.trim() === '' ? null : Number(text)
     if (mode === 'graded' && (n == null || !Number.isFinite(n) || n < 0 || n > max)) {
@@ -218,7 +226,7 @@ function GradePanel({
     setMessage(null)
     try {
       if (submission && !submission.id.startsWith('local-')) {
-        await gradeSubmission(submission.id, mode === 'graded' ? n : (n ?? null), feedback, mode)
+        await gradeSubmission(submission.id, mode === 'graded' ? n : null, feedback, mode)
       } else {
         // ยังไม่มีงานส่งในเว็บ (เช่น ส่งกระดาษ) — กรอกคะแนนตรง
         if (mode === 'returned') {
@@ -228,7 +236,7 @@ function GradePanel({
         }
         await setScore(assignment.id, student.id, n)
       }
-      onSaved({ score: n, feedback: feedback.trim() || null, status: mode })
+      onSaved({ score: mode === 'returned' ? null : n, feedback: feedback.trim() || null, status: mode })
       setStatus('saved')
       if (thenNext) onNext()
     } catch {
@@ -362,7 +370,7 @@ function GradePanel({
         <Button variant="secondary" disabled={status === 'saving'} onClick={() => void save('graded', false)}>
           บันทึกคะแนน
         </Button>
-        {assignment.type !== 'score_only' && submission && submission.status !== 'draft' && (
+        {assignment.type !== 'score_only' && submission && submission.status !== 'draft' && submission.status !== 'returned' && (
           <Button variant="ghost" disabled={status === 'saving'} onClick={() => void save('returned', true)}>
             ↩ ส่งคืนให้แก้
           </Button>

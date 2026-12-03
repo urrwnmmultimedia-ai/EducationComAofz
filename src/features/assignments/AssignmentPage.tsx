@@ -140,14 +140,15 @@ function AssignmentForm({
       </header>
 
       {sub && (sub.status === 'graded' || sub.status === 'returned') && (
-        <section className={`rounded-3xl p-5 ring-1 ${sub.status === 'graded' ? 'bg-emerald-50 ring-emerald-200' : 'bg-amber-50 ring-amber-200'}`}>
+        <section role="status" className={`rounded-3xl p-5 ${sub.status === 'graded' ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'bg-orange-50 ring-2 ring-orange-300'}`}>
           {sub.status === 'graded' && (
             <p className="font-display text-2xl text-emerald-800">
               ได้ {Number(sub.score)} / {Number(assignment.max_score)} คะแนน
             </p>
           )}
-          {sub.status === 'returned' && <p className="font-display text-amber-900">ครูส่งงานคืนให้แก้ไข แก้แล้วกดส่งอีกครั้งนะ</p>}
-          {sub.feedback && <p className="mt-2 whitespace-pre-wrap text-slate-700">💬 ครู: {sub.feedback}</p>}
+          {sub.status === 'returned' && <p className="font-display text-lg text-orange-900">↩ ครูส่งงานคืนให้แก้</p>}
+          {sub.feedback && <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-ink">💬 ครู: {sub.feedback}</p>}
+          {sub.status === 'returned' && <p className="mt-2 text-orange-900">แก้ตามคอมเมนต์ แล้วกดส่งอีกครั้ง (งานเดิมยังอยู่ แก้ต่อได้เลย)</p>}
         </section>
       )}
 

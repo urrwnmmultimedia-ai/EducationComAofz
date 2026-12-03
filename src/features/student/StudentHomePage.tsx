@@ -177,7 +177,11 @@ function Dashboard({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-ink">{a.title}</span>
-                        <span className={`text-sm ${late ? 'text-rose-700' : 'text-ink-2'}`}>{due}</span>
+                        {a.returned ? (
+                          <span className="text-sm font-semibold text-orange-700">↩ ครูส่งคืนให้แก้</span>
+                        ) : (
+                          <span className={`text-sm ${late ? 'text-rose-700' : 'text-ink-2'}`}>{due}</span>
+                        )}
                       </span>
                       <ChevronRight className="size-5 text-slate-400" aria-hidden />
                     </Link>

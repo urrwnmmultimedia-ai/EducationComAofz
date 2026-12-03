@@ -37,6 +37,8 @@ for (const f of readdirSync(dir).sort()) {
 await db.exec(readFileSync(join(root, 'supabase', 'seed.sql'), 'utf8'))
 await db.exec(readFileSync(join(root, 'supabase', 'seed_questions.sql'), 'utf8'))
 await db.exec(readFileSync(join(root, 'supabase', 'seed_games.sql'), 'utf8'))
+// ห้องและนักเรียนทดลอง (ไม่อยู่ใน seed จริงแล้ว)
+await db.exec(readFileSync(join(root, 'supabase', 'tests', 'fixtures_students.sql'), 'utf8'))
 console.log('seed ok')
 
 const A = '00000000-0000-0000-0000-00000000000a'
@@ -432,6 +434,7 @@ check('student cannot delete own attempts', r.length === 0)
 // ---------- DB Quest (ม.5) ----------
 await db.exec(readFileSync(join(root, 'supabase', 'seed_dbquest.sql'), 'utf8'))
 await db.exec(readFileSync(join(root, 'supabase', 'seed_dbquest.sql'), 'utf8')) // รันซ้ำได้
+await db.exec(readFileSync(join(root, 'supabase', 'tests', 'fixtures_dbquest_students.sql'), 'utf8')) // นักเรียนทดลอง ม.5 (ไม่อยู่ใน seed จริงแล้ว)
 await db.exec(readFileSync(join(root, 'supabase', 'seed', 'answer_keys.sql'), 'utf8'))
 await db.exec(readFileSync(join(root, 'supabase', 'seed', 'answer_keys.sql'), 'utf8')) // รันซ้ำได้
 await db.exec(readFileSync(join(root, 'supabase', 'updates', 'dbquest_content.sql'), 'utf8')) // ไฟล์อัปเดตเนื้อหารันซ้ำได้

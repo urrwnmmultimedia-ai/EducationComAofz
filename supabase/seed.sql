@@ -1,30 +1,12 @@
 -- =============================================================
 -- Seed ข้อมูลเริ่มต้น (รันซ้ำได้ ไม่สร้างข้อมูลซ้ำ)
---   ส่วน A  ห้อง ม.3/1 + นักเรียนตัวอย่าง 5 คน (รหัส 10001–10005)
+--   (ไม่มีห้อง/นักเรียนตัวอย่าง: ครูนำเข้ารายชื่อจริงในหน้าแอดมิน · ข้อมูลทดสอบอยู่ใน supabase/tests/fixtures_students.sql)
 --   ส่วน B  หน่วยการเรียนรู้ 3 หน่วย
 --   ส่วน C  แผนการสอน 20 คาบ (ขั้นตอนในคาบ 120 นาที)
 --   ส่วน D  เนื้อหาบทเรียนฉบับร่างทุกคาบ (ครูแก้ไขได้ในหน้าแอดมิน)
 -- (app_settings และรหัสแอดมินเริ่มต้นอยู่ใน migration แล้ว)
 -- เนื้อหาทั้งหมดเป็น "ฉบับร่าง" เรียบเรียงใหม่ตามหัวข้อหนังสือเรียน — ครูควรตรวจทานก่อนใช้จริง
 -- =============================================================
-
--- ---------- A. ห้องเรียน / นักเรียนตัวอย่าง ----------
-insert into public.classrooms (name, sort_order)
-values ('ม.3/1', 1)
-on conflict (name) do nothing;
-
-insert into public.students (student_code, prefix, first_name, last_name, nickname, classroom_id, number, avatar)
-select v.code, v.prefix, v.first_name, v.last_name, v.nickname, c.id, v.number, v.avatar
-from (values
-  ('10001', 'เด็กชาย',  'ธนกร',   'ใจดี',     'ต้นกล้า', 1, 'non'),
-  ('10002', 'เด็กหญิง', 'พิมพ์ชนก', 'สายสุข',   'ใบเตย',  2, 'namwan'),
-  ('10003', 'เด็กชาย',  'ภูมิพัฒน์', 'รักเรียน',  'ภูมิ',    3, 'non'),
-  ('10004', 'เด็กหญิง', 'ณัฐธิดา',  'มีสุข',    'มายด์',  4, 'namwan'),
-  ('10005', 'เด็กชาย',  'กิตติพัศ',  'ศรีสว่าง',  'กิต',    5, 'doctor')
-) as v(code, prefix, first_name, last_name, nickname, number, avatar)
-cross join public.classrooms c
-where c.name = 'ม.3/1'
-on conflict (student_code) do nothing;
 
 -- ---------- B. หน่วยการเรียนรู้ ----------
 insert into public.units (no, title, description, indicators, objectives, mindmap)

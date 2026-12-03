@@ -46,7 +46,7 @@ export function buildGradebookSheet(gb: Gradebook): unknown[][] {
     r.nickname,
     ...gb.assignments.map((a) => {
       const w = r.work[a.id]
-      return w?.status === 'graded' ? w.score : w?.status === 'submitted' ? 'รอตรวจ' : ''
+      return w?.status === 'graded' ? w.score : w?.status === 'submitted' ? 'รอตรวจ' : w?.status === 'returned' ? 'ส่งคืนแก้' : ''
     }),
     ...gb.quizzes.map((q) => r.quiz[String(q.session_no)]?.score ?? ''),
     ...CATEGORIES.map((c) => r.scores.categories[c]?.points ?? ''),

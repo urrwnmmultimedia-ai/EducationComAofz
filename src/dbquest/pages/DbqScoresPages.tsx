@@ -17,9 +17,10 @@ import { fetchLeaderboard, fetchMyScores, type MyScores } from './dbqStudentApi'
 
 const card = 'rounded-3xl bg-white p-5 ring-1 ring-dq-100 dark:bg-dq-900 dark:ring-dq-800'
 
-const STATUS: Record<'missing' | 'submitted' | 'graded', { label: string; cls: string }> = {
+const STATUS: Record<'missing' | 'submitted' | 'returned' | 'graded', { label: string; cls: string }> = {
   missing: { label: 'ยังไม่ส่ง', cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200' },
   submitted: { label: 'ส่งแล้ว รอตรวจ', cls: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100' },
+  returned: { label: 'ครูส่งคืนให้แก้', cls: 'bg-orange-100 text-orange-900 ring-2 ring-orange-300 dark:bg-orange-950 dark:text-orange-100' },
   graded: { label: 'ตรวจแล้ว', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' },
 }
 
@@ -39,6 +40,9 @@ export function DbqAssignmentsPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl text-dq-900 dark:text-white">งานของฉัน</h1>
+      {list.some((a) => a.status === 'returned') && (
+        <NongDataSays mood="think">ครูส่งใบงานคืนให้แก้ {list.filter((a) => a.status === 'returned').length} ชิ้น อ่านคอมเมนต์ของครู แล้วเข้าไปแก้ในขั้น "ใบงาน" ของคาบนั้น แล้วกดส่งอีกครั้ง</NongDataSays>
+      )}
       {missing > 0 && <NongDataSays mood="think">มีใบงานที่ยังไม่ส่ง {missing} ชิ้น ไปทำในขั้น "ใบงาน" ของคาบนั้นได้เลย</NongDataSays>}
       {list.length === 0 && <p className={card}>ยังไม่มีใบงาน</p>}
       <ul className="space-y-3">
@@ -134,6 +138,7 @@ function ScoreSummary({ data }: { data: MyScoresData }) {
                 </span>
                 <span className="flex items-center gap-2 text-base">
                   {a.status === 'submitted' && <span className="rounded-full bg-sky-100 px-2 text-sky-800 dark:bg-sky-950 dark:text-sky-200">รอตรวจ</span>}
+                  {a.status === 'returned' && <span className="rounded-full bg-orange-100 px-2 text-orange-900 dark:bg-orange-950 dark:text-orange-100">ส่งคืนให้แก้</span>}
                   <span className="font-display">
                     {a.score ?? '–'} / {a.max_score}
                   </span>

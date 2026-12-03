@@ -73,4 +73,10 @@ describe('สมุดคะแนน DB Quest', () => {
     expect(header).toContain('สอบท้ายคาบ 3 (10)')
     expect(row).toEqual(['ม.5/1', 1, '55555', 'นายทดลอง ม.ห้า', 'ห้า', 4, 'รอตรวจ', 8, 10, '', 5, '', '', 7.5, '', 22.5, '0'])
   })
+
+  it('ไฟล์ Excel: งานที่ครูส่งคืนให้แก้', () => {
+    const row0 = gb.rows[0]!
+    const returned = { ...gb, rows: [{ ...row0, work: { ...row0.work, a2: { status: 'returned' as const, score: null, submission_id: 'y' } } }] }
+    expect(buildGradebookSheet(returned)[1]![6]).toBe('ส่งคืนแก้')
+  })
 })

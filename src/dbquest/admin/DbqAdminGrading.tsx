@@ -4,14 +4,15 @@ import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { course } from '@/content/course'
 import { useAsync } from '@/lib/useAsync'
 import { btn, displayName, formatDateTime, input, PageHeader, panel, RoomSelect } from './adminUi'
-import { fetchSubmissions, gradeSubmission, type Submission } from './dbqAdminApi'
+import { fetchSubmissions, gradeSubmission, returnSubmission, type Submission } from './dbqAdminApi'
 import { parseScoreInput } from './gradebookModel'
 import { TableWorksheetView } from '../lesson/TableWorksheet'
 import { parseSheet } from '../lesson/tableSheetModel'
 
-type Status = 'pending' | 'graded' | 'all'
+type Status = 'pending' | 'graded' | 'returned' | 'all'
 
 // ตรวจใบงาน: เห็นเกณฑ์ (rubric) + คำตอบตัวอย่าง ให้คะแนน + คอมเมนต์ ยกเลิกการตรวจได้
+// ส่งคืนให้แก้: ต้องเขียนคอมเมนต์ นักเรียนแก้แล้วส่งใหม่ = กลับมาอยู่ใน "รอตรวจ"
 export function DbqAdminGrading() {
   const [status, setStatus] = useState<Status>('pending')
   const [room, setRoom] = useState<string | null>(null)
@@ -27,6 +28,7 @@ export function DbqAdminGrading() {
         <select className={input} aria-label="สถานะ" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
           <option value="pending">รอตรวจ</option>
           <option value="graded">ตรวจแล้ว</option>
+          <option value="returned">ส่งคืนแล้ว (รอนักเรียนแก้)</option>
           <option value="all">ทั้งหมด</option>
         </select>
         <RoomSelect value={room} onChange={setRoom} />
@@ -48,7 +50,9 @@ export function DbqAdminGrading() {
       )}
       {res.status === 'success' &&
         (res.data.length === 0 ? (
-          <p className={`${panel} text-slate-500`}>{status === 'pending' ? 'ไม่มีงานรอตรวจ' : 'ไม่มีงานตามเงื่อนไขนี้'}</p>
+          <p className={`${panel} text-slate-500`}>
+            {status === 'pending' ? 'ไม่มีงานรอตรวจ' : status === 'returned' ? 'ไม่มีงานที่ส่งคืนแล้วรอนักเรียนแก้' : 'ไม่มีงานตามเงื่อนไขนี้'}
+          </p>
         ) : (
           <ul className="space-y-3">
             {res.data.map((s) => (
@@ -73,17 +77,25 @@ function GradeCard({ sub, onSaved }: { sub: Submission; onSaved: () => void }) {
   // ใบงานแบบตาราง (เช่น คาบ 2) ส่งมาเป็น JSON — แสดงเป็นตาราง
   const sheet = parseSheet(sub.content.text)
 
-  const save = async (value: number | null) => {
+  const run = async (job: () => Promise<void>) => {
     setBusy(true)
     setError(null)
     try {
-      await gradeSubmission(sub.id, value, feedback)
+      await job()
       onSaved()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ')
     } finally {
       setBusy(false)
     }
+  }
+  const save = (value: number | null) => run(() => gradeSubmission(sub.id, value, feedback))
+  const onReturn = () => {
+    if (!feedback.trim()) {
+      setError('เขียนคอมเมนต์บอกนักเรียนก่อนว่าต้องแก้ตรงไหน แล้วกดส่งคืนอีกครั้ง')
+      return
+    }
+    void run(() => returnSubmission(sub.id, feedback))
   }
   const onSave = (text: string = score) => {
     const parsed = parseScoreInput(text, max)
@@ -106,6 +118,9 @@ function GradeCard({ sub, onSaved }: { sub: Submission; onSaved: () => void }) {
           </p>
         </div>
         {sub.graded_at && <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-800">ตรวจแล้ว {sub.score}/{max}</span>}
+        {sub.returned_at && (
+          <span className="rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-900">↩ ส่งคืนแล้ว {formatDateTime(sub.returned_at)} · รอนักเรียนแก้</span>
+        )}
       </header>
       <div className="whitespace-pre-wrap rounded-xl bg-dq-50 p-3">
         {sheet ? <TableWorksheetView sheet={sheet} /> : sub.content.text || <span className="text-slate-400">(ไม่มีข้อความ)</span>}
@@ -154,7 +169,7 @@ function GradeCard({ sub, onSaved }: { sub: Submission; onSaved: () => void }) {
           />
         </label>
         <label className="min-w-48 flex-1 text-sm">
-          <span className="block text-slate-500">คอมเมนต์ถึงนักเรียน</span>
+          <span className="block text-slate-500">คอมเมนต์ถึงนักเรียน (ส่งคืนต้องเขียนว่าแก้ตรงไหน)</span>
           <input className={`${input} w-full`} maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
         </label>
         <button type="button" className={btn.primary} disabled={busy} onClick={() => onSave()}>
@@ -163,6 +178,11 @@ function GradeCard({ sub, onSaved }: { sub: Submission; onSaved: () => void }) {
         {!sub.graded_at && (
           <button type="button" className={btn.secondary} disabled={busy} onClick={() => onSave(String(max))}>
             ✓ ให้เต็ม {max}
+          </button>
+        )}
+        {!sub.returned_at && (
+          <button type="button" className={btn.secondary} disabled={busy} onClick={onReturn} title="ล้างคะแนน นักเรียนเห็นคอมเมนต์แล้วแก้ส่งใหม่ได้">
+            ↩ ส่งคืนให้แก้
           </button>
         )}
         {sub.graded_at && (

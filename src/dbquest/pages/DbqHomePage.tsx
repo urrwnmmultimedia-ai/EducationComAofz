@@ -63,7 +63,10 @@ export function DbqHomePage() {
 
 function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<typeof fetchMyScores>> }) {
   const next = nextSession(map)
-  const pending = scores.preview ? [] : scores.assignments.filter((a) => a.open && a.status === 'missing')
+  // งานค้าง: ใบงานที่ครูส่งคืนให้แก้ขึ้นก่อน แล้วตามด้วยใบงานที่ยังไม่ส่ง
+  const pending = scores.preview
+    ? []
+    : [...scores.assignments.filter((a) => a.open && a.status === 'returned'), ...scores.assignments.filter((a) => a.open && a.status === 'missing')]
   const byNo = new Map(map.map((m) => [m.session_no, m]))
   const nextUnit = next ? course.units.find((u) => u.no === next.unit_no) : undefined
   const UnitIcon = unitIcon(nextUnit?.no ?? 1)
@@ -159,7 +162,10 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-ink dark:text-white">{a.title}</span>
-                      <span className="text-sm text-ink-2 dark:text-dq-300">คาบ {a.session_no} · ยังไม่ส่ง</span>
+                      <span className="text-sm text-ink-2 dark:text-dq-300">
+                        คาบ {a.session_no} ·{' '}
+                        {a.status === 'returned' ? <span className="font-semibold text-orange-700 dark:text-orange-300">ครูส่งคืนให้แก้</span> : 'ยังไม่ส่ง'}
+                      </span>
                     </span>
                     <ChevronRight className="size-5 text-slate-400" aria-hidden />
                   </Link>

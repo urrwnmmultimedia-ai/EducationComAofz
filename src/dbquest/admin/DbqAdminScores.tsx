@@ -55,6 +55,12 @@ export function DbqAdminGradebook() {
 
 function WorkCellView({ cell, max }: { cell: GradebookRow['work'][string] | undefined; max: number }) {
   if (!cell || cell.status === 'missing') return <span className="text-slate-300">–</span>
+  if (cell.status === 'returned')
+    return (
+      <Link to="/db/admin/grading" className="rounded bg-orange-100 px-1.5 text-xs text-orange-900">
+        ส่งคืนแก้
+      </Link>
+    )
   if (cell.status === 'submitted')
     return (
       <Link to="/db/admin/grading" className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">

@@ -38,6 +38,8 @@ const submissionSchema = z.object({
   feedback: z.string().nullable(),
   submitted_at: z.string(),
   graded_at: z.string().nullable(),
+  // ครูส่งคืนให้แก้ (ฐานข้อมูลที่ยังไม่รันอัปเดต 028 = ไม่มี)
+  returned_at: z.string().nullable().optional(),
 })
 export type Submission = z.infer<typeof submissionSchema>
 

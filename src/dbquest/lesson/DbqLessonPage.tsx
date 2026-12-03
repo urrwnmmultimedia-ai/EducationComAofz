@@ -941,6 +941,8 @@ function WorksheetStep({
   const [sheet, setSheet] = useState(() => (tableCfg ? loadSheet(initialSubmission?.content.text, tableCfg) : null))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // ครูส่งคืนให้แก้: ส่งฉบับแก้ไขแล้วป้ายนี้หายทันที (ไม่ต้องรอโหลดใหม่)
+  const [returned, setReturned] = useState(() => initialSubmission?.returned_at != null)
   if (!ws) return null
   const graded = initialSubmission?.graded_at != null
   const missing = sheet && tableCfg ? missingParts(sheet, tableCfg) : []
@@ -953,6 +955,7 @@ function WorksheetStep({
     try {
       // ครูดูตัวอย่าง: ไม่ส่งจริง (เซิร์ฟเวอร์รับใบงานจากนักเรียนเท่านั้น)
       if (!preview) await submitWorksheet(ws.item_id, sheet ? serializeSheet(sheet) : text)
+      setReturned(false)
       await finish('worksheet')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ส่งไม่สำเร็จ')
@@ -964,7 +967,7 @@ function WorksheetStep({
   const submitBox = (
     <div className="space-y-3">
       {error && <p className="text-rose-600 dark:text-rose-300">{error}</p>}
-      {done && <DoneNote>ส่งใบงานแล้ว แก้แล้วส่งใหม่ได้จนกว่าครูจะตรวจ</DoneNote>}
+      {done && !returned && <DoneNote>ส่งใบงานแล้ว แก้แล้วส่งใหม่ได้จนกว่าครูจะตรวจ</DoneNote>}
       {!graded && (
         <button type="button" className={primaryBtn} disabled={busy || sending || !canSubmit} onClick={() => void onSubmit()}>
           {sending ? 'กำลังส่ง…' : done ? 'ส่งฉบับแก้ไข' : 'ส่งใบงาน'}
@@ -972,6 +975,7 @@ function WorksheetStep({
       )}
     </div>
   )
+  const returnedBox = returned ? <ReturnedNote feedback={initialSubmission?.feedback ?? null} /> : null
   const gradedBox =
     graded && initialSubmission ? (
       <div className="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/50">
@@ -1003,6 +1007,7 @@ function WorksheetStep({
           <summary className="cursor-pointer font-display text-dq-700 dark:text-dq-200">ดูคำสั่งทั้งหมด</summary>
           <div className="mt-2 whitespace-pre-line">{ws.instructions}</div>
         </details>
+        {returnedBox}
         {gradedBox}
         <WorksheetWizard sheet={sheet} cfg={tableCfg} disabled={graded} onChange={setSheet} submit={submitBox} />
       </section>
@@ -1016,6 +1021,7 @@ function WorksheetStep({
         {ws.title} <span className="text-base font-normal text-slate-500 dark:text-dq-300">({ws.max_score} คะแนน)</span>
       </h3>
       <div className="whitespace-pre-line">{ws.instructions}</div>
+      {returnedBox}
       {graded && initialSubmission ? (
         <div className="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/50">
           <p className="font-display">
@@ -1044,13 +1050,28 @@ function WorksheetStep({
         <p className="text-slate-600 dark:text-dq-300">ยังขาด: {missing.join(' · ')}</p>
       )}
       {error && <p className="text-rose-600 dark:text-rose-300">{error}</p>}
-      {done && <DoneNote>ส่งใบงานแล้ว แก้แล้วส่งใหม่ได้จนกว่าครูจะตรวจ</DoneNote>}
+      {done && !returned && <DoneNote>ส่งใบงานแล้ว แก้แล้วส่งใหม่ได้จนกว่าครูจะตรวจ</DoneNote>}
       {!graded && (
         <button type="button" className={primaryBtn} disabled={busy || sending || !canSubmit} onClick={() => void onSubmit()}>
           {sending ? 'กำลังส่ง…' : done ? 'ส่งฉบับแก้ไข' : 'ส่งใบงาน'}
         </button>
       )}
     </section>
+  )
+}
+
+// ครูส่งใบงานคืน: บอกให้ชัดว่าต้องแก้อะไร แล้วส่งใหม่
+export function ReturnedNote({ feedback }: { feedback: string | null }) {
+  return (
+    <div role="status" className="rounded-2xl bg-orange-50 p-4 ring-2 ring-orange-300 dark:bg-orange-950/40 dark:ring-orange-700">
+      <p className="font-display text-lg text-orange-900 dark:text-orange-100">↩ ครูส่งใบงานคืนให้แก้</p>
+      {feedback && (
+        <p className="mt-1 flex gap-1.5 text-base leading-relaxed text-ink dark:text-white">
+          <MessageSquare className="inline size-5 shrink-0 align-[-0.2em] text-orange-700 dark:text-orange-300" aria-hidden /> {feedback}
+        </p>
+      )}
+      <p className="mt-2 text-base text-orange-900 dark:text-orange-200">แก้ตามคอมเมนต์ แล้วกด “ส่งฉบับแก้ไข” อีกครั้ง (ใบงานเดิมยังอยู่ แก้ต่อได้เลย)</p>
+    </div>
   )
 }
 

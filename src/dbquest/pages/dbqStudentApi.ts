@@ -21,7 +21,7 @@ const myScoresSchema = z.discriminatedUnion('preview', [
         session_no: z.number().nullable(),
         max_score: num,
         open: z.boolean(),
-        status: z.enum(['missing', 'submitted', 'graded']),
+        status: z.enum(['missing', 'submitted', 'returned', 'graded']),
         score: num.nullable(),
         feedback: z.string().nullable(),
         submitted_at: z.string().nullable(),

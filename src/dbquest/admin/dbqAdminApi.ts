@@ -90,12 +90,14 @@ const submissionSchema = z.object({
   feedback: z.string().nullable(),
   submitted_at: z.string(),
   graded_at: z.string().nullable(),
+  // ครูส่งคืนให้แก้ (ฐานข้อมูลที่ยังไม่รันอัปเดต 028 = ไม่มี)
+  returned_at: z.string().nullable().optional(),
   rubric: rubricSchema,
   sample: z.string().nullable(),
 })
 export type Submission = z.infer<typeof submissionSchema>
 
-const workCell = z.object({ status: z.enum(['missing', 'submitted', 'graded']), score: numOrNull, submission_id: z.string().nullable() })
+const workCell = z.object({ status: z.enum(['missing', 'submitted', 'returned', 'graded']), score: numOrNull, submission_id: z.string().nullable() })
 export type WorkCell = z.infer<typeof workCell>
 const gradebookSchema = z.object({
   weights: z.record(z.string(), num),
@@ -161,8 +163,13 @@ export const fetchStudents = async (classroomId: string | null) =>
 
 export const fetchStudentDetail = async (id: string) => detailSchema.parse(await rpc('dbq_admin_student_detail', { p_student_id: id }))
 
-export const fetchSubmissions = async (filter: { status: 'pending' | 'graded' | 'all'; session_no?: number; classroom_id?: string }) =>
+export const fetchSubmissions = async (filter: { status: 'pending' | 'graded' | 'returned' | 'all'; session_no?: number; classroom_id?: string }) =>
   z.array(submissionSchema).parse(await rpc('dbq_admin_submissions', { p_filter: filter }))
+
+// ส่งคืนให้แก้: ล้างคะแนน เก็บคอมเมนต์ (บังคับ) นักเรียนแก้แล้วส่งใหม่ = กลับเข้ารายการรอตรวจ
+export async function returnSubmission(id: string, feedback: string): Promise<void> {
+  await rpc('dbq_admin_return_submission', { p_submission_id: id, p_feedback: feedback })
+}
 
 export async function gradeSubmission(id: string, score: number | null, feedback: string): Promise<void> {
   await rpc('dbq_admin_grade_submission', { p_submission_id: id, p_score: score, p_feedback: feedback })

@@ -4,7 +4,9 @@ import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { course } from '@/content/course'
 import { useAsync } from '@/lib/useAsync'
 import { btn, displayName, formatDateTime, input, PageHeader, panel, RoomSelect } from './adminUi'
-import { fetchSubmissions, gradeSubmission, returnSubmission, type Submission } from './dbqAdminApi'
+import { GradingBoard } from '@/components/GradingBoard'
+import { buildBoard, type Board } from '@/lib/gradingBoard'
+import { fetchGradebook, fetchSubmissions, gradeSubmission, returnSubmission, type Gradebook, type Submission } from './dbqAdminApi'
 import { parseScoreInput } from './gradebookModel'
 import { TableWorksheetView } from '../lesson/TableWorksheet'
 import { parseSheet } from '../lesson/tableSheetModel'
@@ -21,6 +23,12 @@ export function DbqAdminGrading() {
     () => fetchSubmissions({ status, ...(room ? { classroom_id: room } : {}), ...(session ? { session_no: session } : {}) }),
     [status, room, session],
   )
+  // ตารางสถานะการตรวจ งาน × ห้อง: กดช่อง = กรองรายการด้านล่างเป็นห้อง/คาบนั้น
+  const boardRes = useAsync(() => fetchGradebook(null).then(boardOf), [])
+  const reloadAll = () => {
+    res.reload()
+    boardRes.reload()
+  }
 
   return (
     <div className="space-y-4">
@@ -41,6 +49,21 @@ export function DbqAdminGrading() {
           ))}
         </select>
       </PageHeader>
+      {boardRes.status === 'success' && (
+        <section className="space-y-2">
+          <h2 className="font-display text-lg text-dq-900">สถานะการตรวจรายห้อง</h2>
+          <GradingBoard
+            board={boardRes.data}
+            onPick={(id, roomId, c) => {
+              const a = boardRes.data.rows.find((r) => r.assignment.id === id)?.assignment
+              setRoom(roomId)
+              setSession(a?.session_no ?? null)
+              setStatus(c.state === 'returned' ? 'returned' : c.state === 'pending' ? 'pending' : 'all')
+            }}
+          />
+        </section>
+      )}
+      {boardRes.status === 'error' && <ErrorBlock message={boardRes.error} onRetry={boardRes.reload} />}
       {res.status === 'loading' && <LoadingBlock />}
       {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}
       {res.status === 'success' && status === 'pending' && res.data.length > 0 && (
@@ -57,13 +80,25 @@ export function DbqAdminGrading() {
           <ul className="space-y-3">
             {res.data.map((s) => (
               <li key={s.id}>
-                <GradeCard sub={s} onSaved={res.reload} />
+                <GradeCard sub={s} onSaved={reloadAll} />
               </li>
             ))}
           </ul>
         ))}
     </div>
   )
+}
+
+// สมุดคะแนน → ตารางสถานะ (นักเรียนที่ยังเรียนอยู่เท่านั้น ห้องเรียงตามสมุดคะแนน)
+export function boardOf(gb: Gradebook): Board {
+  const active = gb.rows.filter((r) => r.is_active)
+  const rooms = new Map<string, string>()
+  for (const r of active) if (r.classroom_id && !rooms.has(r.classroom_id)) rooms.set(r.classroom_id, r.classroom_name ?? '-')
+  return buildBoard({
+    assignments: gb.assignments,
+    rooms: [...rooms].map(([id, name]) => ({ id, name })),
+    students: active.map((r) => ({ room_id: r.classroom_id, work: Object.fromEntries(Object.entries(r.work).map(([k, w]) => [k, w.status])) })),
+  })
 }
 
 function GradeCard({ sub, onSaved }: { sub: Submission; onSaved: () => void }) {

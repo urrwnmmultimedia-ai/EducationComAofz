@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { Button } from '@/components/Button'
 import { FeedbackChips, ScoreQuickPicks } from '@/components/QuickGrade'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/StatusViews'
@@ -42,8 +42,14 @@ export function AdminGradingPage() {
 function Grader({ data }: { data: GradingData }) {
   const { assignment, classrooms } = data
   const [subs, setSubs] = useState<SubmissionRow[]>(data.submissions)
-  const [roomId, setRoomId] = useState(classrooms[0]?.id ?? '')
-  const [filter, setFilter] = useState<Filter>(assignment.type === 'score_only' ? 'all' : 'pending')
+  // มาจากตารางสถานะการตรวจ: ?room=<ห้อง>&show=pending|returned|all
+  const [params] = useSearchParams()
+  const roomParam = params.get('room')
+  const showParam = params.get('show')
+  const [roomId, setRoomId] = useState(roomParam && classrooms.some((c) => c.id === roomParam) ? roomParam : (classrooms[0]?.id ?? ''))
+  const [filter, setFilter] = useState<Filter>(
+    showParam === 'pending' || showParam === 'returned' || showParam === 'all' ? showParam : assignment.type === 'score_only' ? 'all' : 'pending',
+  )
   const subByStudent = useMemo(() => new Map(subs.map((s) => [s.student_id, s])), [subs])
 
   const students = data.students.filter((s) => !roomId || s.classroom_id === roomId)
@@ -53,6 +59,8 @@ function Grader({ data }: { data: GradingData }) {
   const selected = students.find((s) => s.id === selectedId) ?? visible[0] ?? null
 
   const pendingCount = students.filter((s) => subByStudent.get(s.id)?.status === 'submitted').length
+  // รอตรวจของแต่ละห้อง (บอกในตัวเลือกห้อง ว่าห้องไหนตรวจครบแล้ว)
+  const roomPending = (rid: string) => data.students.filter((s) => s.classroom_id === rid && subByStudent.get(s.id)?.status === 'submitted').length
   const gradedCount = students.filter((s) => subByStudent.get(s.id)?.status === 'graded').length
 
   const goNext = () => {
@@ -107,11 +115,14 @@ function Grader({ data }: { data: GradingData }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <select className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 text-sm" value={roomId} onChange={(e) => setRoomId(e.target.value)} aria-label="ห้องเรียน">
-            {classrooms.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            {classrooms.map((c) => {
+              const n = roomPending(c.id)
+              return (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {n > 0 ? `รอตรวจ ${n}` : '✓ ตรวจครบ'}
+                </option>
+              )
+            })}
             <option value="">ทุกห้อง</option>
           </select>
           <select className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 text-sm" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="ตัวกรอง">

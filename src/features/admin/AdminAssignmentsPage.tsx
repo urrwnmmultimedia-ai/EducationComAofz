@@ -3,22 +3,22 @@ import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { CATEGORIES, CATEGORY_LABELS, parseWeights } from '@/lib/scoring'
 import { useAsync } from '@/lib/useAsync'
 import { fetchSettings } from '@/features/assignments/gradebookData'
-import { fetchAssignmentsAdmin } from './adminAssignmentsApi'
+import { GradingBoard } from '@/components/GradingBoard'
+import { fetchAssignmentsAdmin, fetchGradingBoardM3 } from './adminAssignmentsApi'
 
 const TYPE_LABEL = { text: 'ข้อความ', table: 'ตาราง', file: 'อัปโหลดไฟล์', link: 'ลิงก์', score_only: 'กรอกคะแนน/สอบ' } as const
 
 export function AdminAssignmentsPage() {
   const state = useAsync(async () => {
     const [data, settings] = await Promise.all([fetchAssignmentsAdmin(), fetchSettings()])
-    return { ...data, weights: parseWeights(settings.score_weights) }
+    const board = await fetchGradingBoardM3(data.assignments)
+    return { ...data, board, weights: parseWeights(settings.score_weights) }
   }, [])
 
   if (state.status === 'loading') return <LoadingBlock />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
-  const { assignments, sessions, weights, pending } = state.data
+  const { assignments, sessions, weights, pending, board } = state.data
   const sessionTitle = new Map(sessions.map((s) => [s.session_no, s.title]))
-  const waiting = assignments.filter((a) => (pending.get(a.id) ?? 0) > 0)
-  const totalWaiting = waiting.reduce((n, a) => n + (pending.get(a.id) ?? 0), 0)
 
   return (
     <div className="flex flex-col gap-5">
@@ -32,29 +32,15 @@ export function AdminAssignmentsPage() {
         </Link>
       </div>
 
-      {/* กล่องงานรอตรวจ: กดแล้วเข้าหน้าตรวจของงานนั้นเลย */}
-      <section className="rounded-3xl bg-gradient-to-br from-sky-50 to-white p-4 shadow-sm ring-1 ring-sky-200 sm:p-5">
+      {/* ตารางสถานะการตรวจ งาน × ห้อง: กดช่องแล้วเข้าหน้าตรวจของห้องนั้นเลย */}
+      <section className="space-y-2">
         <h2 className="text-lg text-brand-900">
-          งานรอตรวจ {totalWaiting > 0 ? <span className="ml-1 rounded-full bg-sky-600 px-2.5 py-0.5 text-sm text-white">{totalWaiting}</span> : null}
+          สถานะการตรวจรายห้อง {board.totalPending > 0 ? <span className="ml-1 rounded-full bg-sky-600 px-2.5 py-0.5 text-sm text-white">รอตรวจ {board.totalPending}</span> : null}
         </h2>
-        {waiting.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500">ไม่มีงานรอตรวจ 🎉</p>
-        ) : (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {waiting.map((a) => (
-              <li key={a.id}>
-                <Link
-                  to={`/admin/assignments/${a.id}/grade`}
-                  className="tq-press inline-flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-sm shadow-sm ring-1 ring-sky-200 hover:bg-sky-50"
-                >
-                  {a.session_no && <span className="font-display text-brand-700">คาบ {a.session_no}</span>}
-                  <span className="max-w-56 truncate">{a.title}</span>
-                  <span className="rounded-full bg-sky-600 px-2 font-display text-white">{pending.get(a.id)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <GradingBoard
+          board={board}
+          linkTo={(id, room, c) => `/admin/assignments/${id}/grade?room=${room}&show=${c.state === 'returned' ? 'returned' : c.state === 'pending' ? 'pending' : 'all'}`}
+        />
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">

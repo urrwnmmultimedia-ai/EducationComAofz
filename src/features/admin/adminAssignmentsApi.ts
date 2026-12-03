@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase'
 import type { AssignmentRow, ClassSessionRow, ClassroomRow, StudentRow, SubmissionRow } from '@/lib/database.types'
 import { fetchGameScores, type GameScores } from '@/features/assignments/gameScores'
 import { M3, roomsOf, studentsIn } from './courseScope'
+import { buildBoard, type Board, type WorkStatus } from '@/lib/gradingBoard'
 
 export async function fetchAssignmentsAdmin(): Promise<{
   assignments: AssignmentRow[]
@@ -19,6 +20,30 @@ export async function fetchAssignmentsAdmin(): Promise<{
   const pending = new Map<string, number>()
   for (const r of p.data) pending.set(r.assignment_id, (pending.get(r.assignment_id) ?? 0) + 1)
   return { assignments: a.data, sessions: s.data, pending }
+}
+
+// ตารางสถานะการตรวจ ม.3: ห้อง + นักเรียน + สถานะงานทุกชิ้น (ไม่รวมงานกรอกคะแนน/สอบ)
+export async function fetchGradingBoardM3(assignments: AssignmentRow[]): Promise<Board> {
+  const [c, st, sub] = await Promise.all([
+    supabase.from('classrooms').select('*').order('sort_order').order('name'),
+    supabase.from('students').select('*').eq('is_active', true),
+    supabase.from('submissions').select('assignment_id, student_id, status'),
+  ])
+  if (c.error) throw c.error
+  if (st.error) throw st.error
+  if (sub.error) throw sub.error
+  const rooms = roomsOf(c.data, M3)
+  const work = new Map<string, Record<string, WorkStatus>>()
+  for (const s of sub.data) {
+    const w = work.get(s.student_id) ?? {}
+    w[s.assignment_id] = s.status
+    work.set(s.student_id, w)
+  }
+  return buildBoard({
+    assignments: assignments.filter((a) => a.type !== 'score_only'),
+    rooms: rooms.map((r) => ({ id: r.id, name: r.name })),
+    students: studentsIn(st.data, rooms, M3).map((s) => ({ room_id: s.classroom_id, work: work.get(s.id) ?? {} })),
+  })
 }
 
 export type AssignmentInput = Pick<

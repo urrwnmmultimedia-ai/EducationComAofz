@@ -80,3 +80,16 @@ describe('สมุดคะแนน DB Quest', () => {
     expect(buildGradebookSheet(returned)[1]![6]).toBe('ส่งคืนแก้')
   })
 })
+
+describe('ตารางสถานะการตรวจ ม.5 จากสมุดคะแนน', () => {
+  it('แปลงสถานะงานรายคน เป็นช่องงาน × ห้อง', async () => {
+    const { boardOf } = await import('./DbqAdminGrading')
+    const b = boardOf(gb)
+    expect(b.rooms).toEqual([{ id: 'r1', name: 'ม.5/1' }])
+    expect(b.rows.map((r) => [r.assignment.id, r.cells.r1!.state])).toEqual([
+      ['a1', 'done'],
+      ['a2', 'pending'],
+    ])
+    expect(b.roomPending.r1).toBe(1)
+  })
+})

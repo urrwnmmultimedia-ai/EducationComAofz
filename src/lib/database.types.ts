@@ -365,7 +365,7 @@ export type Database = {
       }
       dbq_admin_gradebook: { Args: { p_classroom_id?: string | null }; Returns: Json }
       dbq_my_scores: { Args: Record<string, never>; Returns: Json }
-      dbq_leaderboard: { Args: Record<string, never>; Returns: Json }
+      dbq_leaderboard: { Args: { p_classroom_id?: string | null }; Returns: Json }
       dbq_game_titles: { Args: Record<string, never>; Returns: Json }
       admin_reset_session_scores: { Args: { p_student_id: string; p_session_no: number }; Returns: Json }
       dbq_admin_reset_session: { Args: { p_student_id: string; p_session: number }; Returns: Json }

@@ -865,6 +865,19 @@ await as(T, `select public.dbq_admin_set_setting('leaderboard_enabled', 'true')`
 r = await as(D5, `select public.dbq_leaderboard() as r`)
 check('dbq013: leaderboard ranks own room by medals', r[0].r.enabled && r[0].r.rows[0].is_me === true && r[0].r.rows[0].rank === 1 && r[0].r.rows[0].gold >= 1 && !('xp' in r[0].r.rows[0]) && r[0].r.rows.every((x) => !('student_code' in x)))
 
+// ---------- อันดับ ม.5 สำหรับครู (migration 033) ----------
+r = await as(T, `select public.dbq_leaderboard() as r`)
+check('dbq033: teacher sees all m5 students with room names and room list', r[0].r.rows.length > 0 && r[0].r.rows.every((x) => x.classroom_name && x.is_me === false) && r[0].r.rooms.length > 0)
+const room5 = r[0].r.rooms[0].id
+const r5 = await as(T, `select public.dbq_leaderboard('${room5}') as r`)
+check('dbq033: teacher can pick one room', r5[0].r.rows.every((x) => x.classroom_name === r[0].r.rooms[0].name))
+r = await as(D5, `select public.dbq_leaderboard('${room5}') as r`)
+check('dbq033: student ignores room parameter and gets no room list', r[0].r.rows.some((x) => x.is_me) && r[0].r.rooms.length === 0)
+await as(T, `select public.dbq_admin_set_setting('leaderboard_enabled', 'false')`)
+r = await as(T, `select public.dbq_leaderboard() as r`)
+check('dbq033: teacher still sees rows when board is off', r[0].r.enabled === false && r[0].r.rows.length > 0)
+await as(T, `select public.dbq_admin_set_setting('leaderboard_enabled', 'true')`)
+
 // ---------- DB Quest: ชื่อเกม (migration 014) ----------
 r = await as(D5, `select public.dbq_game_titles() as r`)
 check('dbq014: game titles for student', r[0].r['memory-match'] === '🃏 Memory Match' && r[0].r['db-terms-match'].includes('ศัพท์ฐานข้อมูล'))

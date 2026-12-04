@@ -43,8 +43,19 @@ const meSchema = z.object({
 const leaderboardSchema = z.object({
   enabled: z.boolean(),
   rows: z.array(
-    z.object({ rank: num, nickname: z.string(), avatar: z.string(), gold: num.default(0), silver: num.default(0), bronze: num.default(0), is_me: z.boolean() }),
+    z.object({
+      rank: num,
+      nickname: z.string(),
+      avatar: z.string(),
+      classroom_name: z.string().nullable().optional(),
+      gold: num.default(0),
+      silver: num.default(0),
+      bronze: num.default(0),
+      is_me: z.boolean().catch(false),
+    }),
   ),
+  // ห้อง ม.5 ให้ครูเลือก (นักเรียนได้รายการว่าง · ฐานข้อมูลก่อน 033 ไม่มี)
+  rooms: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
 })
 export type Leaderboard = z.infer<typeof leaderboardSchema>
 
@@ -56,4 +67,9 @@ async function rpc(fn: 'dbq_my_scores' | 'dbq_me' | 'dbq_leaderboard'): Promise<
 
 export const fetchMyScores = async () => myScoresSchema.parse(await rpc('dbq_my_scores'))
 export const fetchMe = async () => meSchema.parse(await rpc('dbq_me'))
-export const fetchLeaderboard = async () => leaderboardSchema.parse(await rpc('dbq_leaderboard'))
+// ครู: เลือกห้องได้ (null = ทุกห้อง ม.5) · นักเรียน: ห้องตัวเองเสมอ
+export async function fetchLeaderboard(classroomId: string | null = null): Promise<Leaderboard> {
+  const { data, error } = await supabase.rpc('dbq_leaderboard', { p_classroom_id: classroomId })
+  if (error) throw new Error(error.message)
+  return leaderboardSchema.parse(data)
+}

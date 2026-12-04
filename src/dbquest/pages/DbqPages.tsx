@@ -20,10 +20,6 @@ export function DbqSqlPage() {
   return <ComingSoon title="SQL Playground" phase={6} />
 }
 
-export function DbqGlossaryPage() {
-  return <ComingSoon title="พจนานุกรมศัพท์" phase={4} />
-}
-
 export function DbqExamPage() {
   return <ComingSoon title="แบบทดสอบ" phase={8} />
 }

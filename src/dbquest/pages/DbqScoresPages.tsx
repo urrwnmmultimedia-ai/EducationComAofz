@@ -5,13 +5,12 @@ import { useAuth } from '@/app/AuthContext'
 import { AVATARS, Avatar, type AvatarKey } from '@/components/characters/Characters'
 import { NongDataSays } from '@/components/illustrations/NongData'
 import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
-import { countMedals, MedalShelf } from '@/components/medals/Medals'
+import { MedalShelf } from '@/components/medals/Medals'
 import { setMyAvatar } from '@/features/games/gamesApi'
 import { computeGrade, formatGrade } from '@/lib/grade'
 import { useAsync } from '@/lib/useAsync'
-import { CATEGORIES, CATEGORY_LABEL, evoScore, type Scores } from '../admin/dbqAdminApi'
+import { CATEGORIES, CATEGORY_LABEL, type Scores } from '../admin/dbqAdminApi'
 import { fetchGameTitles, gameTitle } from '../gameTitles'
-import { EvolutionCard } from '../EvolutionCard'
 import { fetchMap } from '../lesson/dbqLessonApi'
 import { fetchMyScores, type MyScores } from './dbqStudentApi'
 
@@ -189,8 +188,6 @@ export function DbqMePage() {
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
   const [rawScores, titles, map] = res.data
   const scores = rawScores.preview ? EMPTY_SCORES : rawScores
-  const lessons = map.filter((m) => m.kind === 'lesson')
-  const pending = scores.assignments.filter((a) => a.open && a.status === 'missing')
   const sessionTitle = (no: number) => map.find((m) => m.session_no === no)?.title
   const avatar = identity.student?.avatar ?? 'doctor'
 
@@ -240,17 +237,6 @@ export function DbqMePage() {
 
       {tab === 'scores' && (
         <>
-          <EvolutionCard
-            score={evoScore(scores.scores)}
-            info={{
-              medals: countMedals(scores.medals),
-              pending: pending.length,
-              progressPct: lessons.length ? Math.round(lessons.reduce((s, m) => s + (m.pct ?? 0), 0) / lessons.length) : 0,
-              nextDue: pending[0]
-                ? { title: pending[0].title, to: '/db/assignments', when: pending[0].session_no ? `คาบ ${pending[0].session_no}` : 'ส่งได้เลย' }
-                : null,
-            }}
-          />
           <ScoreSummary data={scores} />
 
           {scores.games.length > 0 && (

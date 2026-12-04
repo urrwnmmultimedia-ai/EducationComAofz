@@ -3,11 +3,10 @@ import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
 import { formatGrade } from '@/lib/grade'
 import { CATEGORY_LABELS, effectiveScore, isLate, type Category } from '@/lib/scoring'
 import { useAsync } from '@/lib/useAsync'
-import { EvolutionCardM3, type EvoInfo } from './EvolutionCardM3'
 import { fetchMyScore } from './myScore'
 
-// สมุดคะแนนของนักเรียน (แท็บ "คะแนน" ในหน้า ฉัน)
-export function ScoresPanel({ studentId, info }: { studentId: string; info?: EvoInfo }) {
+// สมุดคะแนนของนักเรียน (แท็บ "คะแนน" ในหน้า ฉัน) — การ์ดวิวัฒนาการอยู่หน้าหลักที่เดียว ไม่ซ้ำที่นี่
+export function ScoresPanel({ studentId }: { studentId: string }) {
   const state = useAsync(() => fetchMyScore(studentId), [studentId])
 
   if (state.status === 'loading') return <LoadingBlock />
@@ -18,7 +17,6 @@ export function ScoresPanel({ studentId, info }: { studentId: string; info?: Evo
 
   return (
     <div className="flex flex-col gap-5">
-      <EvolutionCardM3 score={score.total} gradeScale={policy.gradeScale} info={info} />
       <section className="grid gap-4 sm:grid-cols-2">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white to-brand-50 p-5 shadow-raise ring-1 ring-brand-100">
           <span className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-action to-gold-400" aria-hidden />

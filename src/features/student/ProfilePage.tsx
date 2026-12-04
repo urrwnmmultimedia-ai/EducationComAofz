@@ -4,13 +4,11 @@ import { Award, ChartColumn, Palette, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
 import { AVATARS, Avatar, type AvatarKey } from '@/components/characters/Characters'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
-import { countMedals, MedalShelf } from '@/components/medals/Medals'
+import { MedalShelf } from '@/components/medals/Medals'
 import { useAsync } from '@/lib/useAsync'
 import { setMyAvatar } from '@/features/games/gamesApi'
 import { fetchSessionList } from '@/features/lessons/lessonsApi'
-import { courseProgressPercent } from '@/features/lessons/sessionSteps'
-import type { EvoInfo } from './EvolutionCardM3'
-import { dueCountdown, fetchMyMedals, fetchStudentStats } from './studentApi'
+import { fetchMyMedals } from './studentApi'
 import { ScoresPanel } from './ScoresPage'
 import { useViewer } from './viewer'
 
@@ -29,8 +27,8 @@ export function ProfilePage() {
   const [params, setParams] = useSearchParams()
   const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : 'scores'
   const state = useAsync(async () => {
-    const [medals, stats, sessions] = await Promise.all([fetchMyMedals(), fetchStudentStats(studentId), fetchSessionList()])
-    return { medals, stats, sessions }
+    const [medals, sessions] = await Promise.all([fetchMyMedals(), fetchSessionList()])
+    return { medals, sessions }
   }, [studentId])
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -38,15 +36,7 @@ export function ProfilePage() {
   if (!student) return null
   if (state.status === 'loading') return <LoadingBlock />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
-  const { medals, stats, sessions } = state.data
-  // ข้อมูลประกอบในการ์ดวิวัฒนาการ (แท็บคะแนน)
-  const next = stats.pending[0]
-  const info: EvoInfo = {
-    medals: countMedals(medals),
-    pending: stats.pending.length,
-    progressPct: courseProgressPercent(sessions),
-    nextDue: next ? { title: next.title, to: `/assignments/${next.id}`, when: dueCountdown(next.due_at) } : null,
-  }
+  const { medals, sessions } = state.data
 
   const choose = async (key: AvatarKey) => {
     if (isPreview || saving || key === student.avatar) return
@@ -82,7 +72,7 @@ export function ProfilePage() {
         ))}
       </div>
 
-      {tab === 'scores' && <ScoresPanel studentId={studentId} info={info} />}
+      {tab === 'scores' && <ScoresPanel studentId={studentId} />}
 
       {tab === 'badges' && (
         <section className="tq-card p-5">

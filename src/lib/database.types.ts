@@ -39,6 +39,7 @@ export type StudentRow = {
   classroom_id: string | null
   number: number | null
   avatar: string
+  photo_bonus_at?: string | null
   is_active: boolean
   bound_auth_uid: string | null
   bound_device_key: string | null

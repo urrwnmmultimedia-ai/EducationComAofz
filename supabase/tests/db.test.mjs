@@ -990,5 +990,21 @@ check('photo034: remove returns files and restores cartoon', r[0].r.remove.inclu
 check('photo034: photo avatar needs an approved photo', await fails(D3, `select public.set_my_avatar('photo')`))
 check('photo034: teacher cannot submit a photo', await fails(T, `select public.submit_my_photo('${p1}')`))
 
+// ---------- คะแนนพิเศษรูปประจำตัว (migration 035) ----------
+const before5 = (await as(D5, `select public.dbq_my_scores() as r`))[0].r.scores
+check('bonus035: no bonus before approval', Number(before5.bonus) === 0)
+const p5 = `${sidD5}/cccc-5.webp`
+await db.exec(`insert into storage.objects (bucket_id, name) values ('avatars', '${p5}')`)
+await as(D5, `select public.submit_my_photo('${p5}')`)
+check('bonus035: pending photo gives no bonus', Number((await as(D5, `select public.dbq_my_scores() as r`))[0].r.scores.bonus) === 0)
+await as(T, `select public.admin_review_photo('${sidD5}', true)`)
+const after5 = (await as(D5, `select public.dbq_my_scores() as r`))[0].r.scores
+check('bonus035: approved photo adds 3 to the m5 total', Number(after5.bonus) === 3 && Math.abs(Number(after5.total) - Math.min(100, Number(before5.total) + 3)) < 0.01)
+check('bonus035: my_photo reports bonus', Number((await as(D5, `select public.my_photo() as r`))[0].r.bonus) === 3)
+await as(D5, `select public.remove_my_photo()`)
+check('bonus035: bonus kept after removing the photo', Number((await as(D5, `select public.dbq_my_scores() as r`))[0].r.scores.bonus) === 3)
+check('bonus035: m3 student who removed photo still has bonus (approved earlier in 034)', (await db.query(`select photo_bonus_at is not null as b from public.students where id = '${sidD3}'`)).rows[0].b === true)
+check('bonus035: photo_bonus not callable by client', await fails(D5, `select public.photo_bonus('${sidD5}')`))
+
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED')
 process.exit(failed ? 1 : 0)

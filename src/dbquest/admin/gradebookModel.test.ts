@@ -14,6 +14,7 @@ const scores = (total: number): Scores => ({
     final: { ...empty, weight: 20 },
   },
   total,
+  bonus: 0,
   available: 45,
   current_pct: 50,
 })

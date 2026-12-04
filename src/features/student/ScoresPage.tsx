@@ -24,6 +24,7 @@ export function ScoresPanel({ studentId }: { studentId: string }) {
           <p className="font-display text-5xl text-brand-700">{score.total}</p>
           <ProgressBar value={score.total} className="mt-2" />
           <p className="mt-2 text-slate-600">เกรดถ้าจบเทอมตอนนี้: {formatGrade(score.grade)}</p>
+          {score.bonus > 0 && <p className="mt-1 text-sm font-semibold text-amber-800">รวมคะแนนพิเศษรูปประจำตัว +{score.bonus} แล้ว</p>}
         </div>
         <div className="rounded-3xl bg-gradient-to-br from-mint-400/20 to-sky2-400/20 p-5 shadow-raise ring-1 ring-mint-400/50">
           <p className="text-sm text-slate-600">เกรดคาดการณ์ (ถ้าทำได้แบบนี้ต่อไป)</p>

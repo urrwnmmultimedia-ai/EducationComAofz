@@ -1,3 +1,4 @@
+import { PhotoReminder } from '@/components/avatar/PhotoReminder'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { BookOpen, House, LogOut, Trophy, UserRound } from 'lucide-react'
@@ -61,6 +62,7 @@ export function StudentLayout() {
       </TopBar>
 
       <main className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-6">
+        <PhotoReminder />
         <Outlet />
       </main>
 

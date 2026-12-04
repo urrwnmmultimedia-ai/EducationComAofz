@@ -40,7 +40,7 @@ export function PhotoSection({ studentId, isPreview, onChanged }: { studentId: s
       <div>
         <h2 className="text-lg text-brand-900 dark:text-white">รูปประจำตัวของฉัน</h2>
         <p className="mt-1 text-sm text-ink-2 dark:text-dq-300">
-          ใช้รูปหน้าตัวเองแทนตัวการ์ตูน เพื่อนและครูจะเห็นในหน้าอันดับและหน้าอื่น ๆ · ครูดูก่อนขึ้นจริง · ลบได้ทุกเมื่อ
+          ใช้รูปหน้าตัวเองแทนตัวการ์ตูน เพื่อนและครูจะเห็นในหน้าอันดับและหน้าอื่น ๆ · ครูดูก่อนขึ้นจริง · ลบได้ทุกเมื่อ · ครูอนุมัติครั้งแรกได้คะแนนพิเศษ +3
         </p>
       </div>
 

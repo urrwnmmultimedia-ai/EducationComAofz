@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { BookOpen, BookText, ClipboardList, House, LogOut, Moon, Sun, Trophy, UserRound } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
+import { PhotoReminder } from '@/components/avatar/PhotoReminder'
 import { Backdrop, BottomNav, BrandMark, PreviewBanner, TopBar, TopNav, type NavItem } from '@/components/shell/Shell'
 import { useTheme } from './useTheme'
 
@@ -73,6 +74,7 @@ export function DbqLayout() {
       </TopBar>
 
       <main className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-6">
+        <PhotoReminder />
         <Outlet />
       </main>
 

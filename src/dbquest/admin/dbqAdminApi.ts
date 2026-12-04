@@ -29,6 +29,7 @@ export const scoresSchema = z.object({
   // partialRecord: ฐานข้อมูลที่ยังไม่รันอัปเดต 030 ไม่มีหมวด activity
   categories: z.partialRecord(z.enum(CATEGORIES), categoryScore),
   total: num,
+  bonus: num.default(0), // คะแนนพิเศษรูปประจำตัว (035) รวมใน total แล้ว
   available: num,
   current_pct: numOrNull,
   // คะแนนที่ทำได้ตอนนี้ (เฉพาะคาบที่เปิดแล้ว) ใช้กับวิวัฒนาการ — ฐานข้อมูลที่ยังไม่รันอัปเดต 025 = ไม่มี

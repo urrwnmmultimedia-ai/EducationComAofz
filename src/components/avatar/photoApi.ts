@@ -60,7 +60,12 @@ async function call(fn: string, args?: Record<string, unknown>): Promise<unknown
 }
 
 // ---------- นักเรียน ----------
-const myPhotoSchema = z.object({ photo: z.string().nullable(), pending: z.string().nullable(), using_photo: z.boolean() })
+const myPhotoSchema = z.object({
+  photo: z.string().nullable(),
+  pending: z.string().nullable(),
+  using_photo: z.boolean(),
+  bonus: z.coerce.number().default(0), // คะแนนพิเศษที่ได้แล้ว (035)
+})
 export type MyPhoto = z.infer<typeof myPhotoSchema>
 export const fetchMyPhoto = async () => myPhotoSchema.parse(await call('my_photo'))
 

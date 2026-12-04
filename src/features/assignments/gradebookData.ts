@@ -5,6 +5,7 @@ import {
   CATEGORY_LABELS,
   computeStudentScore,
   parseGradeScale,
+  PHOTO_BONUS,
   parseWeights,
   splitForPp5,
   type Category,
@@ -71,7 +72,7 @@ export function buildGradebook(
   const items = [...toScoredItems(assignments), ...gameItems(games)]
   return students.map((student) => ({
     student,
-    score: computeStudentScore(items, withGameEntries(student.id, entriesFor(student.id, subs), games), policy, xpByStudent.get(student.id) ?? 0),
+    score: computeStudentScore(items, withGameEntries(student.id, entriesFor(student.id, subs), games), policy, xpByStudent.get(student.id) ?? 0, student.photo_bonus_at ? PHOTO_BONUS : 0),
   }))
 }
 

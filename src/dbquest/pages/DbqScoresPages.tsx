@@ -88,6 +88,7 @@ function ScoreSummary({ data }: { data: MyScoresData }) {
           <p className="font-display text-5xl text-brand-700 dark:text-dq-100">{s.total}</p>
           <ProgressBar value={s.total} className="mt-2" />
           <p className="mt-2 text-slate-600 dark:text-dq-300">เกรดถ้าจบเทอมตอนนี้: {formatGrade(computeGrade(s.total))}</p>
+          {s.bonus > 0 && <p className="mt-1 text-sm font-semibold text-amber-800 dark:text-amber-200">รวมคะแนนพิเศษรูปประจำตัว +{s.bonus} แล้ว</p>}
         </div>
         <div className="rounded-3xl bg-gradient-to-br from-mint-400/20 to-sky2-400/20 p-5 shadow-raise ring-1 ring-mint-400/50 dark:shadow-none">
           <p className="text-base text-slate-600 dark:text-dq-300">เกรดคาดการณ์ (ถ้าทำได้แบบนี้ต่อไป)</p>
@@ -167,6 +168,7 @@ const EMPTY_SCORES: MyScoresData = {
       CATEGORIES.map((c) => [c, { weight: 0, earned: null, max: null, pct: null, points: null }]),
     ) as Scores['categories'],
     total: 0,
+    bonus: 0,
     available: 0,
     current_pct: null,
   },

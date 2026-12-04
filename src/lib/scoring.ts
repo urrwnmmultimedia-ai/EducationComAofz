@@ -124,8 +124,12 @@ function sessionSlots(inCat: ScoredItem[], entries: Map<string, ScoreEntry>, pol
   }
 }
 
+// คะแนนพิเศษ: ครูอนุมัติรูปประจำตัวจริง (migration 035) — ได้ครั้งเดียว บวกในคะแนนรวม ไม่เกิน 100
+export const PHOTO_BONUS = 3
+
 export interface StudentScore {
   categories: CategoryResult[]
+  bonus: number // คะแนนพิเศษที่รวมอยู่ใน total แล้ว
   total: number // 0–100 จากรายการทั้งหมด (ยังไม่ได้คะแนน = 0)
   grade: number
   predictedTotal: number | null // คาดการณ์จากรายการที่ตรวจแล้ว
@@ -139,6 +143,7 @@ export function computeStudentScore(
   entries: Map<string, ScoreEntry>,
   policy: ScoringPolicy,
   totalXp = 0,
+  bonus = 0,
 ): StudentScore {
   // เกม/กิจกรรมในคาบ แสดงเมื่อครูให้น้ำหนักแล้วเท่านั้น (ตั้งค่าเก่าที่ยังไม่มี = ไม่มีช่องนี้)
   const cats = SCORE_CATEGORIES.filter((c) => (c !== 'game' && c !== 'activity') || policy.weights[c] > 0)
@@ -184,7 +189,7 @@ export function computeStudentScore(
     })
   }
 
-  const total = round2(categories.reduce((s, c) => s + c.scaled, 0))
+  const total = round2(Math.min(100, categories.reduce((s, c) => s + c.scaled, 0) + bonus))
 
   // คาดการณ์: ใช้สัดส่วนที่ทำได้ในคาบที่ตรวจแล้ว แล้วเฉลี่ยตามน้ำหนักของหมวดที่มีคะแนน
   let earned = 0
@@ -196,10 +201,11 @@ export function computeStudentScore(
     }
   }
   const weightAll = categories.reduce((s, c) => s + c.weight, 0)
-  const predictedTotal = weightSeen > 0 && weightAll > 0 ? round2((earned / weightSeen) * weightAll) : null
+  const predictedTotal = weightSeen > 0 && weightAll > 0 ? round2(Math.min(100, (earned / weightSeen) * weightAll + bonus)) : null
 
   return {
     categories,
+    bonus,
     total,
     grade: computeGrade(total, policy.gradeScale),
     predictedTotal,

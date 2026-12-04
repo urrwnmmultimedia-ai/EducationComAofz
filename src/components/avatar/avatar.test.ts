@@ -42,3 +42,21 @@ describe('face crop', () => {
     expect(clampCrop(800, 600, { cx: 400, cy: 300, size: 10 }).size).toBe(64)
   })
 })
+
+describe('photo bonus', () => {
+  it('adds the bonus to the total and caps at 100', async () => {
+    const { computeStudentScore, PHOTO_BONUS } = await import('@/lib/scoring')
+    const policy = {
+      weights: { knowledge: 50, skill: 50, affective: 0, game: 0, activity: 0, exam: 0 } as never,
+      latePenaltyPct: 0, gradeScale: [], affectiveFullXp: 100,
+    } as never
+    const items = [{ id: 'a', category: 'knowledge', maxScore: 10, dueAt: null, sessionNo: 1 }] as never
+    const entries = new Map([['a', { score: 10, submittedAt: null }]])
+    const base = computeStudentScore(items, entries, policy, 0)
+    const withBonus = computeStudentScore(items, entries, policy, 0, PHOTO_BONUS)
+    expect(PHOTO_BONUS).toBe(3)
+    expect(withBonus.bonus).toBe(3)
+    expect(withBonus.total).toBe(Math.min(100, base.total + 3))
+    expect(base.bonus).toBe(0)
+  })
+})

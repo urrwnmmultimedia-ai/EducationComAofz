@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { NongData, NongDataSays } from '@/components/illustrations/NongData'
 import { StepJourney } from '@/components/StepJourney'
-import { LoadingBlock, ErrorBlock } from '@/components/StatusViews'
+import { LoadingBlock, ErrorBlock, ProgressBar } from '@/components/StatusViews'
 import { course, findSession, findUnit, type StepKey } from '@/content/course'
 import { loadSessionContent, type GuideSlot, type SessionContent } from '@/content/lesson'
 import type { Json } from '@/lib/database.types'
@@ -86,22 +86,34 @@ export function DbqLessonPage() {
   const after = useSearchParams()[0].get('after') as StepKey | null
   const session = findSession(no)
   const res = useAsync(() => loadLesson(no), [no])
+  // ความคืบหน้าในแถบหัวคาบ: LessonFlow รายงานขึ้นมาทุกครั้งที่ทำขั้นเสร็จ
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
   if (!session) return <NongDataSays mood="think">ไม่พบคาบนี้</NongDataSays>
   const unit = findUnit(session.unit)
   return (
     <div className="space-y-6">
-      <header>
-        <Link to="/db/map" className="inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-ink-2 hover:text-ink dark:text-dq-300">
-          <ArrowLeft className="size-4" aria-hidden /> บทเรียนทั้งหมด
+      {/* หัวคาบแบบเดียวกับ ม.3: เส้นทางย้อนกลับ + แถบสีประจำวิชา (ชื่อคาบ หน่วย ความคืบหน้า) */}
+      <nav className="-mb-2 flex items-center gap-1 text-sm text-ink-2 dark:text-dq-300">
+        <Link to="/db/map" className="inline-flex min-h-11 items-center gap-1.5 font-semibold hover:text-ink dark:hover:text-white">
+          <ArrowLeft className="size-4" aria-hidden /> บทเรียน
         </Link>
-        <h1 className="mt-1 text-[1.45rem] leading-tight text-ink sm:text-[2.1rem] dark:text-white">
-          คาบ {session.no}: {session.title}
-        </h1>
-        {unit && (
-          <p className="mt-1 text-base text-ink-2 dark:text-dq-300">
-            หน่วย {unit.no} · {unit.title}
-          </p>
+        {unit && <span>/ หน่วยที่ {unit.no}</span>}
+        <span>/ คาบที่ {session.no}</span>
+      </nav>
+      <header className="rounded-3xl bg-gradient-to-br from-db-600 to-db-700 p-5 text-white shadow-lg sm:p-6 dark:from-db-700 dark:to-db-900">
+        <p className="text-sm text-db-100">
+          คาบที่ {session.no}
+          {unit && ` · หน่วย ${unit.no} ${unit.title}`}
+        </p>
+        <h1 className="mt-1 text-2xl leading-tight sm:text-3xl">{session.title}</h1>
+        {progress && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+            <ProgressBar value={progress.total ? Math.round((progress.done / progress.total) * 100) : 0} className="w-40 bg-white/20" />
+            <span>
+              ทำแล้ว {progress.done}/{progress.total} ขั้น
+            </span>
+          </div>
         )}
       </header>
       {res.status === 'loading' && <LoadingBlock label="กำลังเปิดบทเรียน…" />}
@@ -113,15 +125,29 @@ export function DbqLessonPage() {
       )}
       {res.data?.kind === 'no-content' && <NongDataSays mood="think">เนื้อหาคาบนี้กำลังเตรียมอยู่ อีกไม่นานเปิดให้เรียนแน่นอน</NongDataSays>}
       {res.data?.kind === 'ok' && (
-        <LessonFlow key={`${no}:${after ?? ''}`} no={no} content={res.data.content} initial={res.data.state} after={after} />
+        <LessonFlow key={`${no}:${after ?? ''}`} no={no} content={res.data.content} initial={res.data.state} after={after} onProgress={setProgress} />
       )}
     </div>
   )
 }
 
-function LessonFlow({ no, content, initial, after }: { no: number; content: SessionContent; initial: SessionState; after: StepKey | null }) {
+function LessonFlow({
+  no,
+  content,
+  initial,
+  after,
+  onProgress,
+}: {
+  no: number
+  content: SessionContent
+  initial: SessionState
+  after: StepKey | null
+  onProgress: (p: { done: number; total: number }) => void
+}) {
   const steps = initial.steps
   const [done, setDone] = useState(() => new Set(Object.keys(initial.done) as StepKey[]))
+  const doneCount = steps.filter((s) => done.has(s)).length
+  useEffect(() => onProgress({ done: doneCount, total: steps.length }), [onProgress, doneCount, steps.length])
   const [solved, setSolved] = useState(() => new Set(initial.solved))
   const [attempted, setAttempted] = useState(() => new Set(initial.attempted))
   // ต้องผ่านทีละขั้น: ไปได้ถึงขั้นแรกที่ยังไม่ผ่านเท่านั้น (โหมดครูไปได้ทุกขั้น)
@@ -185,7 +211,6 @@ function LessonFlow({ no, content, initial, after }: { no: number; content: Sess
   }
   return (
     <>
-      {initial.preview && <p className="rounded-2xl bg-xp-300/40 px-4 py-2 text-base">โหมดครู: ทำได้ทุกขั้นแต่ไม่บันทึกผล</p>}
       <StepJourney
         steps={steps.map((s) => ({ key: s, label: STEP_TITLE[s], icon: STEP_ICON[s] }))}
         current={current}
@@ -193,6 +218,9 @@ function LessonFlow({ no, content, initial, after }: { no: number; content: Sess
         locked={new Set(steps.filter((s) => !reachable(s)))}
         onSelect={(k) => reachable(k as StepKey) && setCurrent(k as StepKey)}
       />
+
+      {/* ลำดับเดียวกับหน้าคาบ ม.3: แถบขั้น → หมายเหตุโหมดครู → คู่หู → เนื้อหาขั้น */}
+      {initial.preview && <p className="rounded-2xl bg-xp-300/40 px-4 py-2 text-base">โหมดครู: ทำได้ทุกขั้นแต่ไม่บันทึกผล</p>}
 
       {/* ทุยคู่หู (คาบ 5 ขึ้นไป): ตัวละครขั้นปัจจุบันของนักเรียน + บทพูดของขั้นนี้ + อันดับในห้อง */}
       {no >= BUDDY_FROM_SESSION && <EvoBuddyDb sessionNo={no} step={current} refreshKey={done.size} />}

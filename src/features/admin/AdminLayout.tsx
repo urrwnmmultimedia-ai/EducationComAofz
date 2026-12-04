@@ -1,6 +1,7 @@
 import {
   BookOpen,
   ClipboardCheck,
+  Camera,
   FileQuestion,
   Gamepad2,
   LayoutDashboard,
@@ -25,6 +26,7 @@ const NAV: NavItem[] = [
   { to: '/admin/progress', label: 'ความคืบหน้านักเรียน', icon: Users },
   { to: '/admin/students', label: 'รายชื่อนักเรียน', icon: UserCog },
   { to: '/admin/classrooms', label: 'ห้องเรียน', icon: School },
+  { to: '/admin/photos', label: 'รูปประจำตัว', icon: Camera },
   { to: '/admin/settings', label: 'ตั้งค่า', icon: Settings },
 ]
 

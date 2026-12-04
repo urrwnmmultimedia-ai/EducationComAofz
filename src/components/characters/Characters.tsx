@@ -1,3 +1,6 @@
+import { PhotoAvatar } from '@/components/avatar/PhotoAvatar'
+import { photoPathOf } from '@/components/avatar/photoApi'
+
 // ตัวละครนำทาง วาดเองแบบเรียบง่าย (ไม่ได้ลอกจากหนังสือเรียน)
 interface CharacterProps {
   className?: string
@@ -113,7 +116,10 @@ export const AVATARS = {
 
 export type AvatarKey = keyof typeof AVATARS
 
+// "photo:<path>" = รูปจริงที่ครูอนุมัติแล้ว (migration 034) ใช้แทนตัวการ์ตูนทุกที่
 export function Avatar({ name, className }: { name: string; className?: string }) {
+  const photo = photoPathOf(name)
+  if (photo) return <PhotoAvatar path={photo} className={className} fallback={<Non className={className} />} />
   const entry = name in AVATARS ? AVATARS[name as AvatarKey] : AVATARS.non
   const { Component } = entry
   return <Component className={className} title={entry.label} />

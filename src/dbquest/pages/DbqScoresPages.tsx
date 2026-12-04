@@ -6,6 +6,7 @@ import { AVATARS, Avatar, type AvatarKey } from '@/components/characters/Charact
 import { NongDataSays } from '@/components/illustrations/NongData'
 import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
 import { MedalShelf } from '@/components/medals/Medals'
+import { PhotoSection } from '@/components/avatar/PhotoSection'
 import { setMyAvatar } from '@/features/games/gamesApi'
 import { computeGrade, formatGrade } from '@/lib/grade'
 import { useAsync } from '@/lib/useAsync'
@@ -264,9 +265,11 @@ export function DbqMePage() {
         </section>
       )}
 
+      {tab === 'avatar' && <PhotoSection studentId={identity.student?.id ?? ''} isPreview={isPreview} onChanged={refresh} />}
+
       {tab === 'avatar' && (
         <section className={card}>
-          <h2 className="mb-3 text-xl text-dq-900 dark:text-white">เลือกอวาตาร์</h2>
+          <h2 className="mb-3 text-xl text-dq-900 dark:text-white">หรือเลือกตัวการ์ตูน</h2>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
             {(Object.keys(AVATARS) as AvatarKey[]).map((k) => (
               <button

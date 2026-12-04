@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router'
 import { Award, ChartColumn, Palette, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
 import { AVATARS, Avatar, type AvatarKey } from '@/components/characters/Characters'
+import { PhotoSection } from '@/components/avatar/PhotoSection'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { MedalShelf } from '@/components/medals/Medals'
 import { useAsync } from '@/lib/useAsync'
@@ -81,9 +82,11 @@ export function ProfilePage() {
         </section>
       )}
 
+      {tab === 'avatar' && <PhotoSection studentId={studentId} isPreview={isPreview} onChanged={refresh} />}
+
       {tab === 'avatar' && (
         <section className="tq-card p-5">
-          <h2 className="mb-3 text-lg text-brand-900">เลือกอวาตาร์</h2>
+          <h2 className="mb-3 text-lg text-brand-900">หรือเลือกตัวการ์ตูน</h2>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
             {(Object.keys(AVATARS) as AvatarKey[]).map((k) => (
               <button

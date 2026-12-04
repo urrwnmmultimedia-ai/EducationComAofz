@@ -954,5 +954,41 @@ check('evo032: hidden leaderboard hides race for m3', r[0].r.enabled === false)
 await db.exec(`update public.app_settings set leaderboard_mode = 'top10'`)
 r = await as(D5, `select public.evo_race() as r`)
 check('evo032: m5 race on', r[0].r.enabled === true && Number(r[0].r.me) === 100)
+// ---------- รูปประจำตัว (migration 034) ----------
+const fails = async (uid, sql) => { try { await as(uid, sql); return false } catch { return true } }
+const p1 = `${sidD3}/aaaa-1.webp`, p2 = `${sidD3}/bbbb-2.webp`
+await db.exec(`insert into storage.objects (bucket_id, name) values ('avatars', '${p1}'), ('avatars', '${p2}')`)
+check('photo034: path must be in my own folder', await fails(D3, `select public.submit_my_photo('${sidD5}/x.webp')`))
+check('photo034: file must exist', await fails(D3, `select public.submit_my_photo('${sidD3}/nope.webp')`))
+r = await as(D3, `select public.submit_my_photo('${p1}') as r`)
+check('photo034: submit first photo', r[0].r.remove.length === 0)
+r = await as(D3, `select public.submit_my_photo('${p2}') as r`)
+check('photo034: resubmit returns old pending to delete', r[0].r.remove[0] === p1)
+check('photo034: student cannot see queue', await fails(D3, `select public.admin_photo_queue()`))
+check('photo034: student cannot approve', await fails(D3, `select public.admin_review_photo('${sidD3}', true)`))
+const cartoonBefore = (await db.query(`select avatar from public.students where id = '${sidD3}'`)).rows[0].avatar
+r = await as(T, `select public.admin_photo_queue() as r`)
+check('photo034: teacher queue lists pending photo', r[0].r.some((x) => x.student_id === sidD3 && x.pending === p2 && x.classroom_name))
+r = await as(T, `select public.admin_review_photo('${sidD3}', true) as r`)
+let ph = (await db.query(`select avatar, photo_path, photo_pending, avatar_cartoon from public.students where id = '${sidD3}'`)).rows[0]
+check('photo034: approve puts photo in avatar for every existing RPC', ph.avatar === `photo:${p2}` && ph.photo_path === p2 && ph.photo_pending === null && ph.avatar_cartoon === cartoonBefore)
+r = await as(D3, `select public.whoami() as r`)
+check('photo034: whoami returns the photo avatar', r[0].r.student.avatar === `photo:${p2}`)
+await as(D3, `select public.set_my_avatar('cat')`)
+await as(D3, `select public.set_my_avatar('photo')`)
+ph = (await db.query(`select avatar, avatar_cartoon from public.students where id = '${sidD3}'`)).rows[0]
+check('photo034: switch to cartoon and back keeps photo', ph.avatar === `photo:${p2}` && ph.avatar_cartoon === 'cat')
+r = await as(D3, `select public.my_photo() as r`)
+check('photo034: my_photo status', r[0].r.photo === p2 && r[0].r.pending === null && r[0].r.using_photo === true)
+await as(D3, `select public.submit_my_photo('${p1}')`)
+r = await as(T, `select public.admin_review_photo('${sidD3}', false) as r`)
+ph = (await db.query(`select avatar, photo_pending from public.students where id = '${sidD3}'`)).rows[0]
+check('photo034: reject drops pending and keeps current photo', r[0].r.remove[0] === p1 && ph.photo_pending === null && ph.avatar === `photo:${p2}`)
+r = await as(D3, `select public.remove_my_photo() as r`)
+ph = (await db.query(`select avatar, photo_path from public.students where id = '${sidD3}'`)).rows[0]
+check('photo034: remove returns files and restores cartoon', r[0].r.remove.includes(p2) && ph.avatar === 'cat' && ph.photo_path === null)
+check('photo034: photo avatar needs an approved photo', await fails(D3, `select public.set_my_avatar('photo')`))
+check('photo034: teacher cannot submit a photo', await fails(T, `select public.submit_my_photo('${p1}')`))
+
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED')
 process.exit(failed ? 1 : 0)

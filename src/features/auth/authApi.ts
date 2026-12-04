@@ -43,6 +43,12 @@ export type LoginResult =
   | { ok: false; error: LoginErrorCode; retryAfterSec?: number }
 
 // หน้าแรกหลังเข้าสู่ระบบ: ครูไปหน้าครู ม.3 (สลับไป DB Quest จากเมนูได้) นักเรียนไปตามวิชาของห้อง
+// สแกน QR รูปประจำตัว (/?photo=1): เข้าสู่ระบบแล้วไปแท็บ อวาตาร์ ของวิชาตัวเอง
+export function photoPathFor(identity: Identity): string {
+  if (identity.role !== 'student') return homePathFor(identity)
+  return identity.student?.course === 'dbquest_m5' ? '/db/me?tab=avatar' : '/profile?tab=avatar'
+}
+
 export function homePathFor(identity: Identity): string {
   if (identity.role === 'admin') return '/admin'
   if (identity.role === 'student') return identity.student?.course === 'dbquest_m5' ? '/db/home' : '/home'

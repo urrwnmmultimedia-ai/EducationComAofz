@@ -1,4 +1,4 @@
-import { ClipboardCheck, KeyRound, LayoutDashboard, LockOpen, NotebookTabs, School, Settings, SquarePen, UserCog, Users } from 'lucide-react'
+import { Camera, ClipboardCheck, KeyRound, LayoutDashboard, LockOpen, NotebookTabs, School, Settings, SquarePen, UserCog, Users } from 'lucide-react'
 import { AdminClassroomsPage } from '@/features/admin/AdminClassroomsPage'
 import { AdminStudentsPage } from '@/features/admin/AdminStudentsPage'
 import { DBQ } from '@/features/admin/courseScope'
@@ -15,6 +15,7 @@ const NAV: NavItem[] = [
   { to: '/db/admin/answer-keys', label: 'เฉลยทั้งหมด', icon: KeyRound },
   { to: '/db/admin/roster', label: 'รายชื่อนักเรียน', icon: UserCog },
   { to: '/db/admin/classrooms', label: 'ห้องเรียน', icon: School },
+  { to: '/db/admin/photos', label: 'รูปประจำตัว', icon: Camera },
   { to: '/db/admin/settings', label: 'ตั้งค่า', icon: Settings },
 ]
 

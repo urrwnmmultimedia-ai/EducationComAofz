@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/app/AuthContext'
 import { Button } from '@/components/Button'
 import { FullPageMessage } from '@/components/FullPageMessage'
@@ -9,13 +9,16 @@ import { Avatar, Non } from '@/components/characters/Characters'
 import { NongData } from '@/components/illustrations/NongData'
 import { Backdrop, BrandLockup, CourseChip } from '@/components/shell/Shell'
 import { markLoginCelebration } from '@/components/evolution/EvolutionCelebration'
-import { homePathFor, registerLogin, type Identity } from './authApi'
+import { homePathFor, photoPathFor, registerLogin, type Identity } from './authApi'
 import { checkCodeFormat, loginErrorMessage, sanitizeStudentInput, type CodeMode } from './code'
 import { useStudentCodeLength } from './useStudentCodeLength'
 
 export function LoginPage() {
   const { status, identity, login, logout, refresh } = useAuth()
   const navigate = useNavigate()
+  // มาจาก QR รูปประจำตัว: หลังเข้าสู่ระบบไปหน้าเลือกรูปแทนหน้าแรก
+  const [params] = useSearchParams()
+  const destFor = (id: Identity) => (params.get('photo') === '1' ? photoPathFor(id) : homePathFor(id))
   const codeLength = useStudentCodeLength(status === 'ready')
   const [mode, setMode] = useState<CodeMode>('student')
   const [code, setCode] = useState('')
@@ -67,7 +70,7 @@ export function LoginPage() {
     const enter = async () => {
       setEntering(true)
       if ((await registerLogin(st.id)) > 0) markLoginCelebration(st.id)
-      navigate(homePathFor(confirming), { replace: true })
+      navigate(destFor(confirming), { replace: true })
     }
     return (
       <main className="grid min-h-dvh place-items-center px-4 py-10">
@@ -96,7 +99,7 @@ export function LoginPage() {
       </main>
     )
   }
-  if (identity.role) return <Navigate to={homePathFor(identity)} replace />
+  if (identity.role) return <Navigate to={destFor(identity)} replace />
 
   const switchMode = (next: CodeMode) => {
     setMode(next)
@@ -118,7 +121,7 @@ export function LoginPage() {
     setSubmitting(false)
     if (result.ok) {
       if (result.identity.role === 'student') setConfirming(result.identity)
-      else navigate(homePathFor(result.identity), { replace: true })
+      else navigate(destFor(result.identity), { replace: true })
       return
     }
     // โหมดครูไม่บอกว่าผิดเพราะอะไร เพื่อไม่ให้เดาง่าย

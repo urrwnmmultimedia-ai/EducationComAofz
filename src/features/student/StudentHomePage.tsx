@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router'
+import { reportEvo } from '@/components/evolution/evoRace'
 import { ArrowRight, BookOpen, ChevronRight, CircleCheck, ClipboardList, Flame, Gamepad2, PencilLine, Star, Ticket } from 'lucide-react'
 import { EmptyBlock, ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
 import { StepPreview } from '@/components/StepJourney'
@@ -27,7 +29,7 @@ function currentSession(list: SessionListItem[]): SessionListItem | null {
 }
 
 export function StudentHomePage() {
-  const { student } = useViewer()
+  const { student, isPreview } = useViewer()
   const studentId = student?.id ?? ''
   const state = useAsync(async () => {
     const [units, sessions, stats, mine, medals] = await Promise.all([
@@ -39,6 +41,12 @@ export function StudentHomePage() {
     ])
     return { units, sessions, stats, score: mine.score.total, detail: mine.score, gradeScale: mine.policy.gradeScale, medals }
   }, [studentId])
+
+  // เก็บคะแนนวิวัฒนาการไว้ให้เพื่อนในห้องเทียบ (แข่งวิวัฒนาการ · ไม่ระบุชื่อ)
+  const evoScore = state.status === 'success' ? state.data.score : null
+  useEffect(() => {
+    if (!isPreview && studentId && evoScore != null) void reportEvo(studentId, evoScore)
+  }, [isPreview, studentId, evoScore])
 
   if (!student) return null
 
@@ -172,7 +180,7 @@ function Dashboard({
 
       <CoursePath items={pathItems(sessions)} current={current?.session_no} medals={medals} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <section className="tq-card p-5 sm:p-6">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink">งานค้าง</h2>

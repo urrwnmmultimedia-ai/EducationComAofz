@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, Bell, BookOpen, ChevronRight, CircleCheck, ClipboardList, Flag, Gamepad2, PencilLine } from 'lucide-react'
+import { reportEvo } from '@/components/evolution/evoRace'
+import { ArrowRight, Bell, BookOpen, ChevronDown, ChevronRight, CircleCheck, ClipboardList, FileCheck, Flag, Gamepad2, PencilLine, Target } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
 import { NongData } from '@/components/illustrations/NongData'
 import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
@@ -46,13 +48,14 @@ function pathItems(map: MapItem[]): PathItem[] {
     }))
 }
 
-// 6 ขั้นในทุกคาบ (แสดงในการ์ดเรียนต่อ)
+// 7 ขั้นในทุกคาบ (แสดงในการ์ดเรียนต่อ) — ตรงกับ steps ใน course.json
 const DBQ_STEPS = [
   { label: 'เปิดคาบ', icon: Bell },
   { label: 'บทเรียน', icon: BookOpen },
   { label: 'ฝึก', icon: PencilLine },
   { label: 'เกม', icon: Gamepad2 },
   { label: 'ใบงาน', icon: ClipboardList },
+  { label: 'สอบท้ายคาบ', icon: FileCheck },
   { label: 'ปิดคาบ', icon: Flag },
 ]
 
@@ -64,6 +67,12 @@ export function DbqHomePage() {
   const { identity } = useAuth()
   const name = identity.student?.nickname || identity.student?.first_name
   const res = useAsync(() => Promise.all([fetchMap(), fetchMyScores()]), [])
+  // เก็บคะแนนวิวัฒนาการไว้ให้เพื่อนในห้องเทียบ (แข่งวิวัฒนาการ · ไม่ระบุชื่อ)
+  const sid = identity.role === 'student' ? (identity.student?.id ?? null) : null
+  const evo = res.status === 'success' && !res.data[1].preview ? evoScore(res.data[1].scores) : null
+  useEffect(() => {
+    if (sid && evo != null) void reportEvo(sid, evo)
+  }, [sid, evo])
 
   return (
     <div className="flex flex-col gap-5">
@@ -159,7 +168,8 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
 
       <CoursePath items={pathItems(map)} current={next?.session_no} medals={scores.preview ? [] : scores.medals} dark />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* items-start: การ์ดสูงเท่าเนื้อหาของตัวเอง ไม่ถูกยืดจนโล่ง */}
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <section className={`${card} p-5 sm:p-6`}>
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink dark:text-white">งานค้าง</h2>
@@ -230,8 +240,9 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
                     <Icon className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate font-semibold ${open ? 'text-ink dark:text-white' : 'text-slate-500'}`}>
-                      หน่วย {u.no} · {u.title}
+                    <span className="block text-xs font-semibold text-ink-2 dark:text-dq-300">หน่วย {u.no}</span>
+                    <span className={`block line-clamp-2 font-semibold leading-snug ${open ? 'text-ink dark:text-white' : 'text-slate-500'}`}>
+                      {u.title}
                     </span>
                     <span className="mt-1 flex items-center gap-2">
                       <ProgressBar value={pct} className="h-1.5 flex-1" />
@@ -257,9 +268,16 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
         </section>
       </div>
 
-      <details className={`${card} p-5 sm:p-6`}>
-        <summary className="cursor-pointer text-lg font-semibold text-ink dark:text-white">เรียนจบแล้วเราจะทำอะไรได้</summary>
-        <ol className="mt-3 space-y-2">
+      <details className={`${card} group p-5 sm:p-6`}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-lg font-semibold text-ink dark:text-white [&::-webkit-details-marker]:hidden">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-db-50 text-db-700 dark:bg-db-700/30 dark:text-db-100">
+            <Target className="size-5" aria-hidden />
+          </span>
+          <span className="flex-1">เรียนจบแล้วเราจะทำอะไรได้</span>
+          <span className="text-sm font-normal text-ink-2 dark:text-dq-300">{course.objectives.length} ข้อ</span>
+          <ChevronDown className="size-5 shrink-0 text-ink-2 transition group-open:rotate-180 dark:text-dq-300" aria-hidden />
+        </summary>
+        <ol className="mt-4 space-y-2">
           {course.objectives.map((o) => (
             <li key={o.no} className="flex gap-3">
               <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-db-50 text-sm font-bold text-db-700 dark:bg-db-700/30 dark:text-db-100">

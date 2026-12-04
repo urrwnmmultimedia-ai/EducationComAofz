@@ -15,6 +15,8 @@ import { LessonCards } from './LessonCards'
 import { Markdown } from './Markdown'
 import { composeGuess, GAME_PASS_SCORE, warmupQuestions, type SessionStep, type StepKey, type WarmupQuestion } from './sessionSteps'
 import { useSessionPage } from './useSessionPage'
+import { BUDDY_FROM_SESSION } from '@/components/evolution/buddyLines'
+import { EvoBuddyM3 } from '@/features/student/EvoBuddyM3'
 import { WARMUP_ACTIVITIES } from './warmupActivities'
 
 const STEP_ICON: Record<StepKey, LucideIcon> = {
@@ -161,6 +163,11 @@ export function SessionPage() {
         <p className="rounded-2xl bg-sun-300/40 px-4 py-2 text-sm text-amber-900">
           โหมดครู: เห็นและทำได้เหมือนนักเรียนทุกขั้น แต่ไม่บันทึกผล (รีเฟรชแล้วเริ่มใหม่) · ครูกดข้ามขั้นได้ ส่วนนักเรียนต้องทำทีละขั้น ตอบคำถาม ส่งงาน หรือเล่นเกมให้ได้อย่างน้อย {GAME_PASS_SCORE} คะแนนก่อน จึงไปขั้นถัดไปได้
         </p>
+      )}
+
+      {/* ลิงคู่หู (คาบ 5 ขึ้นไป): ตัวละครขั้นปัจจุบันของนักเรียน + บทพูดของขั้นนี้ + อันดับในห้อง */}
+      {current && session.session_no >= BUDDY_FROM_SESSION && (
+        <EvoBuddyM3 sessionNo={session.session_no} step={current.key} refreshKey={completed.length} />
       )}
 
       {current && (

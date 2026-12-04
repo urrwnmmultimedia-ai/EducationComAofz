@@ -13,7 +13,7 @@ import { CATEGORIES, CATEGORY_LABEL, evoScore, type Scores } from '../admin/dbqA
 import { fetchGameTitles, gameTitle } from '../gameTitles'
 import { EvolutionCard } from '../EvolutionCard'
 import { fetchMap } from '../lesson/dbqLessonApi'
-import { fetchLeaderboard, fetchMyScores, type MyScores } from './dbqStudentApi'
+import { fetchMyScores, type MyScores } from './dbqStudentApi'
 
 const card = 'rounded-3xl bg-white p-5 ring-1 ring-dq-100 dark:bg-dq-900 dark:ring-dq-800'
 
@@ -181,13 +181,13 @@ export function DbqMePage() {
   const isPreview = identity.role === 'admin'
   const [params, setParams] = useSearchParams()
   const tab: MeTab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as MeTab) : 'scores'
-  const res = useAsync(() => Promise.all([fetchMyScores(), fetchLeaderboard(), fetchGameTitles(), fetchMap()]), [])
+  const res = useAsync(() => Promise.all([fetchMyScores(), fetchGameTitles(), fetchMap()]), [])
   const [saving, setSaving] = useState<string | null>(null)
   const [avatarError, setAvatarError] = useState<string | null>(null)
 
   if (res.status === 'loading') return <LoadingBlock />
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
-  const [rawScores, board, titles, map] = res.data
+  const [rawScores, titles, map] = res.data
   const scores = rawScores.preview ? EMPTY_SCORES : rawScores
   const lessons = map.filter((m) => m.kind === 'lesson')
   const pending = scores.assignments.filter((a) => a.open && a.status === 'missing')
@@ -266,27 +266,6 @@ export function DbqMePage() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-
-          {board.enabled && board.rows.length > 0 && (
-            <section className={card}>
-              <h2 className="mb-3 text-xl text-dq-900 dark:text-white">อันดับเหรียญในห้อง</h2>
-              <ol className="space-y-1">
-                {board.rows.map((r, i) => (
-                  <li key={i} className={`flex items-center gap-3 rounded-2xl px-3 py-2 ${r.is_me ? 'bg-xp-300/40 font-display' : ''}`}>
-                    <span className="w-8 text-right font-display">{r.rank}</span>
-                    <Avatar name={r.avatar} className="size-8 shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      {r.nickname}
-                      {r.is_me && ' (ฉัน)'}
-                    </span>
-                    <span className="whitespace-nowrap tabular-nums" aria-label={`ทอง ${r.gold} เงิน ${r.silver} ทองแดง ${r.bronze}`}>
-                      🥇{r.gold} 🥈{r.silver} 🥉{r.bronze}
-                    </span>
-                  </li>
-                ))}
-              </ol>
             </section>
           )}
         </>

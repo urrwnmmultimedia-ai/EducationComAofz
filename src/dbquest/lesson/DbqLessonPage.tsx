@@ -37,6 +37,8 @@ import { TableWorksheetEditor } from './TableWorksheet'
 import { WorksheetWizard } from './WorksheetWizard'
 import { loadSheet, missingParts, serializeSheet } from './tableSheetModel'
 import { composeGuide, FREE_SLOT, savedSlots } from './warmupGuide'
+import { BUDDY_FROM_SESSION } from '@/components/evolution/buddyLines'
+import { EvoBuddyDb } from '../EvoBuddyDb'
 import { guessText, ModelSortWarmup } from './warmupModels'
 
 const STEP_TITLE = Object.fromEntries(course.steps.map((s) => [s.id, s.title])) as Record<StepKey, string>
@@ -191,6 +193,9 @@ function LessonFlow({ no, content, initial, after }: { no: number; content: Sess
         locked={new Set(steps.filter((s) => !reachable(s)))}
         onSelect={(k) => reachable(k as StepKey) && setCurrent(k as StepKey)}
       />
+
+      {/* ทุยคู่หู (คาบ 5 ขึ้นไป): ตัวละครขั้นปัจจุบันของนักเรียน + บทพูดของขั้นนี้ + อันดับในห้อง */}
+      {no >= BUDDY_FROM_SESSION && <EvoBuddyDb sessionNo={no} step={current} refreshKey={done.size} />}
 
       <Deluxe.Provider value={{ on: deluxe, steps }}>
         <StepStage key={current}>

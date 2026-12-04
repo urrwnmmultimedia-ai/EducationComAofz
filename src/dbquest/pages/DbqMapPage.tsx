@@ -6,6 +6,9 @@ import { useAsync } from '@/lib/useAsync'
 import { fetchMap, type MapItem } from '../lesson/dbqLessonApi'
 import { sessionIcon } from '../unitIcons'
 import { nextSession } from './DbqHomePage'
+import { groupByUnit, RowMedal, UnitSection } from '@/components/home/UnitSections'
+import type { Medal } from '@/components/medals/Medals'
+import { fetchMyScores } from './dbqStudentApi'
 
 // ครูปลดล็อกแล้ว = มีปุ่มเริ่ม/เรียนต่อทุกคาบ · ล็อก = ไม่มีปุ่ม กดไม่ได้
 function Status({ item }: { item?: MapItem }) {
@@ -28,9 +31,8 @@ function Status({ item }: { item?: MapItem }) {
   )
 }
 
-function Row({ s, item, isNext }: { s: CourseSession; item?: MapItem; isNext: boolean }) {
+function Row({ s, item, medal, isNext }: { s: CourseSession; item?: MapItem; medal?: Medal; isNext: boolean }) {
   const open = !!item?.open
-  const unit = course.units.find((u) => u.no === s.unit)
   const Icon = sessionIcon(s)
   const body = (
     <>
@@ -45,10 +47,11 @@ function Row({ s, item, isNext }: { s: CourseSession; item?: MapItem; isNext: bo
         <span className={`block font-semibold leading-snug ${open ? 'text-ink dark:text-white' : 'text-slate-500'}`}>{s.title}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-2 dark:text-dq-300">
           <Icon className="size-4 shrink-0" aria-hidden />
-          {unit ? `หน่วย ${unit.no} · ${unit.title}` : 'คาบพิเศษ'}
+          {s.kind === 'midterm' ? 'สอบกลางภาค' : s.kind === 'final' ? 'สอบปลายภาค' : s.kind === 'project' ? 'โครงงาน' : !open ? 'ครูยังไม่เปิด' : isNext ? 'เรียนต่อคาบนี้' : item?.pct === 100 ? 'เรียนครบทุกขั้น' : `ทำไปแล้ว ${item?.pct ?? 0}%`}
         </span>
         {open && item?.pct != null && item.pct > 0 && item.pct < 100 && <ProgressBar value={item.pct} className="mt-2 h-1.5 max-w-48" />}
       </span>
+      <RowMedal medal={medal} />
       <Status item={item} />
     </>
   )
@@ -65,9 +68,13 @@ function Row({ s, item, isNext }: { s: CourseSession; item?: MapItem; isNext: bo
 
 // หน้าบทเรียน 20 คาบ: การ์ดเดียว แถวเรียงต่อกัน สีส้มอยู่ที่คาบที่ควรเรียนต่อเท่านั้น
 export function DbqMapPage() {
-  const map = useAsync(fetchMap, [])
-  const byNo = new Map(map.data?.map((m) => [m.session_no, m]))
-  const next = map.data ? nextSession(map.data) : undefined
+  const map = useAsync(async () => {
+    const [items, scores] = await Promise.all([fetchMap(), fetchMyScores().catch(() => null)])
+    const medals = scores && !scores.preview ? scores.medals : []
+    return { items, medals: new Map(medals.map((m) => [m.session_no, m])) }
+  }, [])
+  const byNo = new Map(map.data?.items.map((m) => [m.session_no, m]))
+  const next = map.data ? nextSession(map.data.items) : undefined
 
   return (
     <div className="space-y-6">
@@ -78,13 +85,26 @@ export function DbqMapPage() {
       {map.status === 'loading' && <LoadingBlock />}
       {map.status === 'error' && <ErrorBlock message={map.error} onRetry={map.reload} />}
       {map.status === 'success' && (
-        <ol className="tq-card divide-y divide-line overflow-hidden dark:divide-dq-800 dark:bg-dq-900 dark:ring-dq-800">
-          {course.sessions.map((s) => (
-            <li key={s.no}>
-              <Row s={s} item={byNo.get(s.no)} isNext={next?.session_no === s.no} />
-            </li>
-          ))}
-        </ol>
+        <div className="space-y-6">
+          {groupByUnit(course.sessions, (s) => s.unit).map((g) => {
+            const unit = course.units.find((u) => u.no === g.key)
+            return (
+              <UnitSection
+                key={`${g.key}-${g.items[0]?.no}`}
+                label={unit ? `หน่วยที่ ${unit.no}` : 'คาบพิเศษ'}
+                title={unit?.title}
+                done={g.items.filter((s) => byNo.get(s.no)?.pct === 100).length}
+                total={g.items.length}
+              >
+                {g.items.map((s) => (
+                  <li key={s.no}>
+                    <Row s={s} item={byNo.get(s.no)} medal={map.data.medals.get(s.no)} isNext={next?.session_no === s.no} />
+                  </li>
+                ))}
+              </UnitSection>
+            )
+          })}
+        </div>
       )}
     </div>
   )

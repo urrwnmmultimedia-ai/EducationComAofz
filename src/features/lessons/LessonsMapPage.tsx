@@ -1,5 +1,8 @@
 import { Link } from 'react-router'
-import { ArrowRight, BookOpen, CircleCheck, Lock } from 'lucide-react'
+import { ArrowRight, CircleCheck, Lock } from 'lucide-react'
+import { groupByUnit, RowMedal, UnitSection } from '@/components/home/UnitSections'
+import type { Medal } from '@/components/medals/Medals'
+import { fetchMyMedals } from '@/features/student/studentApi'
 import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
 import type { SessionListItem, UnitRow } from '@/lib/database.types'
 import { useAsync } from '@/lib/useAsync'
@@ -33,7 +36,7 @@ function Status({ s }: { s: SessionListItem }) {
   )
 }
 
-function Row({ s, unit, isNext }: { s: SessionListItem; unit?: UnitRow; isNext: boolean }) {
+function Row({ s, medal, isNext }: { s: SessionListItem; medal?: Medal; isNext: boolean }) {
   const open = s.is_unlocked
   const pct = pctOf(s)
   const body = (
@@ -47,12 +50,14 @@ function Row({ s, unit, isNext }: { s: SessionListItem; unit?: UnitRow; isNext: 
       </span>
       <span className="min-w-0 flex-1">
         <span className={`block font-semibold leading-snug ${open ? 'text-ink' : 'text-slate-500'}`}>{s.title}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-2">
-          <BookOpen className="size-4 shrink-0" aria-hidden />
-          {unit ? `หน่วย ${unit.no} · ${unit.title}` : 'คาบพิเศษ'}
-        </span>
+        {open && (
+          <span className="mt-0.5 block text-sm text-ink-2">
+            {isNext ? 'เรียนต่อคาบนี้' : pct === 100 ? 'เรียนครบทุกขั้น' : `ทำแล้ว ${Math.min(s.completed_steps.length, s.total_steps)}/${s.total_steps} ขั้น`}
+          </span>
+        )}
         {open && pct > 0 && pct < 100 && <ProgressBar value={pct} className="mt-2 h-1.5 max-w-48" />}
       </span>
+      <RowMedal medal={medal} />
       <Status s={s} />
     </>
   )
@@ -70,8 +75,8 @@ function Row({ s, unit, isNext }: { s: SessionListItem; unit?: UnitRow; isNext: 
 // หน้าบทเรียนทุกคาบของ ม.3 (แบบเดียวกับ DB Quest): การ์ดเดียว แถวเรียงต่อกัน ปุ่มน้ำเงินอยู่ที่คาบที่ควรเรียนต่อ
 export function LessonsMapPage() {
   const state = useAsync(async () => {
-    const [units, sessions] = await Promise.all([fetchUnits(), fetchSessionList()])
-    return { units, sessions: [...sessions].sort((a, b) => a.session_no - b.session_no) }
+    const [units, sessions, medals] = await Promise.all([fetchUnits(), fetchSessionList(), fetchMyMedals()])
+    return { units, sessions: [...sessions].sort((a, b) => a.session_no - b.session_no), medals: new Map(medals.map((m) => [m.session_no, m])) }
   }, [])
   const units = new Map(state.data?.units.map((u) => [u.id, u]))
   const next = state.data ? nextSession(state.data.sessions) : undefined
@@ -89,13 +94,26 @@ export function LessonsMapPage() {
       {state.status === 'loading' && <LoadingBlock />}
       {state.status === 'error' && <ErrorBlock message={state.error} onRetry={state.reload} />}
       {state.status === 'success' && (
-        <ol className="tq-card divide-y divide-line overflow-hidden">
-          {state.data.sessions.map((s) => (
-            <li key={s.session_no}>
-              <Row s={s} unit={s.unit_id ? units.get(s.unit_id) : undefined} isNext={next?.session_no === s.session_no} />
-            </li>
-          ))}
-        </ol>
+        <div className="space-y-6">
+          {groupByUnit(state.data.sessions, (s) => s.unit_id).map((g) => {
+            const unit: UnitRow | undefined = g.key ? units.get(String(g.key)) : undefined
+            return (
+              <UnitSection
+                key={`${g.key}-${g.items[0]?.session_no}`}
+                label={unit ? `หน่วยที่ ${unit.no}` : 'คาบพิเศษ'}
+                title={unit?.title}
+                done={g.items.filter((s) => pctOf(s) === 100).length}
+                total={g.items.length}
+              >
+                {g.items.map((s) => (
+                  <li key={s.session_no}>
+                    <Row s={s} medal={state.data.medals.get(s.session_no)} isNext={next?.session_no === s.session_no} />
+                  </li>
+                ))}
+              </UnitSection>
+            )
+          })}
+        </div>
       )}
     </div>
   )

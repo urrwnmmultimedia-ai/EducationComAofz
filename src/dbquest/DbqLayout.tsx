@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
-import { BookOpen, BookText, ClipboardList, House, LogOut, Moon, SquareTerminal, Sun, UserRound } from 'lucide-react'
+import { BookOpen, ClipboardList, House, LogOut, Moon, Sun, Trophy, UserRound } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
 import { Backdrop, BottomNav, BrandMark, PreviewBanner, TopBar, TopNav, type NavItem } from '@/components/shell/Shell'
 import { useTheme } from './useTheme'
 
+// ฝึก SQL / ศัพท์ ยังไม่พร้อม: ไม่แสดงในเมนู (เส้นทาง /db/sql, /db/glossary ยังอยู่) — พร้อมเมื่อไรค่อยเพิ่มกลับ
 const NAV: NavItem[] = [
   { to: '/db/home', label: 'หน้าหลัก', icon: House },
   { to: '/db/map', label: 'บทเรียน', icon: BookOpen },
-  { to: '/db/sql', label: 'ฝึก SQL', icon: SquareTerminal, locked: true },
-  { to: '/db/glossary', label: 'ศัพท์', icon: BookText, locked: true },
   { to: '/db/assignments', label: 'งาน', icon: ClipboardList },
+  { to: '/db/leaderboard', label: 'อันดับ', icon: Trophy },
   { to: '/db/me', label: 'ฉัน', icon: UserRound },
 ]
 

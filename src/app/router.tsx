@@ -88,6 +88,7 @@ export const router = createBrowserRouter([
       { path: 'assignments', element: lazyPage(() => import('@/dbquest/pages/DbqScoresPages'), 'DbqAssignmentsPage') },
       { path: 'exam/:quizId', element: lazyPage(() => import('@/dbquest/pages/DbqPages'), 'DbqExamPage') },
       { path: 'me', element: lazyPage(() => import('@/dbquest/pages/DbqScoresPages'), 'DbqMePage') },
+      { path: 'leaderboard', element: lazyPage(() => import('@/dbquest/pages/DbqLeaderboardPage'), 'DbqLeaderboardPage') },
     ],
   },
   {

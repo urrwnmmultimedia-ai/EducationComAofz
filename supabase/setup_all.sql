@@ -7016,6 +7016,7 @@ begin
   if public.is_admin() then
     return jsonb_build_object(
       'preview', true, 'title', v_paper.title, 'questions', v_paper.questions, 'result', null,
+      'answers', v_paper.answers, -- เฉลย: ส่งให้ครูเท่านั้น
       'results', coalesce((
         select jsonb_agg(jsonb_build_object(
           'student_id', st.id,

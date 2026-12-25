@@ -1054,6 +1054,7 @@ if (existsSync(join(root, 'supabase', 'seed_midterm.sql'))) {
   check('037: m3 after submit: score, no questions', x[0].r.result.score === 24 && x[0].r.questions.length === 0)
   x = await state(T, 'design_m3')
   check('037: teacher sees results', x[0].r.preview && x[0].r.results.length === 1)
+  check('037: teacher gets the answer key', Object.keys(x[0].r.answers ?? {}).length === 30)
   await as(T, `select public.midterm_admin_reset('${x[0].r.results[0].student_id}')`)
   x = await state(D3, 'design_m3')
   check('037: reset lets student retake', x[0].r.result === null && x[0].r.questions.length === 30)

@@ -78,6 +78,7 @@ function MidtermFlow({
   return (
     <div className="space-y-5">
       {data.preview && data.results && <TeacherResults results={data.results} onReset={reload} />}
+      {data.preview && data.answers && <TeacherKey questions={data.questions} answers={data.answers} />}
       <Paper
         key={round}
         course={course}
@@ -337,6 +338,30 @@ function ResultPanel({
       </div>
       {playing && <PowerScene power={power} score={result.score} max={result.max} points={points} full={mine.full} art={Art} stage={e.index} stageName={e.stage.name} from={from} onClose={close} />}
     </section>
+  )
+}
+
+// ปิดไว้ก่อนเสมอ กันเผลอฉายขึ้นจอให้นักเรียนเห็น · เลขข้อตรงกับโหมดครู
+function TeacherKey({ questions, answers }: { questions: MidtermState['questions']; answers: Record<string, number> }) {
+  return (
+    <details className={card}>
+      <summary className="cursor-pointer font-semibold text-ink dark:text-white">🔑 เฉลยข้อสอบ {questions.length} ข้อ (เฉพาะครู · ระวังอย่าเปิดขณะฉายจอ)</summary>
+      <ol className="mt-3 divide-y divide-brand-100 dark:divide-slate-700">
+        {questions.map((q, i) => {
+          const a = answers[q.id] ?? -1
+          return (
+            <li key={q.id} className="py-3">
+              <p className="font-semibold text-ink dark:text-white">
+                {i + 1}. {q.prompt}
+              </p>
+              <p className="mt-1 text-emerald-700 dark:text-emerald-400">
+                เฉลย {LETTERS[a]}. {q.choices[a]}
+              </p>
+            </li>
+          )
+        })}
+      </ol>
+    </details>
   )
 }
 

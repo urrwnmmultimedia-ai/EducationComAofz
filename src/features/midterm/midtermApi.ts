@@ -12,6 +12,8 @@ const stateSchema = z.object({
   title: z.string(),
   questions: z.array(z.object({ id: z.string(), prompt: z.string(), choices: z.array(z.string()) })),
   result: scoreSchema.nullable(),
+  // ครูเท่านั้น: เฉลย (ข้อ → ตำแหน่งตัวเลือกที่ถูก) · ฐานข้อมูลที่ยังไม่รันอัปเดต = ไม่มี
+  answers: z.record(z.string(), z.number()).optional(),
   // ครูเท่านั้น: ผลสอบของนักเรียน
   results: z
     .array(

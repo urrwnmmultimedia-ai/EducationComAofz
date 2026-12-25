@@ -3,6 +3,8 @@ import { MidtermExam, type Character } from '@/features/midterm/MidtermExam'
 import { EvolutionArtM3 } from './EvolutionArtM3'
 import { M3_STAGES } from './evolutionM3'
 import { fetchMyScore } from './myScore'
+
+const FULL = 20 // น้ำหนักกลางภาคตั้งต้นของ ม.3
 import { useViewer } from './viewer'
 
 // หน้าคาบ 7 ม.3: สอบกลางภาค ตัวละครรับพลังคือลิงขั้นปัจจุบันของนักเรียน
@@ -12,7 +14,12 @@ export function MidtermM3() {
   const character: Character = {
     art: EvolutionArtM3,
     stages: M3_STAGES,
-    loadScore: async () => (sid ? (await fetchMyScore(sid)).score.total : 0),
+    full: FULL,
+    loadScore: async () => {
+      if (!sid) return { evo: 0, full: FULL }
+      const { score, policy } = await fetchMyScore(sid)
+      return { evo: score.total, full: policy.weights.midterm }
+    },
   }
   return (
     <div className="flex flex-col gap-5">

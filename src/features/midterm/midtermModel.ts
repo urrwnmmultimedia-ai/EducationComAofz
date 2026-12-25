@@ -64,6 +64,11 @@ export const POWER_TIERS: (PowerTier & { min: number })[] = [
   { min: 90, name: 'พลังระดับตำนาน', line: 'สุดยอด! พลังระดับตำนานตื่นขึ้นแล้ว', colors: ['#f59e0b', '#fef08a'] },
 ]
 
+// คะแนนจริงที่ได้จากสอบ = สัดส่วนข้อที่ถูก × น้ำหนักกลางภาคในคะแนนรวม (ปัด 2 ตำแหน่ง)
+export function pointsOf(score: number, max: number, full: number): number {
+  return max > 0 ? Math.round((score / max) * full * 100) / 100 : 0
+}
+
 export function powerOf(score: number, max: number): Power {
   const ratio = max > 0 ? Math.max(0, Math.min(1, score / max)) : 0
   const percent = Math.round(ratio * 100)

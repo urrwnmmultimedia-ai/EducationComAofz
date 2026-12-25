@@ -5,9 +5,9 @@ import type { Power } from './midtermModel'
 
 export type CharacterArt = ComponentType<{ stage: number; className?: string; title?: string }>
 
-// เวลาของฉาก (วินาที): รวมพลัง → ลำแสงลง → ระเบิดพลัง
+// เวลาของฉาก (วินาที): นับข้อที่ถูก + รวมพลัง → มอบคะแนนเข้าตัว → ระเบิดพลัง
 const CHARGE = 2.6
-const BURST = CHARGE + 0.5
+const BURST = CHARGE + 0.9
 
 // ค่ากระจายแบบคงที่ (ไม่สุ่มใหม่ทุกรอบวาด)
 const spread = (i: number, mod: number) => ((i * 137 + 41) % mod) / mod
@@ -61,28 +61,36 @@ export function PowerScene({
   power,
   score,
   max,
+  points,
+  full,
   art: Art,
   stage,
   stageName,
+  from,
   onClose,
 }: {
   power: Power
-  score: number
+  score: number // ตอบถูกกี่ข้อ
   max: number
+  points: number // คะแนนที่ได้ = พลังที่มอบ
+  full: number // คะแนนเต็มกลางภาค
   art: CharacterArt
   stage: number
   stageName: string
+  from: { stage: number; name: string } | null // ร่างก่อนสอบ (null = คะแนนยังไม่ถึงเกณฑ์เปลี่ยนร่าง)
   onClose: () => void
 }) {
   const still = useReducedMotion()
   const [shown, setShown] = useState(still ? score : 0)
   const [burst, setBurst] = useState(!!still)
   const [c1, c2] = power.tier.colors
+  // ก่อนระเบิดพลังยังเป็นร่างเดิม แล้วเปลี่ยนร่างตอนพลังเข้าตัว
+  const form = !burst && from ? from : { stage, name: stageName }
 
   useEffect(() => {
     if (still) return
     const t = setTimeout(() => setBurst(true), BURST * 1000)
-    const count = animate(0, score, { duration: BURST, ease: 'easeIn', onUpdate: (v) => setShown(Math.round(v)) })
+    const count = animate(0, score, { duration: CHARGE, ease: 'easeIn', onUpdate: (v) => setShown(Math.round(v)) })
     return () => {
       clearTimeout(t)
       count.stop()
@@ -159,18 +167,40 @@ export function PowerScene({
           transition={burst ? { type: 'spring', stiffness: 160, damping: 9 } : { duration: 0.18, repeat: Infinity }}
         >
           <span style={{ filter: burst ? `drop-shadow(0 0 ${8 + power.level * 8}px ${c2})` : 'brightness(0.8)' }}>
-            <Art stage={stage} className="size-[30vmin]" title={stageName} />
+            <motion.span
+              key={form.stage}
+              className="block"
+              initial={from && burst && !still ? { scale: 0.2, rotate: -360, filter: 'brightness(6)' } : false}
+              animate={{ scale: 1, rotate: 0, filter: 'brightness(1)' }}
+              transition={{ duration: 1.1, ease: 'backOut' }}
+            >
+              <Art stage={form.stage} className="size-[30vmin]" title={form.name} />
+            </motion.span>
           </span>
         </motion.div>
 
-        {burst && !still && <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-white" initial={{ opacity: 0.3 + power.ratio * 0.7 }} animate={{ opacity: 0 }} transition={{ duration: 0.7 }} />}
+        {/* คะแนนที่ได้ ลอยลงมาตามลำแสงแล้วพุ่งเข้าตัวละคร */}
+        {!still && !burst && (
+          <motion.p
+            aria-hidden
+            className="absolute inset-x-0 top-1/2 text-center font-display text-7xl sm:text-8xl"
+            style={{ marginTop: '-0.6em', color: '#fff', textShadow: `0 0 16px ${c1}, 0 0 40px ${c1}` }}
+            initial={{ y: '-24vmin', scale: 0.4, opacity: 0 }}
+            animate={{ y: ['-24vmin', '-22vmin', '0vmin'], scale: [0.4, 1.4, 0.2], opacity: [0, 1, 0] }}
+            transition={{ delay: CHARGE, duration: BURST - CHARGE, times: [0, 0.45, 1] }}
+          >
+            +{points}
+          </motion.p>
+        )}
+
+        {burst && !still && <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-white" initial={{ opacity: from ? 1 : 0.3 + power.ratio * 0.7 }} animate={{ opacity: 0 }} transition={{ duration: from ? 1.3 : 0.7 }} />}
       </motion.div>
 
       <div className="absolute inset-x-0 top-[max(1.25rem,env(safe-area-inset-top))] px-4 text-center">
-        <p className="text-base text-white/70">{burst ? 'พลังที่ได้รับ' : 'กำลังมอบพลัง…'}</p>
+        <p className="text-base text-white/70">ตอบถูก</p>
         <p className="font-display text-6xl tabular-nums sm:text-7xl" style={{ textShadow: `0 0 24px ${c1}` }}>
           {shown}
-          <span className="text-2xl text-white/60"> / {max}</span>
+          <span className="text-2xl text-white/60"> / {max} ข้อ</span>
         </p>
         <div className="mx-auto mt-2 h-4 w-full max-w-sm overflow-hidden rounded-full bg-white/10 ring-1 ring-white/30">
           <div className="h-full rounded-full" style={{ width: `${max ? (shown / max) * 100 : 0}%`, background: `linear-gradient(90deg, ${c1}, ${c2})`, boxShadow: `0 0 16px ${c1}` }} />
@@ -178,12 +208,23 @@ export function PowerScene({
       </div>
 
       <div className="absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-3 px-4 text-center">
+        {!burst && <p className="text-base text-white/70">กำลังมอบพลัง…</p>}
         {burst && (
           <motion.div initial={still ? false : { opacity: 0, scale: 2 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 14, delay: still ? 0 : 0.35 }}>
-            <p className="font-display text-3xl sm:text-4xl" style={{ color: c2, textShadow: `0 0 20px ${c1}` }}>
+            <p className="font-display text-4xl tabular-nums sm:text-5xl" style={{ textShadow: `0 0 24px ${c1}` }}>
+              มอบพลัง +{points}
+              <span className="text-xl text-white/70"> / {full} คะแนน</span>
+            </p>
+            <p className="mt-1 font-display text-2xl sm:text-3xl" style={{ color: c2, textShadow: `0 0 20px ${c1}` }}>
               ⚡ {power.tier.name}
             </p>
-            <p className="mt-1 text-base text-white/85">{power.tier.line}</p>
+            {from ? (
+              <p className="mt-1 text-lg font-semibold">
+                ✨ เปลี่ยนร่างแล้ว! {from.name} → {stageName}
+              </p>
+            ) : (
+              <p className="mt-1 text-base text-white/85">{power.tier.line}</p>
+            )}
           </motion.div>
         )}
         <button type="button" onClick={onClose} className="tq-press min-h-12 rounded-2xl bg-white/15 px-8 font-semibold ring-1 ring-white/40 hover:bg-white/25">

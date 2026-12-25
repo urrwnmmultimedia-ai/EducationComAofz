@@ -3,7 +3,7 @@ import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { scoreEvolutionOf, type ScoreStage } from '@/components/evolution/scoreEvolution'
 import { useAsync } from '@/lib/useAsync'
 import { fetchMidterm, resetMidterm, submitMidterm, type MidtermScore, type MidtermState } from './midtermApi'
-import { powerOf, shownPaper, type MidtermCourse, type ShownQuestion } from './midtermModel'
+import { pointsOf, powerOf, shownPaper, type MidtermCourse, type ShownQuestion } from './midtermModel'
 import { PowerScene, type CharacterArt } from './PowerScene'
 
 // สอบกลางภาค: ตอบทีละข้อ → ส่งครั้งเดียว → ฉากมอบพลังตามคะแนน (ไม่เฉลย ไม่บอกข้อถูกผิด)
@@ -11,8 +11,10 @@ import { PowerScene, type CharacterArt } from './PowerScene'
 export type Character = {
   art: CharacterArt
   stages: ScoreStage[]
-  // คะแนนวิวัฒนาการปัจจุบัน 0–100 (รวมคะแนนกลางภาคแล้ว)
-  loadScore: () => Promise<number>
+  // evo = คะแนนวิวัฒนาการปัจจุบัน 0–100 (รวมกลางภาคแล้ว) · full = คะแนนเต็มกลางภาคในคะแนนรวม
+  loadScore: () => Promise<{ evo: number; full: number }>
+  // ใช้เมื่อครูดูตัวอย่าง หรือโหลดคะแนนไม่สำเร็จ
+  full: number
 }
 
 const card = 'rounded-3xl bg-white p-5 shadow-raise ring-1 ring-brand-100 sm:p-7 dark:bg-slate-900 dark:ring-slate-700'
@@ -284,9 +286,17 @@ function ResultPanel({
   const [playing, setPlaying] = useState(autoPlay)
   const close = useCallback(() => setPlaying(false), [])
   // ครูดูตัวอย่าง: ใช้คะแนนสอบเป็นคะแนนวิวัฒนาการสมมติ · โหลดไม่สำเร็จก็ใช้แบบเดียวกัน
-  const evo = useAsync(async () => (preview ? power.percent : character.loadScore().catch(() => power.percent)), [preview, power.percent])
+  const evo = useAsync(async () => {
+    const fallback = { evo: power.percent, full: character.full }
+    return preview ? fallback : character.loadScore().catch(() => fallback)
+  }, [preview, power.percent])
   if (evo.status === 'loading') return <LoadingBlock label="กำลังเตรียมมอบพลัง…" />
-  const e = scoreEvolutionOf(evo.status === 'success' ? evo.data : power.percent, character.stages)
+  const mine = evo.status === 'success' ? evo.data : { evo: power.percent, full: character.full }
+  const e = scoreEvolutionOf(mine.evo, character.stages)
+  const points = pointsOf(result.score, result.max, mine.full)
+  // ร่างก่อนสอบ = คะแนนตอนนี้หักคะแนนกลางภาคที่เพิ่งได้ · ข้ามเกณฑ์ = เปลี่ยนร่างในฉาก
+  const old = scoreEvolutionOf(Math.max(0, mine.evo - points), character.stages)
+  const from = old.index < e.index ? { stage: old.index, name: old.stage.name } : null
   const [c1, c2] = power.tier.colors
   const Art = character.art
 
@@ -299,14 +309,22 @@ function ResultPanel({
           <Art stage={e.index} className="size-32" title={e.stage.name} />
         </span>
       </div>
+      <p className="text-lg text-white/85">
+        ตอบถูก <span className="font-semibold tabular-nums">{result.score}</span> จาก {result.max} ข้อ
+      </p>
       <p className="font-display text-5xl tabular-nums">
-        {result.score}
-        <span className="text-2xl text-white/60"> / {result.max}</span>
+        +{points}
+        <span className="text-2xl text-white/60"> / {mine.full} คะแนน</span>
       </p>
       <p className="font-display text-2xl" style={{ color: c2 }}>
         ⚡ {power.tier.name}
       </p>
       <p className="max-w-md text-white/85">{power.tier.line}</p>
+      {from && (
+        <p className="font-semibold">
+          ✨ เปลี่ยนร่าง: {from.name} → {e.stage.name}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         <button type="button" className="tq-press min-h-12 rounded-2xl bg-white px-6 font-semibold text-slate-900" onClick={() => setPlaying(true)}>
           ▶ ดูฉากมอบพลัง
@@ -317,7 +335,7 @@ function ResultPanel({
           </button>
         )}
       </div>
-      {playing && <PowerScene power={power} score={result.score} max={result.max} art={Art} stage={e.index} stageName={e.stage.name} onClose={close} />}
+      {playing && <PowerScene power={power} score={result.score} max={result.max} points={points} full={mine.full} art={Art} stage={e.index} stageName={e.stage.name} from={from} onClose={close} />}
     </section>
   )
 }

@@ -6,12 +6,16 @@ import { EVO_STAGES } from './evolution'
 import { EvolutionArt } from './EvolutionArt'
 import { fetchMyScores } from './pages/dbqStudentApi'
 
+const FULL = 10 // น้ำหนักกลางภาคตั้งต้นของ ม.5
+
 const character: Character = {
+  full: FULL,
   art: EvolutionArt,
   stages: EVO_STAGES,
   loadScore: async () => {
     const s = await fetchMyScores()
-    return s.preview ? 0 : evoScore(s.scores)
+    if (s.preview) return { evo: 0, full: FULL }
+    return { evo: evoScore(s.scores), full: s.scores.categories.midterm?.weight ?? FULL }
   },
 }
 

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { powerOf, shownPaper } from './midtermModel'
+import { pointsOf, powerOf, shownPaper } from './midtermModel'
 
 describe('สอบกลางภาค (คาบ 7)', () => {
   it('คะแนนมากพลังมาก คะแนนน้อยพลังน้อย', () => {
@@ -12,6 +12,13 @@ describe('สอบกลางภาค (คาบ 7)', () => {
     }
     expect(powerOf(0, 50)).toMatchObject({ level: 0, bolts: 0, shake: false })
     expect(powerOf(50, 50)).toMatchObject({ level: 4, percent: 100, shake: true })
+  })
+
+  it('พลังที่มอบ = คะแนนจริงตามน้ำหนักกลางภาค', () => {
+    expect(pointsOf(40, 50, 20)).toBe(16) // ม.3
+    expect(pointsOf(40, 50, 10)).toBe(8) // ม.5
+    expect(pointsOf(33, 50, 10)).toBe(6.6)
+    expect(pointsOf(0, 50, 20)).toBe(0)
   })
 
   it('สลับข้อและตัวเลือกต่างกันรายคน แต่คนเดิมได้ลำดับเดิม และยังส่งตำแหน่งตัวเลือกเดิม', () => {

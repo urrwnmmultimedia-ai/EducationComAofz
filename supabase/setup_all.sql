@@ -7162,6 +7162,31 @@ grant execute on function public.midterm_state(text) to authenticated;
 grant execute on function public.midterm_submit(text, jsonb) to authenticated;
 grant execute on function public.midterm_admin_reset(uuid) to authenticated;
 
+-- >>>>>>>>>> migrations/20261028000038_score_weights_70_30.sql
+-- 038 สัดส่วนคะแนนตามที่โรงเรียนกำหนด: เก็บ 70 : สอบ 30 (กลางภาค 15 · ปลายภาค 15) ทั้ง ม.3 และ ม.5 · รันซ้ำได้
+update public.app_settings
+set score_weights = '{"work":20,"game":10,"activity":10,"project":15,"unit_test":15,"midterm":15,"final":15,"affective":0}'::jsonb,
+    updated_at = now();
+
+alter table public.app_settings alter column score_weights set default
+  '{"work":20,"game":10,"activity":10,"project":15,"unit_test":15,"midterm":15,"final":15,"affective":0}'::jsonb;
+
+update public.dbq_settings
+set value = '{"worksheet":20,"unit_quiz":15,"game":10,"activity":10,"project":15,"attendance":0,"midterm":15,"final":15}'::jsonb,
+    updated_at = now()
+where key = 'score_weights';
+
+-- ม.3: คะแนนเต็มของงานกลางภาค/ปลายภาคเป็น 15 (ที่ให้คะแนนไว้แล้วเทียบสัดส่วนตาม)
+update public.submissions s
+set score = round(s.score * 15.0 / a.max_score, 2)
+from public.assignments a
+where a.id = s.assignment_id and a.category in ('midterm', 'final') and a.max_score = 20 and s.score is not null;
+
+update public.assignments set max_score = 15 where category in ('midterm', 'final') and max_score = 20;
+
+update public.class_sessions set work_label = replace(work_label, '(20 คะแนน)', '(15 คะแนน)')
+where work_label like '%สอบ%(20 คะแนน)%';
+
 -- >>>>>>>>>> seed.sql
 -- =============================================================
 -- Seed ข้อมูลเริ่มต้น (รันซ้ำได้ ไม่สร้างข้อมูลซ้ำ)
@@ -7274,8 +7299,8 @@ from (values
    'ใบงานท้ายบท (2 คะแนน) / ทดสอบท้ายหน่วยที่ 1 (5 คะแนน)', 'factor-hunter',
    '[{"key":"warmup","label":"เปิดคาบ","minutes":15,"activity":"factor-link","question":"เทคโนโลยีของหน่วยนี้ (5G รถยนต์ไฟฟ้า โลจิสติกส์) ปัจจัยไหนผลักดันให้เกิดขึ้นมากที่สุด?","why":"หน่วยที่ 1 ไม่ได้มีแค่ชื่อเทคโนโลยีให้จำ แต่มีคำถามสำคัญว่า **ทำไมมันถึงเปลี่ยน** เมื่อเราเห็นปัจจัยที่อยู่เบื้องหลัง เราจะ **วิเคราะห์เทคโนโลยีใหม่ ๆ ได้เอง** แม้ยังไม่เคยเรียน และทำกิจกรรมท้ายบทได้ดี","goals":["โยงเทคโนโลยีกับปัจจัยที่ผลักดัน (ความต้องการ วิทย์-คณิต เศรษฐกิจ สิ่งแวดล้อม นโยบาย สังคม) ได้ถูกต้อง","อธิบายว่าเทคโนโลยี 1 อย่างเกิดจากหลายปัจจัยพร้อมกันได้","เรียงไทม์ไลน์เทคโนโลยี อดีต → ปัจจุบัน → อนาคต พร้อมเหตุผลของการเปลี่ยนได้","วิเคราะห์เทคโนโลยีที่เลือกเองพร้อมผลกระทบบวก-ลบได้"]},{"key":"content","label":"บทเรียน","minutes":35},{"key":"game","label":"เกม","minutes":20},{"key":"work","label":"ใบงาน","minutes":35},{"key":"exit","label":"Exit ticket","minutes":10},{"key":"summary","label":"ปิดคาบ","minutes":5,"items":["เทคโนโลยี 1 อย่างเกิดจากหลายปัจจัยพร้อมกัน: ความต้องการ วิทย์-คณิต เศรษฐกิจ สังคม สิ่งแวดล้อม และนโยบาย","ปัจจัยเดียวผลักดันได้หลายเทคโนโลยี เช่น ความต้องการผลักดันทั้ง 5G และตู้รับพัสดุ","วิเคราะห์เทคโนโลยีต้องดูทั้งการเปลี่ยนแปลงตามเวลา ความรู้วิทย์-คณิตที่เกี่ยวข้อง และผลกระทบทั้งบวกและลบ"],"recap":"**ไม่มีปัจจัยเดียวที่ชนะ** ในกิจกรรมเปิดคาบ ความต้องการและเศรษฐกิจผลักดันได้ **2 เทคโนโลยีเท่ากัน** ส่วนในภาพเคลื่อนไหวโซลาร์เซลล์ เมื่อค่าไฟเพิ่มจาก 3 เป็น 5 บาทต่อหน่วย การคืนทุนเร็วขึ้นจาก ≈ 6.9 ปี เหลือ ≈ 4.2 ปี คนจึงแห่ติดตั้ง นี่คือปัจจัยเศรษฐกิจที่ทำให้เทคโนโลยีแพร่หลาย ปัจจัยที่เราเลือกตอนเปิดคาบอาจเปลี่ยนไปเมื่อเทคโนโลยีต่างกัน ซึ่งไม่ผิด สิ่งสำคัญคือบอกเหตุผลได้"}]'::jsonb),
   (7, null, 'สอบกลางภาค',
-   'สอบกลางภาค ความรู้คาบ 1–6 จำนวน 50 ข้อ 4 ตัวเลือก',
-   'สอบกลางภาค (20 คะแนน)', null,
+   'สอบกลางภาค ความรู้คาบ 1–6 จำนวน 30 ข้อ 4 ตัวเลือก',
+   'สอบกลางภาค (15 คะแนน)', null,
    '[{"key":"work","label":"สอบกลางภาค","minutes":120}]'::jsonb),
   (8, 2, '2.1 เทคโนโลยีแก้ปัญหาในอาชีพ + กระบวนการออกแบบเชิงวิศวกรรม',
    'ตัวอย่างการใช้เทคโนโลยีแก้ปัญหาในอาชีพ และกระบวนการออกแบบเชิงวิศวกรรม 6 ขั้น',
@@ -7339,7 +7364,7 @@ from (values
                  array['วางแผนเพิ่มมูลค่าผลงานตัวเองได้','รู้ว่าผลงานของเราคุ้มครองด้วยทรัพย์สินทางปัญญาประเภทใด'])),
   (20, null, 'ทบทวน + สอบปลายภาค + สอบหลังเรียน',
    'ทบทวนทุกหน่วยด้วย Final Quest สอบปลายภาค และทำแบบทดสอบหลังเรียนเพื่อเทียบพัฒนาการ',
-   'สอบปลายภาค (20 คะแนน) / สอบหลังเรียน', 'final-quest',
+   'สอบปลายภาค (15 คะแนน) / สอบหลังเรียน', 'final-quest',
    pg_temp.steps(array['ตลอดเทอมนี้ เรื่องไหนที่ชอบที่สุด?'],
                  array['เปรียบเทียบผลสอบก่อนเรียนและหลังเรียน','ภูมิใจกับพัฒนาการของตัวเอง'], true, false))
 ) as v(no, unit_no, title, summary, work, game, steps)
@@ -9417,7 +9442,7 @@ join public.class_sessions cs on cs.session_no = v.no
 where not exists (select 1 from public.lessons l where l.session_no = v.no);
 
 -- ---------- E. งาน / รายการคะแนน ----------
--- งานรายคาบรวม 30 · โครงงาน 15 · ทดสอบท้ายหน่วย 15 · กลางภาค 20 · ปลายภาค 20
+-- งานรายคาบรวม 30 · โครงงาน 15 · ทดสอบท้ายหน่วย 15 · กลางภาค 15 · ปลายภาค 15
 -- กำหนดส่ง (due_at) ปล่อยว่างไว้ให้ครูตั้งเองในหน้าแอดมิน
 insert into public.assignments (session_no, unit_id, title, instructions_md, type, max_score, category, rubric, config, sort_order)
 select v.no, cs.unit_id, v.title, v.md, v.type, v.max, v.cat, v.rubric::jsonb, v.config::jsonb, v.ord
@@ -9465,7 +9490,7 @@ from (values
    'table', 2, 'work',
    '[{"criterion":"เปรียบเทียบด้วยเกณฑ์ได้ครบ","points":1},{"criterion":"ให้เหตุผลและอ้างอิงแหล่งข้อมูล","points":1}]',
    '{"columns":["แนวคิด","ต้นทุน","ความปลอดภัย","ความเป็นไปได้","เวลา","รวม"],"rows":3}', 1),
-  (7, 'สอบกลางภาค', 'คะแนนสอบกลางภาค', 'score_only', 20, 'midterm', '[]', '{}', 1),
+  (7, 'สอบกลางภาค', 'คะแนนสอบกลางภาค', 'score_only', 15, 'midterm', '[]', '{}', 1),
   (11, 'แบบร่างชิ้นงาน',
    'อัปโหลดภาพร่างชิ้นงาน (ระบุชื่อส่วนประกอบ ขนาด วัสดุ) และพิมพ์แผนขั้นตอนการสร้าง',
    'file', 3, 'work',
@@ -9502,7 +9527,7 @@ from (values
    'file', 2, 'work',
    '[{"criterion":"แนวทางเพิ่มมูลค่าเหมาะสม มีเหตุผล","points":1},{"criterion":"ระบุทรัพย์สินทางปัญญาและอ้างอิงครบ","points":1}]', '{}', 1),
   (19, 'ทดสอบท้ายหน่วยที่ 3', 'คะแนนจากแบบทดสอบท้ายหน่วย', 'score_only', 5, 'unit_test', '[]', '{}', 2),
-  (20, 'สอบปลายภาค', 'คะแนนสอบปลายภาค', 'score_only', 20, 'final', '[]', '{}', 1)
+  (20, 'สอบปลายภาค', 'คะแนนสอบปลายภาค', 'score_only', 15, 'final', '[]', '{}', 1)
 ) as v(no, title, md, type, max, cat, rubric, config, ord)
 join public.class_sessions cs on cs.session_no = v.no
 where not exists (select 1 from public.assignments a where a.session_no = v.no and a.title = v.title);

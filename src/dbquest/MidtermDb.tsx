@@ -6,7 +6,7 @@ import { EVO_STAGES } from './evolution'
 import { EvolutionArt } from './EvolutionArt'
 import { fetchMyScores } from './pages/dbqStudentApi'
 
-const FULL = 10 // น้ำหนักกลางภาคตั้งต้นของ ม.5
+const FULL = 15 // น้ำหนักกลางภาคตั้งต้นของ ม.5
 
 const character: Character = {
   full: FULL,
@@ -34,7 +34,7 @@ export function MidtermDb() {
       <header className="rounded-3xl bg-gradient-to-br from-db-600 to-db-700 p-5 text-white shadow-lg sm:p-6 dark:from-db-700 dark:to-db-900">
         <p className="text-sm text-db-100">คาบที่ 7</p>
         <h1 className="mt-1 text-2xl leading-tight sm:text-3xl">สอบกลางภาค</h1>
-        <p className="mt-2 text-db-100">ความรู้คาบ 1–6 · 50 ข้อ 4 ตัวเลือก</p>
+        <p className="mt-2 text-db-100">ความรู้คาบ 1–6 · 30 ข้อ 4 ตัวเลือก</p>
       </header>
       <MidtermExam course="dbquest_m5" studentId={sid} character={character} />
     </div>

@@ -46,6 +46,7 @@ export interface PowerTier {
 export interface Power {
   ratio: number // 0–1
   percent: number // 0–100
+  passed: boolean // ถูกตั้งแต่ครึ่งหนึ่ง = ผ่าน (ฉากทุ่งหญ้าเขียว)
   tier: PowerTier
   level: 0 | 1 | 2 | 3 | 4
   orbs: number // ลูกพลังที่พุ่งเข้าตัว
@@ -79,6 +80,7 @@ export function powerOf(score: number, max: number): Power {
   return {
     ratio,
     percent,
+    passed: ratio >= 0.5,
     tier: POWER_TIERS[level] as PowerTier,
     level: level as Power['level'],
     orbs: 4 + Math.round(ratio * 44),

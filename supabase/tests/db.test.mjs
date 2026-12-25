@@ -30,7 +30,10 @@ await db.exec(`
 `)
 
 const dir = join(root, 'supabase', 'migrations')
+// 038 เปลี่ยนน้ำหนักคะแนน จึงรันท้ายสุดเหมือนฐานข้อมูลที่อัปเกรด (เทสต์ก่อนหน้าใช้น้ำหนักเดิม)
+const WEIGHTS_038 = '20261028000038_score_weights_70_30.sql'
 for (const f of readdirSync(dir).sort()) {
+  if (f === WEIGHTS_038) continue
   await db.exec(readFileSync(join(dir, f), 'utf8'))
   console.log('migration ok:', f)
 }
@@ -176,7 +179,7 @@ check('swap moves session + progress + lessons', r.rows[0].title.startsWith('1.2
 // ---------- Phase 3 ----------
 r = await db.query(`select category, sum(max_score)::float t from public.assignments where title <> 'งานทดสอบ' group by 1 order by 1`)
 const tot = Object.fromEntries(r.rows.map((x) => [x.category, x.t]))
-check('seed totals 30/15/15/20/20', tot.work === 30 && tot.project === 15 && tot.unit_test === 15 && tot.midterm === 20 && tot.final === 20)
+check('seed totals 30/15/15/15/15', tot.work === 30 && tot.project === 15 && tot.unit_test === 15 && tot.midterm === 15 && tot.final === 15)
 const E = '00000000-0000-0000-0000-00000000000e'
 await db.exec(`insert into auth.users values ('${E}')`)
 await as(E, `select public.login_with_code('10005', 'devE')`)
@@ -214,9 +217,9 @@ check('student resubmits returned work', r.length === 1 && r[0].status === 'subm
 await as(T, `select public.grade_submission('${subId}', 2.5, 'ดีมาก')`)
 r = await as(E, `select score::float, feedback, status from public.submissions where id = '${subId}'`)
 check('graded visible to student', r[0].score === 2.5 && r[0].status === 'graded' && r[0].feedback === 'ดีมาก')
-await as(T, `select public.admin_set_score('${mid}', '${sidE}', 17)`)
+await as(T, `select public.admin_set_score('${mid}', '${sidE}', 13)`)
 r = await as(E, `select score::float from public.submissions where assignment_id = '${mid}'`)
-check('admin_set_score upsert', r[0].score === 17)
+check('admin_set_score upsert', r[0].score === 13)
 await as(T, `select public.admin_set_score('${mid}', '${sidE}', null)`)
 r = await as(E, `select score, status from public.submissions where assignment_id = '${mid}'`)
 check('admin_set_score clear', r[0].score === null && r[0].status === 'draft')
@@ -1013,6 +1016,16 @@ r = await as(D5, `select public.dbq_leaderboard() as r`)
 check('lb036: m5 rows have room and number', r[0].r.rows.length > 0 && r[0].r.rows.every((x) => 'number' in x && x.classroom_name))
 
 
+// ---------- สัดส่วน 70:30 (migration 038) ----------
+{
+  await db.exec(readFileSync(join(dir, WEIGHTS_038), 'utf8'))
+  await db.exec(readFileSync(join(dir, WEIGHTS_038), 'utf8')) // รันซ้ำได้
+  const w3 = (await db.query('select score_weights as w from public.app_settings')).rows[0].w
+  const w5 = (await db.query(`select value as w from public.dbq_settings where key = 'score_weights'`)).rows[0].w
+  for (const [name, w] of [['m3', w3], ['m5', w5]])
+    check(`038: ${name} 70:30 (กลางภาค 15 ปลายภาค 15)`, w.midterm === 15 && w.final === 15 && Object.values(w).reduce((a, b) => a + b, 0) === 100)
+}
+
 // ---------- สอบกลางภาค (คาบ 7) ----------
 // seed_midterm.sql มีเฉลย เก็บในเครื่องครูเท่านั้น (ไม่อยู่ใน git) · ไม่มีไฟล์ = ข้ามชุดนี้
 if (existsSync(join(root, 'supabase', 'seed_midterm.sql'))) {
@@ -1022,35 +1035,35 @@ if (existsSync(join(root, 'supabase', 'seed_midterm.sql'))) {
   const submit = async (uid, c, a) => (await as(uid, `select public.midterm_submit('${c}', '${JSON.stringify(a)}') as r`).catch(err))
   const m3Key = await paper('design_m3')
   const m5Key = await paper('dbquest_m5')
-  // ตอบถูก 40 ข้อ
-  const forty = (key) => Object.fromEntries(Object.entries(key).map(([k, v], i) => [k, i < 40 ? v : (v + 1) % 4]))
+  // ตอบถูก 24 ข้อ
+  const forty = (key) => Object.fromEntries(Object.entries(key).map(([k, v], i) => [k, i < 24 ? v : (v + 1) % 4]))
 
   await db.exec('delete from public.classroom_session_unlocks where session_no = 7')
   let x = await state(D3, 'design_m3')
   check('037: m3 locked before teacher opens', x === 'locked')
   await db.exec(`insert into public.classroom_session_unlocks (classroom_id, session_no, is_unlocked) select id, 7, true from public.classrooms where course = 'design_m3' on conflict (classroom_id, session_no) do update set is_unlocked = true`)
   x = await state(D3, 'design_m3')
-  check('037: m3 paper has 50 questions and no answers', x[0].r.questions.length === 50 && x[0].r.result === null && !JSON.stringify(x[0].r).includes('answers'))
+  check('037: m3 paper has 30 questions and no answers', x[0].r.questions.length === 30 && x[0].r.result === null && !JSON.stringify(x[0].r).includes('answers'))
   check('037: m3 student cannot read ม.5 paper', (await state(D3, 'dbquest_m5')) === 'forbidden')
   x = await submit(D3, 'design_m3', forty(m3Key))
-  check('037: m3 submit returns only score', x[0].r.score === 40 && x[0].r.max === 50 && Object.keys(x[0].r).length === 2)
+  check('037: m3 submit returns only score', x[0].r.score === 24 && x[0].r.max === 30 && Object.keys(x[0].r).length === 2)
   check('037: m3 second submit refused', (await submit(D3, 'design_m3', m3Key)) === 'already_submitted')
   x = (await db.query(`select s.score from public.submissions s join public.assignments a on a.id = s.assignment_id where a.category = 'midterm' and s.student_id = (select student_id from public.midterm_results where course = 'design_m3')`)).rows
-  check('037: m3 score goes to midterm assignment 16/20', x.length === 1 && Number(x[0].score) === 16)
+  check('037: m3 score goes to midterm assignment 12/15', x.length === 1 && Number(x[0].score) === 12)
   x = await state(D3, 'design_m3')
-  check('037: m3 after submit: score, no questions', x[0].r.result.score === 40 && x[0].r.questions.length === 0)
+  check('037: m3 after submit: score, no questions', x[0].r.result.score === 24 && x[0].r.questions.length === 0)
   x = await state(T, 'design_m3')
   check('037: teacher sees results', x[0].r.preview && x[0].r.results.length === 1)
   await as(T, `select public.midterm_admin_reset('${x[0].r.results[0].student_id}')`)
   x = await state(D3, 'design_m3')
-  check('037: reset lets student retake', x[0].r.result === null && x[0].r.questions.length === 50)
+  check('037: reset lets student retake', x[0].r.result === null && x[0].r.questions.length === 30)
 
   check('037: m5 locked before teacher opens', (await state(D5, 'dbquest_m5')) === 'locked')
   await db.exec(`insert into public.dbq_classroom_unlocks (classroom_id, session_no) select id, 7 from public.classrooms where course = 'dbquest_m5' on conflict do nothing`)
   x = await submit(D5, 'dbquest_m5', forty(m5Key))
-  check('037: m5 submit', x[0].r?.score === 40)
+  check('037: m5 submit', x[0].r?.score === 24)
   x = (await db.query(`select score, max_score from public.dbq_manual_scores where category = 'midterm' and student_id = (select student_id from public.midterm_results where course = 'dbquest_m5')`)).rows
-  check('037: m5 score goes to midterm category', x.length === 1 && Number(x[0].score) === 40 && Number(x[0].max_score) === 50)
+  check('037: m5 score goes to midterm category', x.length === 1 && Number(x[0].score) === 24 && Number(x[0].max_score) === 30)
 }
 
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED')

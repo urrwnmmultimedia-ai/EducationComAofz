@@ -30,7 +30,7 @@ export function parsePaper(text, name) {
     answers[id] = order.indexOf(0)
     sessions[id] = Number(session)
   }
-  if (questions.length !== 50) throw new Error(`${name}: มี ${questions.length} ข้อ (ต้อง 50)`)
+  if (questions.length !== 30) throw new Error(`${name}: มี ${questions.length} ข้อ (ต้อง 30)`)
   return { questions, answers, sessions }
 }
 
@@ -78,6 +78,7 @@ begin;
 
 ${read('supabase/migrations/20261028000037_midterm.sql')}
 ${read('supabase/midterm/renumber_m3.sql')}
+${read('supabase/migrations/20261028000038_score_weights_70_30.sql')}
 -- ม.5: ล็อกคาบ 7 ก่อน (เฉพาะครั้งแรกที่เปลี่ยนเป็นสอบกลางภาค) ครูเปิดเองตอนจะสอบ
 delete from public.dbq_classroom_unlocks u
 where u.session_no = 7 and exists (select 1 from public.dbq_lessons l where l.session_no = 7 and l.kind <> 'midterm');

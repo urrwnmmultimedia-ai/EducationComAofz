@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import { createPortal } from 'react-dom'
 import { animate, motion, useReducedMotion } from 'framer-motion'
+import { Meadow } from './Meadow'
 import type { Power } from './midtermModel'
 
 export type CharacterArt = ComponentType<{ stage: number; className?: string; title?: string }>
@@ -115,6 +116,7 @@ export function PowerScene({
         animate={burst && power.shake && !still ? { x: [0, -12, 10, -8, 6, -3, 0], y: [0, 6, -8, 5, -3, 2, 0] } : {}}
         transition={{ duration: 0.7 }}
       >
+        <Meadow passed={power.passed} ratio={power.ratio} reveal={burst} still={!!still} />
         <div aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(circle at 50% 50%, ${c1}${burst ? '66' : '22'} 0%, transparent 62%)`, transition: 'background 0.6s' }} />
         {/* แสงรัศมีหมุนรอบตัว */}
         <motion.div
@@ -215,6 +217,7 @@ export function PowerScene({
               มอบพลัง +{points}
               <span className="text-xl text-white/70"> / {full} คะแนน</span>
             </p>
+            <p className="mt-1 text-lg font-semibold">{power.passed ? '🌿 สอบผ่าน! ทุ่งหญ้าผลิบานต้อนรับ' : '🌱 ยังไม่ผ่าน แต่ต้นอ่อนงอกแล้ว รดด้วยการทบทวนอีกนิด'}</p>
             <p className="mt-1 font-display text-2xl sm:text-3xl" style={{ color: c2, textShadow: `0 0 20px ${c1}` }}>
               ⚡ {power.tier.name}
             </p>

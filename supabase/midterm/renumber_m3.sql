@@ -27,8 +27,8 @@ $mid$;
 update public.class_sessions
 set unit_id = null,
     title = 'สอบกลางภาค',
-    summary = 'สอบกลางภาค ความรู้คาบ 1–6 จำนวน 50 ข้อ 4 ตัวเลือก',
-    work_label = 'สอบกลางภาค (20 คะแนน)',
+    summary = 'สอบกลางภาค ความรู้คาบ 1–6 จำนวน 30 ข้อ 4 ตัวเลือก',
+    work_label = 'สอบกลางภาค (15 คะแนน)',
     game_slug = null,
     steps = '[{"key":"work","label":"สอบกลางภาค","minutes":120}]'::jsonb
 where session_no = 7;
@@ -41,7 +41,7 @@ set title = 'สอบกลางภาค',
 $md$
 where session_no = 7;
 
--- ชุดสอบกลางภาค 30 ข้อแบบเดิม (ถูกแทนด้วยชุด 50 ข้อ): ยังไม่มีใครสอบ = ลบ · มีคนสอบแล้ว = ถอดออกจากคาบ
+-- ชุดสอบกลางภาค 30 ข้อแบบเดิม (ถูกแทนด้วยชุด 30 ข้อ): ยังไม่มีใครสอบ = ลบ · มีคนสอบแล้ว = ถอดออกจากคาบ
 delete from public.exams e
 where e.kind = 'midterm' and not exists (select 1 from public.exam_attempts a where a.exam_id = e.id);
 update public.exams set session_no = null where kind = 'midterm';

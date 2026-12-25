@@ -10,6 +10,8 @@ describe('สอบกลางภาค (คาบ 7)', () => {
       const prev = all[i - 1]!
       for (const k of ['orbs', 'rings', 'beam', 'aura', 'bolts', 'level'] as const) expect(p[k]).toBeGreaterThanOrEqual(prev[k])
     }
+    expect(powerOf(14, 30).passed).toBe(false) // ฉากทุ่งแห้ง
+    expect(powerOf(15, 30).passed).toBe(true) // ครึ่งหนึ่ง = ผ่าน ฉากทุ่งหญ้า
     expect(powerOf(0, 50)).toMatchObject({ level: 0, bolts: 0, shake: false })
     expect(powerOf(50, 50)).toMatchObject({ level: 4, percent: 100, shake: true })
   })
@@ -31,11 +33,12 @@ describe('สอบกลางภาค (คาบ 7)', () => {
   })
 
   // ไฟล์ข้อสอบมีเฉลย เก็บในเครื่องครูเท่านั้น (ไม่อยู่ใน git) · เครื่องที่ไม่มีไฟล์ข้ามข้อนี้
-  it.skipIf(!existsSync('supabase/midterm/m3.txt')).each(['m3', 'm5'])('ข้อสอบ %s: 50 ข้อ 4 ตัวเลือกไม่ซ้ำ ครอบคลุมคาบ 1–6', (f) => {
+  it.skipIf(!existsSync('supabase/midterm/m3.txt')).each(['m3', 'm5'])('ข้อสอบ %s: 30 ข้อ (คาบละ 5) 4 ตัวเลือกไม่ซ้ำ ครอบคลุมคาบ 1–6', (f) => {
     const rows = readFileSync(`supabase/midterm/${f}.txt`, 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split('|'))
-    expect(rows).toHaveLength(50)
+    expect(rows).toHaveLength(30)
+    for (const s of ['1', '2', '3', '4', '5', '6']) expect(rows.filter((r) => r[0] === s)).toHaveLength(5)
     for (const r of rows) expect(new Set(r.slice(2)).size).toBe(4)
     expect(new Set(rows.map((r) => r[0]))).toEqual(new Set(['1', '2', '3', '4', '5', '6']))
-    expect(new Set(rows.map((r) => r[1])).size).toBe(50)
+    expect(new Set(rows.map((r) => r[1])).size).toBe(30)
   })
 })

@@ -67,3 +67,10 @@ Check query: `select 'quiz' = any(public.dbq_applicable_steps(N)) as has_quiz_st
 ## Game how-to and practice helpers (user, 2026-12-03)
 - The how-to strip above the unit game defaults to card-matching text. Any game that is not memory-match MUST set `game.howTo` (3 × `{icon, text}`) in `sNN.json` describing that game's real controls (s05 `bst-quest` = root → left/right → 🎯).
 - Practice levels whose question needs a diagram/tree to solve: the helper (always open; there is no show/hide button since 2026-12-03) is a **static, finished diagram** of the question's own numbers (user, 2026-12-03: not an animation) plus a 🙋 how-to line; the student still does the walk/count. s05 `bst-hint-path|count|skew` in `src/dbquest/lesson/bstHints.tsx` (trees deeper than 5 levels draw as a diagonal chain); tests assert the helper's numbers = the prompt's bold list. Write prompts in steps (**ขั้นที่ 1** / **ขั้นที่ 2**), say which number is the root, and how to operate the input (e.g. arrows for order).
+
+## Added in session 6 (2026-12-23)
+- Warm-up activity `model-pick` (`warmupPick.tsx`, 3 stages: link friendship lines → build product cards → choose a model). Register new activities in the `warmupActivity` enum in `src/content/lesson.ts` and route them in `ActivityWarmup` (`DbqLessonPage.tsx`).
+- Game deck type `pick` (`pick.ts`, `PickGame.tsx`, `dbq_games/model-pick.json`): add the type to `deckSchema` in `dbqLessonApi.ts` and route it in `DbqGamePage.tsx`.
+- Worksheet flag `table.graphdoc: true` adds graph / document / choose-model pages (`tableSheetModel.ts`, `WorksheetWizard.tsx`, teacher view `TableWorksheet.tsx`).
+- Graph logic with asserted answers lives in `src/dbquest/graph.ts`; the prompt text in `s06.json` must contain the same pair lists (checked in `s06.test.tsx`).
+- Names/data used in the warm-up must not appear in any graded prompt (tested).

@@ -18,6 +18,8 @@ import { useSessionPage } from './useSessionPage'
 import { BUDDY_FROM_SESSION } from '@/components/evolution/buddyLines'
 import { EvoBuddyM3 } from '@/features/student/EvoBuddyM3'
 import { WARMUP_ACTIVITIES } from './warmupActivities'
+import { MidtermM3 } from '@/features/student/MidtermM3'
+import { MIDTERM_SESSION } from '@/features/midterm/midtermModel'
 
 const STEP_ICON: Record<StepKey, LucideIcon> = {
   warmup: Flame,
@@ -68,6 +70,8 @@ export function SessionPage() {
   }
 
   const { session, lessons, assignments, exams, unit } = detail.data
+  // คาบสอบกลางภาค: หน้าเดียวคือข้อสอบ ไม่มีขั้นตอนในคาบ
+  if (session.session_no === MIDTERM_SESSION) return <MidtermM3 />
   const after = search.get('after')
   const afterIdx = after ? steps.findIndex((s) => s.key === after) : -1
   const wanted = picked ?? (search.get('step') as StepKey | null) ?? (afterIdx >= 0 ? steps[Math.min(afterIdx + 1, steps.length - 1)]?.key : undefined)

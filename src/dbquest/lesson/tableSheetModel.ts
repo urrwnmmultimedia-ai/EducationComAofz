@@ -1,4 +1,5 @@
 import { parseKeys } from '../bst'
+import { MIN_DOC_FIELDS, MIN_LINKS, parseDoc, parseLinks } from '../graph'
 
 // ใบงานแบบ "ตาราง": นักเรียนออกแบบตาราง (ชื่อตาราง เขตข้อมูล ระเบียนตัวอย่าง คีย์หลัก + เหตุผล)
 // เก็บเป็น JSON ในช่อง content.text เดิม (เซิร์ฟเวอร์รับใบงานแบบข้อความ) — หน้าครูแปลงกลับเป็นตารางได้
@@ -7,7 +8,8 @@ import { parseKeys } from '../bst'
 // hierarchy: ใบงานมีหน้า "ไล่ลำดับชั้นข้อมูล" (คาบ 3) — เลือกข้อมูล 1 ช่อง นับไบต์/บิต และบอกแฟ้มข้อมูลอื่นในฐานข้อมูลเดียวกัน
 // dbms: ใบงานมีหน้า "ระบบจัดการฐานข้อมูล" (คาบ 4) — โปรแกรม DBMS ที่เลือก หน้าที่ของ DBMS ในระบบนี้ และผู้ใช้แต่ละกลุ่มกับสิทธิ์
 // bst: ใบงานมีหน้า "ต้นไม้ทวิภาคของคีย์" + "เลือกโมเดล" (คาบ 5) — คีย์ตัวเลขอย่างน้อย BST_MIN_KEYS ตัว (วาดต้นไม้ให้เอง) เส้นทางค้นหา 1 คีย์ และโมเดลที่เหมาะพร้อมเหตุผล
-export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean; hierarchy?: boolean; dbms?: boolean; bst?: boolean }
+// graphdoc: ใบงานมีหน้า "กราฟของระบบ" (เส้นความสัมพันธ์ ≥ MIN_LINKS เส้น + เพื่อนของเพื่อน/เส้นทาง) · "เอกสารของระบบ" (≥ MIN_DOC_FIELDS เขตข้อมูล + ช่องที่ตารางไม่มี) และ "เลือกโมเดล" (คาบ 6)
+export type TableSheetConfig = { minFields: number; maxFields: number; rows: number; why?: boolean; query?: boolean; hierarchy?: boolean; dbms?: boolean; bst?: boolean; graphdoc?: boolean }
 
 export const BST_MIN_KEYS = 5
 
@@ -34,6 +36,11 @@ export type TableSheet = {
   bstKeys: string
   bstPath: string
   model: string
+  // คาบ 6: เส้นของกราฟ (บรรทัดละ 1 เส้น "ก - ข") · คำตอบเพื่อนของเพื่อน/เส้นทาง · เอกสาร 1 ใบ (บรรทัดละ 1 เขตข้อมูล "ชื่อ: ค่า") · ช่องที่เอกสารมีได้แต่ตารางไม่มี
+  graphLinks: string
+  graphHops: string
+  docText: string
+  docExtra: string
 }
 
 export function emptySheet(cfg: TableSheetConfig): TableSheet {
@@ -57,6 +64,10 @@ export function emptySheet(cfg: TableSheetConfig): TableSheet {
     bstKeys: '',
     bstPath: '',
     model: '',
+    graphLinks: '',
+    graphHops: '',
+    docText: '',
+    docExtra: '',
   }
 }
 
@@ -103,6 +114,10 @@ export function parseSheet(text: string | undefined): TableSheet | null {
       bstKeys: str(o.bstKeys),
       bstPath: str(o.bstPath),
       model: str(o.model),
+      graphLinks: typeof o.graphLinks === 'string' ? o.graphLinks : '',
+      graphHops: str(o.graphHops),
+      docText: typeof o.docText === 'string' ? o.docText : '',
+      docExtra: str(o.docExtra),
     }
   } catch {
     return null
@@ -139,6 +154,10 @@ export function serializeSheet(s: TableSheet): string {
     bstKeys: t(s.bstKeys),
     bstPath: t(s.bstPath),
     model: t(s.model),
+    graphLinks: s.graphLinks.trim(),
+    graphHops: t(s.graphHops),
+    docText: s.docText.trim(),
+    docExtra: t(s.docExtra),
   })
 }
 
@@ -174,12 +193,16 @@ export function missingParts(s: TableSheet, cfg: TableSheetConfig): string[] {
   if (cfg.dbms && !s.users.trim()) out.push('ผู้ใช้แต่ละกลุ่มและสิทธิ์')
   if (cfg.bst && parseKeys(s.bstKeys).length < BST_MIN_KEYS) out.push(`คีย์ตัวเลขอย่างน้อย ${BST_MIN_KEYS} ตัว`)
   if (cfg.bst && !s.bstPath.trim()) out.push('เส้นทางค้นหาและจำนวนครั้งที่เทียบ')
-  if (cfg.bst && !s.model.trim()) out.push('โมเดลที่เหมาะพร้อมเหตุผล')
+  if (cfg.graphdoc && parseLinks(s.graphLinks).length < MIN_LINKS) out.push(`เส้นความสัมพันธ์อย่างน้อย ${MIN_LINKS} เส้น`)
+  if (cfg.graphdoc && !s.graphHops.trim()) out.push('เพื่อนของเพื่อนหรือเส้นทางในกราฟ')
+  if (cfg.graphdoc && parseDoc(s.docText).length < MIN_DOC_FIELDS) out.push(`เอกสารตัวอย่างอย่างน้อย ${MIN_DOC_FIELDS} เขตข้อมูล`)
+  if (cfg.graphdoc && !s.docExtra.trim()) out.push('เขตข้อมูลที่เอกสารมีได้แต่ตารางไม่มี')
+  if ((cfg.bst || cfg.graphdoc) && !s.model.trim()) out.push('โมเดลที่เหมาะพร้อมเหตุผล')
   return out
 }
 
 // ใบงานทีละหน้า: แต่ละหน้ารับผิดชอบส่วนที่ขาดของตัวเอง (ชื่อใน missingParts)
-export type SheetPage = { id: 'system' | 'fields' | 'records' | 'hierarchy' | 'pk' | 'dbms' | 'bst' | 'model' | 'query'; icon: string; title: string; parts: string[] }
+export type SheetPage = { id: 'system' | 'fields' | 'records' | 'hierarchy' | 'pk' | 'dbms' | 'bst' | 'graph' | 'doc' | 'model' | 'query'; icon: string; title: string; parts: string[] }
 
 export function sheetPages(cfg: TableSheetConfig): SheetPage[] {
   return [
@@ -196,6 +219,13 @@ export function sheetPages(cfg: TableSheetConfig): SheetPage[] {
     ...(cfg.bst
       ? [
           { id: 'bst' as const, icon: '🌳', title: 'ต้นไม้ทวิภาค', parts: [`คีย์ตัวเลขอย่างน้อย ${BST_MIN_KEYS} ตัว`, 'เส้นทางค้นหาและจำนวนครั้งที่เทียบ'] },
+          { id: 'model' as const, icon: '🧭', title: 'เลือกโมเดล', parts: ['โมเดลที่เหมาะพร้อมเหตุผล'] },
+        ]
+      : []),
+    ...(cfg.graphdoc
+      ? [
+          { id: 'graph' as const, icon: '🔗', title: 'กราฟของระบบ', parts: [`เส้นความสัมพันธ์อย่างน้อย ${MIN_LINKS} เส้น`, 'เพื่อนของเพื่อนหรือเส้นทางในกราฟ'] },
+          { id: 'doc' as const, icon: '📄', title: 'เอกสารของระบบ', parts: [`เอกสารตัวอย่างอย่างน้อย ${MIN_DOC_FIELDS} เขตข้อมูล`, 'เขตข้อมูลที่เอกสารมีได้แต่ตารางไม่มี'] },
           { id: 'model' as const, icon: '🧭', title: 'เลือกโมเดล', parts: ['โมเดลที่เหมาะพร้อมเหตุผล'] },
         ]
       : []),

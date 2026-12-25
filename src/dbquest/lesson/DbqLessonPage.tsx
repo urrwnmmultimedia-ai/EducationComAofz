@@ -27,6 +27,7 @@ import type { Json } from '@/lib/database.types'
 import { useAsync } from '@/lib/useAsync'
 import { BlockView } from './Blocks'
 import { DbqMarkdown } from './DbqMarkdown'
+import { MidtermDb } from '../MidtermDb'
 import { completeStep, DbqError, fetchSessionState, submitWorksheet, type CheckResult, type QuizResult, type SessionState } from './dbqLessonApi'
 import { QuizExam } from './QuizExam'
 import { GameView } from '../games/DbqGamePage'
@@ -40,6 +41,7 @@ import { composeGuide, FREE_SLOT, savedSlots } from './warmupGuide'
 import { BUDDY_FROM_SESSION } from '@/components/evolution/buddyLines'
 import { EvoBuddyDb } from '../EvoBuddyDb'
 import { guessText, ModelSortWarmup } from './warmupModels'
+import { ModelPickWarmup, pickGuessText } from './warmupPick'
 
 const STEP_TITLE = Object.fromEntries(course.steps.map((s) => [s.id, s.title])) as Record<StepKey, string>
 const STEP_ICON: Record<StepKey, LucideIcon> = {
@@ -91,6 +93,7 @@ export function DbqLessonPage() {
 
   if (!session) return <NongDataSays mood="think">ไม่พบคาบนี้</NongDataSays>
   const unit = findUnit(session.unit)
+  if (session.kind === 'midterm') return <MidtermDb />
   return (
     <div className="space-y-6">
       {/* หัวคาบแบบเดียวกับ ม.3: เส้นทางย้อนกลับ + แถบสีประจำวิชา (ชื่อคาบ หน่วย ความคืบหน้า) */}
@@ -355,30 +358,37 @@ function Intro({ intro }: { intro: NonNullable<SessionContent['intro']> }) {
 type WarmupProps = StepProps & { guess: string; onGuess: (g: string) => void; saved?: unknown }
 
 function WarmupStep(props: WarmupProps) {
-  if (props.content.warmupActivity === 'model-sort' && props.content.intro) return <ActivityWarmup {...props} />
+  if (props.content.warmupActivity && props.content.intro) return <ActivityWarmup {...props} />
   return props.content.intro?.guide?.length ? <GuidedWarmup {...props} /> : <PlainWarmup {...props} />
 }
 
 // เปิดคาบด้วยกิจกรรม: ลงมือจัดข้อมูลแทนการพิมพ์ตอบ ข้อเลือกสุดท้าย = คำตอบก่อนเรียน (ท้ายคาบกลับมาเทียบ)
 function ActivityWarmup({ content, busy, done, finish, onGuess }: WarmupProps) {
   const intro = content.intro!
+  const kind = content.warmupActivity === 'model-pick' ? 'model-pick' : 'model-sort'
+  const lastStage = kind === 'model-pick' ? 2 : 3
   const onSave = (choice: number, misses: number) => {
-    const guess = guessText(choice, misses)
+    const guess = kind === 'model-pick' ? pickGuessText(choice, misses) : guessText(choice, misses)
     onGuess(guess)
-    void finish('warmup', { guess, answers: [guess], activity: { kind: 'model-sort', choice, misses } })
+    void finish('warmup', { guess, answers: [guess], activity: { kind, choice, misses } })
   }
+  const Activity = kind === 'model-pick' ? ModelPickWarmup : ModelSortWarmup
   return (
     <section className="space-y-5">
-      <StepHeader step="warmup">ลองลงมือจัดข้อมูลเพลงชุดเดียวกันเป็น 3 แบบ ไม่มีถูกผิด วางผิดก็ลองใหม่ได้</StepHeader>
+      <StepHeader step="warmup">
+        {kind === 'model-pick' ? 'ลองลงมือจัดข้อมูลเป็นกราฟและเอกสาร ไม่มีถูกผิด วางผิดก็ลองใหม่ได้' : 'ลองลงมือจัดข้อมูลเพลงชุดเดียวกันเป็น 3 แบบ ไม่มีถูกผิด วางผิดก็ลองใหม่ได้'}
+      </StepHeader>
       <div className="relative overflow-hidden rounded-[1.5rem] bg-db-600 p-5 pr-24 text-white sm:p-6 sm:pr-32">
         <NongData mood="think" className="pointer-events-none absolute -bottom-3 -right-3 size-28 drop-shadow-lg sm:size-32" />
         <p className="text-sm font-semibold text-db-100">ภารกิจเปิดคาบ</p>
-        <p className="mt-1 text-xl font-semibold leading-snug sm:text-2xl">🎧 จัดคลังเพลงของฉัน 3 แบบ: ตาราง → ต้นไม้ → เครือข่าย</p>
+        <p className="mt-1 text-xl font-semibold leading-snug sm:text-2xl">
+          {kind === 'model-pick' ? '📸 ชมรมถ่ายรูปกับร้านของฝาก: โยงเส้นเพื่อน → ทำการ์ดสินค้า' : '🎧 จัดคลังเพลงของฉัน 3 แบบ: ตาราง → ต้นไม้ → เครือข่าย'}
+        </p>
       </div>
-      <ModelSortWarmup
+      <Activity
         question={intro.bigQuestion}
         footer={({ choice, misses, stage }) =>
-          stage === 3 && (
+          stage === lastStage && (
             <div className="tq-raised flex flex-wrap items-center gap-3 p-4">
               <p className="min-w-0 flex-1">
                 {choice === null ? 'แตะเลือก 1 แบบก่อน แล้วไปเรียนกัน' : <span className="font-semibold text-mint-500 dark:text-emerald-300">พร้อมเรียนแล้ว!</span>}

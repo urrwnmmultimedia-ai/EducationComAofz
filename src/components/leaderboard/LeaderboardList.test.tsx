@@ -21,3 +21,13 @@ describe('LeaderboardList', () => {
     expect(html([row(1, 'เอ', 0), row(1, 'บี', 0)])).toContain('ยังไม่มีใครได้เหรียญ')
   })
 })
+
+describe('room and number under each name', () => {
+  it('shows room and student number, skipping what is missing', async () => {
+    const { rowMeta } = await import('./LeaderboardList')
+    const base = { rank: 1, nickname: 'a', avatar: 'non', gold: 0, silver: 0, bronze: 0, is_me: false }
+    expect(rowMeta({ ...base, classroom_name: 'ม.3/6', number: 12 })).toBe('ม.3/6 · เลขที่ 12')
+    expect(rowMeta({ ...base, classroom_name: 'ม.5/6', number: null })).toBe('ม.5/6')
+    expect(rowMeta(base)).toBe('')
+  })
+})

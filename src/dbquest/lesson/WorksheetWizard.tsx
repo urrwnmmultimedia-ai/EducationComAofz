@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { CircleCheck, KeyRound, Plus, X } from 'lucide-react'
 import { build, inOrder, parseKeys } from '../bst'
 import { BstTreeView } from '../BstTreeView'
+import { graphOfLinks, MIN_DOC_FIELDS, MIN_LINKS, parseDoc, parseLinks } from '../graph'
+import { circlePos, GraphView } from './graphWidgets'
 import { addField, BST_MIN_KEYS, missingParts, pageMissing, pickedValue, pkHasDuplicates, removeField, sheetPages, type TableSheet, type TableSheetConfig } from './tableSheetModel'
 
 // ใบงานตารางแบบทีละหน้า (คาบแบบใหม่): เลือกระบบ → ตาราง/เขตข้อมูล → ระเบียน → คีย์หลัก → สืบค้น → ตรวจทานแล้วส่ง
@@ -19,6 +21,7 @@ const nextBtn =
 const SYSTEMS = ['ร้านชานม', 'ห้องสมุด', 'ชมรมในโรงเรียน', 'แอปเกม', 'ร้านค้าออนไลน์']
 const DBMS_NAMES = ['MySQL', 'PostgreSQL', 'SQLite', 'Microsoft Access', 'Oracle', 'MongoDB']
 const MODEL_NAMES = ['แบบตาราง', 'แบบต้นไม้', 'แบบเครือข่าย']
+const MODEL_NAMES_6 = ['แบบตาราง', 'แบบกราฟ', 'แบบเอกสาร']
 
 function Field({ label, hint, children }: { label: ReactNode; hint?: string; children: ReactNode }) {
   return (
@@ -104,6 +107,10 @@ export function WorksheetWizard({
   const dup = pkHasDuplicates(sheet)
   const keys = parseKeys(sheet.bstKeys)
   const tree = build(keys)
+  const gLinks = parseLinks(sheet.graphLinks)
+  const graph = graphOfLinks(gLinks)
+  const docFields = parseDoc(sheet.docText)
+  const modelNames = cfg.graphdoc ? MODEL_NAMES_6 : MODEL_NAMES
 
   return (
     <div className="space-y-5">
@@ -507,6 +514,85 @@ export function WorksheetWizard({
             </>
           )}
 
+          {page.id === 'graph' && (
+            <>
+              <p>
+                ข้อมูลของระบบ{sheet.system.trim() || 'เรา'}มี <strong>สิ่งที่เชื่อมถึงกัน</strong> ไหม (เช่น ลูกค้าที่แนะนำกัน สถานที่กับทางเดิน) ลองเขียนเป็น <strong>กราฟ</strong>
+              </p>
+              <Field label={`3. เส้นความสัมพันธ์อย่างน้อย ${MIN_LINKS} เส้น (บรรทัดละ 1 เส้น)`} hint="เขียนชื่อ 2 จุดคั่นด้วย - เช่น มิว - นุ่น ระบบวาดกราฟให้ดูทันที">
+                <textarea
+                  className={`${input} ${tone(gLinks.length >= MIN_LINKS ? 'ok' : '')} min-h-28`}
+                  maxLength={400}
+                  disabled={disabled}
+                  placeholder={'เช่น\nมิว - นุ่น\nมิว - ต้น\nนุ่น - ปลา'}
+                  value={sheet.graphLinks}
+                  onChange={(e) => set({ graphLinks: e.target.value })}
+                />
+              </Field>
+              {graph.nodes.length >= 2 && graph.nodes.length <= 9 && (
+                <div className="rounded-2xl bg-dq-50 p-2 dark:bg-dq-950">
+                  <GraphView g={graph} pos={circlePos(graph.nodes.length)} label={`กราฟ ${graph.nodes.length} จุด ${graph.edges.length} เส้น`} edgeOn={() => true} />
+                  <p className="px-2 pb-1 text-sm text-slate-600 dark:text-dq-300">
+                    วาดได้ {graph.nodes.length} จุด {graph.edges.length} เส้น
+                  </p>
+                </div>
+              )}
+              {graph.nodes.length > 9 && <p className="text-sm text-slate-600 dark:text-dq-300">จุดเยอะกว่า 9 จุด ระบบไม่วาดภาพให้ แต่ส่งได้ปกติ</p>}
+              <Field label="เลือกจุด 1 จุด เขียนเพื่อนของเพื่อน (ห่าง 2 เส้น) หรือทางที่ผ่านเส้นน้อยที่สุดไปอีกจุดหนึ่ง" hint="ตามเส้นจากกราฟด้านบนทีละเส้น">
+                <input
+                  className={`${input} ${tone(sheet.graphHops)}`}
+                  maxLength={200}
+                  disabled={disabled}
+                  placeholder="เช่น เพื่อนของเพื่อนของมิว: ปลา, ฟ้า (ผ่านนุ่นและต้น)"
+                  value={sheet.graphHops}
+                  onChange={(e) => set({ graphHops: e.target.value })}
+                />
+              </Field>
+              <Tip>จุด = สิ่งที่สนใจ (คน สถานที่) · เส้น = ความสัมพันธ์ · ห่าง 1 เส้น = เพื่อนตรง ๆ ห่าง 2 เส้น = เพื่อนของเพื่อน</Tip>
+            </>
+          )}
+
+          {page.id === 'doc' && (
+            <>
+              <p>
+                ลองเขียนข้อมูล <strong>1 ระเบียน</strong> ของระบบ{sheet.system.trim() || 'เรา'}ใหม่เป็น <strong>เอกสาร 1 ใบ</strong> ที่มีช่องข้อมูลมากกว่าหรือต่างจากตาราง
+              </p>
+              <Field label={`4. เอกสาร 1 ใบ อย่างน้อย ${MIN_DOC_FIELDS} เขตข้อมูล (บรรทัดละ 1 เขตข้อมูล)`} hint="รูปแบบ ชื่อเขตข้อมูล: ค่า ใส่หลายค่าในช่องเดียวได้ เช่น สี: ดำ, ขาว">
+                <textarea
+                  className={`${input} ${tone(docFields.length >= MIN_DOC_FIELDS ? 'ok' : '')} min-h-32 font-mono`}
+                  maxLength={500}
+                  disabled={disabled}
+                  placeholder={'เช่น\nชื่อ: ขนมปังนม\nราคา: 25\nวันหมดอายุ: 3 วัน'}
+                  value={sheet.docText}
+                  onChange={(e) => set({ docText: e.target.value })}
+                />
+              </Field>
+              {docFields.length > 0 && (
+                <div className="overflow-hidden rounded-2xl bg-white font-mono ring-1 ring-dq-200 dark:bg-dq-900 dark:ring-dq-700">
+                  <p className="bg-dq-100 px-3 py-1.5 font-display text-sm text-dq-800 dark:bg-dq-800 dark:text-dq-100">📄 เอกสารที่ได้ ({docFields.length} เขตข้อมูล)</p>
+                  <div className="space-y-0.5 px-3 py-2 text-base">
+                    {docFields.map(([k, v]) => (
+                      <p key={k}>
+                        <span className="text-db-600 dark:text-db-300">"{k}"</span>: {v}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <Field label="มีเขตข้อมูลไหนที่เอกสารใบนี้มี แต่ระเบียนอื่นอาจไม่มี (ตารางต้องเว้นช่องว่างให้)" hint="เขียนชื่อเขตข้อมูลพร้อมเหตุผลสั้น ๆ">
+                <input
+                  className={`${input} ${tone(sheet.docExtra)}`}
+                  maxLength={200}
+                  disabled={disabled}
+                  placeholder="เช่น วันหมดอายุ เพราะมีเฉพาะขนม สินค้าอื่นไม่มี"
+                  value={sheet.docExtra}
+                  onChange={(e) => set({ docExtra: e.target.value })}
+                />
+              </Field>
+              <Tip>เอกสารแต่ละใบมีช่องไม่เท่ากันได้ และเก็บหลายค่าหรือข้อมูลซ้อนกันในช่องเดียวได้ จึงเหมาะกับข้อมูลที่เปลี่ยนแปลงบ่อย</Tip>
+            </>
+          )}
+
           {page.id === 'model' && (
             <>
               <p>
@@ -514,7 +600,7 @@ export function WorksheetWizard({
               </p>
               {!disabled && (
                 <div className="flex flex-wrap gap-2">
-                  {MODEL_NAMES.map((m) => (
+                  {modelNames.map((m) => (
                     <button
                       key={m}
                       type="button"
@@ -605,6 +691,26 @@ export function WorksheetWizard({
                   <br />
                   <span className="text-slate-500 dark:text-dq-300">ผู้ใช้และสิทธิ์:</span> {sheet.users || '-'}
                 </p>
+              )}
+              {cfg.graphdoc && (
+                <>
+                  {graph.nodes.length >= 2 && graph.nodes.length <= 9 && (
+                    <div className="rounded-2xl bg-dq-50 p-2 dark:bg-dq-950">
+                      <GraphView g={graph} pos={circlePos(graph.nodes.length)} label={`กราฟ ${graph.nodes.length} จุด ${graph.edges.length} เส้น`} edgeOn={() => true} />
+                    </div>
+                  )}
+                  <p className="whitespace-pre-wrap">
+                    <span className="text-slate-500 dark:text-dq-300">🔗 เส้นความสัมพันธ์:</span> {gLinks.length ? gLinks.map(([a, b]) => `${a} – ${b}`).join(' · ') : '-'}
+                    <br />
+                    <span className="text-slate-500 dark:text-dq-300">เพื่อนของเพื่อน/เส้นทาง:</span> {sheet.graphHops || '-'}
+                    <br />
+                    <span className="text-slate-500 dark:text-dq-300">📄 เอกสาร:</span> {docFields.length ? docFields.map(([k, v]) => `${k}: ${v}`).join(' · ') : '-'}
+                    <br />
+                    <span className="text-slate-500 dark:text-dq-300">ช่องที่ตารางไม่มี:</span> {sheet.docExtra || '-'}
+                    <br />
+                    <span className="text-slate-500 dark:text-dq-300">🧭 โมเดลที่เลือก:</span> {sheet.model || '-'}
+                  </p>
+                </>
               )}
               {cfg.bst && (
                 <>

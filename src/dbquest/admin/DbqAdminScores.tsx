@@ -4,7 +4,7 @@ import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { downloadWorkbook } from '@/features/admin/exportExcel'
 import { useAsync } from '@/lib/useAsync'
 import { btn, displayName, input, PageHeader, panel, RoomSelect, useRooms } from './adminUi'
-import { ClassSummary, RoomChips, SummaryTable, ViewTabs, type SummaryRow } from '@/components/gradebook/GradebookKit'
+import { BonusCell, ClassSummary, RoomChips, SummaryTable, ViewTabs, type SummaryRow } from '@/components/gradebook/GradebookKit'
 import { computeGrade, formatGrade } from '@/lib/grade'
 import {
   CATEGORIES,
@@ -85,6 +85,7 @@ function SummaryView({ gb }: { gb: Gradebook }) {
     sub: r.classroom_name ?? undefined,
     to: `/db/admin/students/${r.id}`,
     cats: shownCats.map((c) => ({ key: c, label: CATEGORY_LABEL[c], points: r.scores.categories[c]?.points ?? null, weight: Number(gb.weights[c] ?? 0) })),
+    bonus: r.scores.bonus,
     total: r.scores.total,
     grade: gradeOf(r.scores),
     trend: trendOf(r),
@@ -184,7 +185,10 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
                 <span className="block text-xs text-slate-400">{gb.weights[c] ?? 0}</span>
               </th>
             ))}
-            <th className="border-l border-dq-100 px-0.5 py-2 text-center">รวม</th>
+            <th className="border-l border-dq-100 px-0.5 py-2 text-center" title="คะแนนพิเศษรูปประจำตัว +3 (รวมในคะแนนรวมแล้ว)">
+              พิเศษ
+            </th>
+            <th className="px-0.5 py-2 text-center">รวม</th>
             <th className="px-0.5 py-2 text-center">เกรด</th>
           </tr>
         </thead>
@@ -224,7 +228,10 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
                   </td>
                 )
               })}
-              <td className="border-l border-dq-50 px-0.5 text-center font-display text-dq-900">{r.scores.total}</td>
+              <td className="border-l border-dq-50 px-0.5 text-center text-xs">
+                <BonusCell bonus={r.scores.bonus} />
+              </td>
+              <td className="px-0.5 text-center font-display text-dq-900">{r.scores.total}</td>
               <td className="px-0.5 text-center font-display">{gradeOf(r.scores)}</td>
             </tr>
           ))}

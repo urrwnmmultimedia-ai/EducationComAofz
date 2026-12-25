@@ -20,11 +20,25 @@ export interface SummaryRow {
   sub?: string
   to?: string
   cats: SummaryCat[]
+  bonus?: number // คะแนนพิเศษรูปประจำตัว (รวมใน total แล้ว)
   total: number
   grade: string
   trend: number | null // 0–100
   trendGrade: string | null
   pending?: number
+}
+
+// ช่องคะแนนพิเศษ: ได้แล้ว = +3 สีทอง · ยังไม่ได้ = –
+export function BonusCell({ bonus }: { bonus?: number }) {
+  return bonus ? (
+    <span className="rounded-full bg-gold-300/50 px-1.5 py-0.5 font-semibold text-amber-900" title="ได้คะแนนพิเศษรูปประจำตัวแล้ว">
+      +{bonus}
+    </span>
+  ) : (
+    <span className="text-slate-300" title="ยังไม่มีรูปประจำตัวที่ครูอนุมัติ">
+      –
+    </span>
+  )
 }
 
 export const RISK_PCT = 50
@@ -263,6 +277,10 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
                 <span className="block text-[10px] text-slate-400">เต็ม {c.weight}</span>
               </th>
             ))}
+            <th className="w-14 px-1 py-2 text-center font-medium" title="คะแนนพิเศษ: รูปประจำตัวที่ครูอนุมัติ (+3) รวมในคะแนนรวมแล้ว">
+              พิเศษ
+              <span className="block text-[10px] font-normal text-slate-400">รูป +3</span>
+            </th>
             <th className="w-16 px-1 py-2 text-center font-medium">รวม</th>
             <th className="w-14 px-1 py-2 text-center font-medium">เกรด</th>
             <th className="w-20 px-1 py-2 text-center font-medium sm:w-24">แนวโน้ม</th>
@@ -301,6 +319,9 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
                     </td>
                   )
                 })}
+                <td className="px-1 py-2 text-center text-xs tabular-nums">
+                  <BonusCell bonus={r.bonus} />
+                </td>
                 <td className="px-1 py-2 text-center font-display text-base tabular-nums text-slate-900">{r.total}</td>
                 <td className="px-1 py-2 text-center">
                   <GradePill grade={r.grade} />
@@ -320,7 +341,7 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
           })}
           {shown.length === 0 && (
             <tr>
-              <td colSpan={cats.length + 4} className="px-3 py-8 text-center text-slate-500">
+              <td colSpan={cats.length + 5} className="px-3 py-8 text-center text-slate-500">
                 ไม่พบนักเรียนที่ตรงกับเงื่อนไข
               </td>
             </tr>

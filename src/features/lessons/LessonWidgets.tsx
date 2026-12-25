@@ -2,6 +2,7 @@ import { useState, type ComponentType, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useAutoStart } from '@/lib/useAutoPlay'
 import { EV_WIDGETS } from './EvAnimations'
+import { FACTOR_WIDGETS } from './FactorAnimations'
 import { LOGISTICS_WIDGETS } from './LogisticsAnimations'
 import { RICE_WIDGETS } from './RiceAnimations'
 
@@ -12,6 +13,7 @@ import { RICE_WIDGETS } from './RiceAnimations'
 //   parcel-journey · transport-modes · tracking-tech · smart-warehouse   คาบ 4  ภาพเคลื่อนไหวเล่นเอง
 //   barcode-check · route-planner   คาบ 4  เลขตรวจสอบ EAN-13 / วางเส้นทางส่งของ (ดู LogisticsAnimations.tsx)
 //   rice-journey · rice-cooker · pay-evolution · queue-rush   คาบ 5  ภาพเคลื่อนไหวเล่นเอง (ดู RiceAnimations.tsx)
+//   factor-web · music-eras · solar-payback   คาบ 6  ภาพเคลื่อนไหวเล่นเอง (ดู FactorAnimations.tsx)
 
 function WidgetFrame({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -276,4 +278,5 @@ export const LESSON_WIDGETS: Record<string, ComponentType> = {
   ...EV_WIDGETS,
   ...LOGISTICS_WIDGETS,
   ...RICE_WIDGETS,
+  ...FACTOR_WIDGETS,
 }

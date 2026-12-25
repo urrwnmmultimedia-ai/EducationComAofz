@@ -12,3 +12,8 @@ supabase/.branches
 
 # ข้อมูลนักเรียนจริง ห้ามขึ้น git
 private/
+
+# ข้อสอบกลางภาคพร้อมเฉลย: repo เป็นสาธารณะ ห้าม commit
+supabase/midterm/*.txt
+supabase/seed_midterm.sql
+supabase/updates/midterm_session7.sql

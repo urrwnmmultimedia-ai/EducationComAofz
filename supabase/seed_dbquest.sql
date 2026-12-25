@@ -11,12 +11,12 @@ insert into public.dbq_lessons (session_no, unit_no, kind, title, is_unlocked_de
   (4, 2, 'lesson', 'ฐานข้อมูล (DB) กับระบบจัดการฐานข้อมูล (DBMS)', false),
   (5, 3, 'lesson', 'โมเดลแบบตาราง ต้นไม้ และเครือข่าย', false),
   (6, 3, 'lesson', 'โมเดลกราฟและเอกสาร เลือกโมเดลให้เหมาะงาน', false),
-  (7, 4, 'lesson', 'วิเคราะห์ความต้องการ หา Entity และ Attribute', false),
-  (8, 4, 'lesson', 'ความสัมพันธ์ 1:1, 1:M, M:N และ E-R Diagram', false),
-  (9, 4, 'lesson', 'คีย์หลัก (Primary Key) คีย์นอก (Foreign Key) และตารางเชื่อม', false),
-  (10, 5, 'lesson', 'ความซ้ำซ้อนและความผิดปกติ (Anomaly) กับ 1NF', false),
-  (11, 5, 'lesson', '2NF และ 3NF', false),
-  (12, null, 'midterm', 'สอบกลางภาค (หน่วย 1–5) + ทบทวน', false),
+  (7, null, 'midterm', 'สอบกลางภาค (คาบ 1–6)', false),
+  (8, 4, 'lesson', 'วิเคราะห์ความต้องการ หา Entity และ Attribute', false),
+  (9, 4, 'lesson', 'ความสัมพันธ์ 1:1, 1:M, M:N และ E-R Diagram', false),
+  (10, 4, 'lesson', 'คีย์หลัก (Primary Key) คีย์นอก (Foreign Key) และตารางเชื่อม', false),
+  (11, 5, 'lesson', 'ความซ้ำซ้อนและความผิดปกติ (Anomaly) กับ 1NF', false),
+  (12, 5, 'lesson', '2NF และ 3NF', false),
   (13, 6, 'lesson', 'DDL: สร้างตาราง (CREATE TABLE)', false),
   (14, 6, 'lesson', 'DDL: แก้ไขตารางและข้อกำหนด (ALTER, DROP, Constraint)', false),
   (15, 6, 'lesson', 'DML: INSERT, UPDATE, DELETE', false),
@@ -34,7 +34,8 @@ from (values
   (2, 'db-terms-match'),
   (3, 'data-hierarchy-match'),
   (4, 'dbms-match'),
-  (5, 'bst-quest')
+  (5, 'bst-quest'),
+  (6, 'model-pick')
 ) as v(session_no, game_key)
 where l.session_no = v.session_no;
 
@@ -43,7 +44,8 @@ insert into public.dbq_assignments (item_id, session_no, title, max_score, type,
   ('ws-s02', 2, 'ใบงานที่ 2: ออกแบบตารางจากชีวิตจริง', 5, 'text', 2),
   ('ws-s03', 3, 'ใบงานที่ 3: ไล่ลำดับชั้นข้อมูลจากระบบจริง', 5, 'text', 3),
   ('ws-s04', 4, 'ใบงานที่ 4: ฐานข้อมูลและ DBMS ของระบบจริง', 5, 'text', 4),
-  ('ws-s05', 5, 'ใบงานที่ 5: เก็บข้อมูลของระบบจริงด้วยตารางและต้นไม้ทวิภาค', 5, 'text', 5)
+  ('ws-s05', 5, 'ใบงานที่ 5: เก็บข้อมูลของระบบจริงด้วยตารางและต้นไม้ทวิภาค', 5, 'text', 5),
+  ('ws-s06', 6, 'ใบงานที่ 6: ระบบเดียวกัน เก็บเป็นตาราง กราฟ และเอกสาร', 5, 'text', 6)
 on conflict (item_id) do update
   set session_no = excluded.session_no, title = excluded.title, max_score = excluded.max_score,
       type = excluded.type, sort_order = excluded.sort_order;

@@ -5,7 +5,7 @@ import type { AppSettingsRow, AssignmentRow, StudentRow, SubmissionRow } from '@
 import { formatGrade } from '@/lib/grade'
 import { CATEGORY_LABELS } from '@/lib/scoring'
 import { useAsync } from '@/lib/useAsync'
-import { ClassSummary, RoomChips, SummaryTable, ViewTabs, type SummaryRow } from '@/components/gradebook/GradebookKit'
+import { BonusCell, ClassSummary, RoomChips, SummaryTable, ViewTabs, type SummaryRow } from '@/components/gradebook/GradebookKit'
 import { buildExportSheets, buildGradebook, fetchSettings, fullName, policyFromSettings, sortAssignments } from '@/features/assignments/gradebookData'
 import { fetchGradebookSource, setScore, type GradebookSource } from './adminAssignmentsApi'
 import { downloadWorkbook } from './exportExcel'
@@ -119,6 +119,7 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
     name: fullName(student),
     to: `/admin/progress/${student.id}`,
     cats: score.categories.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], points: c.scaled, weight: c.weight })),
+    bonus: score.bonus,
     total: score.total,
     grade: formatGrade(score.grade),
     trend: score.predictedTotal,
@@ -248,6 +249,9 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
                     <span className="mt-1 block text-center text-[10px] text-slate-500">/{c.weight}</span>
                   </th>
                 ))}
+                <th className="w-10 bg-brand-100 px-0 py-2 text-center align-bottom text-xs font-medium sm:w-12" title="คะแนนพิเศษรูปประจำตัว +3 (รวมในคะแนนรวมแล้ว)">
+                  พิเศษ
+                </th>
                 <th className="w-10 bg-brand-100 px-0 py-2 text-center align-bottom font-medium sm:w-14">รวม</th>
                 <th className="w-10 bg-brand-100 px-0 py-2 text-center align-bottom font-medium sm:w-12">เกรด</th>
               </tr>
@@ -291,6 +295,9 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
                       {c.scaled}
                     </td>
                   ))}
+                  <td className="border-t border-brand-50 bg-brand-50/50 px-0 py-1.5 text-center text-xs">
+                    <BonusCell bonus={score.bonus} />
+                  </td>
                   <td className="border-t border-brand-50 bg-brand-50/50 px-0 py-1.5 text-center font-display text-brand-800">{score.total}</td>
                   <td className="border-t border-brand-50 bg-brand-50/50 px-0 py-1.5 text-center font-display text-brand-800">{formatGrade(score.grade)}</td>
                 </tr>

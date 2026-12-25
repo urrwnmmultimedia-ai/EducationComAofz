@@ -44,11 +44,11 @@ export const STAGES = [
   { icon: '🧭', title: 'แบบไหนดูง่ายสุด', goal: 'ดูทั้ง 3 แบบที่เราจัดเอง แล้วเลือกตามที่คิด ไม่มีถูกผิด' },
 ]
 
-type Chip = { id: string; text: string }
+export type Chip = { id: string; text: string }
 
-const shake = { x: [0, -10, 10, -7, 7, 0], transition: { duration: 0.4 } }
+export const shake = { x: [0, -10, 10, -7, 7, 0], transition: { duration: 0.4 } }
 
-function chipCls(on: boolean) {
+export function chipCls(on: boolean) {
   return `min-h-11 rounded-2xl px-4 font-display text-base shadow-sm ring-2 transition ${
     on
       ? 'bg-xp-300 text-ink ring-xp-500 -translate-y-0.5 shadow-lg'
@@ -56,7 +56,7 @@ function chipCls(on: boolean) {
   }`
 }
 
-function Note({ children }: { children: ReactNode }) {
+export function Note({ children }: { children: ReactNode }) {
   return (
     <div className="rounded-2xl border-2 border-dashed border-dq-300 bg-amber-50 p-3 text-base leading-relaxed text-ink dark:border-dq-600 dark:bg-amber-950/30 dark:text-amber-50">
       {children}
@@ -64,7 +64,7 @@ function Note({ children }: { children: ReactNode }) {
   )
 }
 
-function Insight({ icon, children }: { icon: string; children: ReactNode }) {
+export function Insight({ icon, children }: { icon: string; children: ReactNode }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
@@ -80,7 +80,7 @@ function Insight({ icon, children }: { icon: string; children: ReactNode }) {
 }
 
 // บัตรที่ยังไม่ได้วาง
-function Tray({ chips, picked, onPick, wrong }: { chips: Chip[]; picked: string | null; onPick: (id: string) => void; wrong: string | null }) {
+export function Tray({ chips, picked, onPick, wrong }: { chips: Chip[]; picked: string | null; onPick: (id: string) => void; wrong: string | null }) {
   if (!chips.length) return null
   return (
     <div className="space-y-2">
@@ -104,7 +104,7 @@ function Tray({ chips, picked, onPick, wrong }: { chips: Chip[]; picked: string 
   )
 }
 
-function useSlots(chips: Chip[]) {
+export function useSlots(chips: Chip[]) {
   const [placed, setPlaced] = useState<Record<string, string>>({}) // slot → chip id
   const [picked, setPicked] = useState<string | null>(null)
   const [wrong, setWrong] = useState<string | null>(null)
@@ -133,7 +133,7 @@ function useSlots(chips: Chip[]) {
   }
 }
 
-function slotCls(filled: boolean, armed: boolean) {
+export function slotCls(filled: boolean, armed: boolean) {
   return `grid min-h-12 w-full place-items-center rounded-xl px-2 font-display text-base transition ${
     filled
       ? 'bg-emerald-100 text-emerald-950 ring-2 ring-mint-400 dark:bg-emerald-900/50 dark:text-emerald-50'
@@ -210,7 +210,7 @@ function TableStage({ onMiss, onDone }: { onMiss: () => void; onDone: () => void
   )
 }
 
-function NextBtn({ onClick, children = 'ด่านต่อไป →' }: { onClick: () => void; children?: ReactNode }) {
+export function NextBtn({ onClick, children = 'ด่านต่อไป →' }: { onClick: () => void; children?: ReactNode }) {
   return (
     <span className="mt-3 block">
       <button

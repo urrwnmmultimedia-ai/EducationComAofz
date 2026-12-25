@@ -117,7 +117,8 @@ export const sessionContentSchema = z.object({
   warmup: z.array(z.string()).max(3),
   // เปิดคาบด้วยกิจกรรมลงมือทำแทนการพิมพ์ตอบ (ข้อเลือกสุดท้ายของกิจกรรมเป็นคำตอบก่อนเรียน)
   //   model-sort = จัดข้อมูลเพลงลง 3 โมเดล ตาราง ต้นไม้ เครือข่าย (คาบ 5 ม.5)
-  warmupActivity: z.enum(['model-sort']).optional(),
+  //   model-pick = โยงเส้นเพื่อนเป็นกราฟ ทำการ์ดสินค้าเป็นเอกสาร แล้วเลือกโมเดล (คาบ 6 ม.5)
+  warmupActivity: z.enum(['model-sort', 'model-pick']).optional(),
   // ช่องไกด์ของคำถามชวนคิดแต่ละข้อ (ตรงลำดับกับ warmup)
   warmupGuide: z.array(z.array(guideSlotSchema).max(4)).max(3).optional(),
   cards: z
@@ -178,6 +179,8 @@ export const sessionContentSchema = z.object({
           dbms: z.boolean().optional(),
           // เพิ่มหน้า "ต้นไม้ทวิภาค" (คีย์ตัวเลข วาดต้นไม้ให้เอง + เส้นทางค้นหา) และ "เลือกโมเดล" (คาบ 5)
           bst: z.boolean().optional(),
+          // เพิ่มหน้า "กราฟของระบบ" (เส้นความสัมพันธ์) "เอกสารของระบบ" (ชื่อ: ค่า) และ "เลือกโมเดล" (คาบ 6)
+          graphdoc: z.boolean().optional(),
         })
         .refine((t) => t.maxFields >= t.minFields)
         .optional(),

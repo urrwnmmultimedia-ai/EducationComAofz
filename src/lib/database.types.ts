@@ -254,6 +254,7 @@ export type LeaderboardRow = {
   nickname: string
   avatar: string
   classroom_name: string | null
+  number?: number | null // 036
   gold: number
   silver: number
   bronze: number
@@ -319,6 +320,9 @@ export type Database = {
         Returns: Pick<AssignmentRow, 'id' | 'session_no' | 'title' | 'category' | 'type' | 'max_score' | 'due_at' | 'sort_order'>[]
       }
       admin_import_students: { Args: { p_rows: Json }; Returns: Json }
+      midterm_state: { Args: { p_course: string }; Returns: Json }
+      midterm_submit: { Args: { p_course: string; p_answers: Json }; Returns: Json }
+      midterm_admin_reset: { Args: { p_student_id: string }; Returns: undefined }
       start_exam: { Args: { p_exam_id: string }; Returns: Json }
       save_exam_answer: { Args: { p_attempt_id: string; p_question_id: string; p_answer: Json }; Returns: string }
       check_exam_answer: { Args: { p_attempt_id: string; p_question_id: string; p_answer: Json }; Returns: Json }

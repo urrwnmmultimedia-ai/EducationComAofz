@@ -45,6 +45,8 @@ const pick = (list, n, key, exclude = new Set()) => {
 }
 
 const TYPE = { mcq: 'mcq', tf: 'true_false', fill: 'fill', match: 'matching', order: 'ordering', short: 'short' }
+// กลุ่ม @ex:7–9 ในคลังข้อสอบ สอนคาบ 8–10 (คาบ 7 เป็นสอบกลางภาค) — คงชื่อกลุ่มเดิมไว้เพื่อให้ id ข้อสอบไม่เปลี่ยน
+const sessionNoOf = (s) => (s >= 7 && s <= 9 ? s + 1 : s)
 const SESSION_UNIT = (s) => (s >= 2 && s <= 6 ? 1 : s >= 7 && s <= 16 ? 2 : s >= 17 && s <= 19 ? 3 : null)
 
 const questions = []
@@ -139,10 +141,10 @@ const exitSessions = [...new Set(questions.filter((q) => q.group.startsWith('ex:
 for (const s of exitSessions) {
   exams.push({
     id: uuid(`exam:exit:${s}`),
-    title: `Exit ticket คาบที่ ${s}`,
+    title: `Exit ticket คาบที่ ${sessionNoOf(s)}`,
     kind: 'exit_ticket',
     unitNo: SESSION_UNIT(s),
-    sessionNo: s,
+    sessionNo: sessionNoOf(s),
     assignment: null,
     ids: byGroup(`ex:${s}`).map((q) => q.id),
     duration: 10,
@@ -192,7 +194,6 @@ const pre = [...pick(ut1, 7, 'pre:ut1'), ...pick(ut2, 7, 'pre:ut2'), ...pick(ut3
 if (mid.length !== 30 || fin.length !== 40 || pre.length !== 20) throw new Error(`จำนวนข้อไม่ครบ ${mid.length}/${fin.length}/${pre.length}`)
 
 exams.push(
-  { id: uuid('exam:midterm'), title: 'สอบกลางภาค', kind: 'midterm', unitNo: null, sessionNo: 10, assignment: { session: 10, title: 'สอบกลางภาค' }, ids: mid.map((q) => q.id), duration: 60, shuffle: true, maxAttempts: 1, showAnswers: false, fullscreen: true },
   { id: uuid('exam:final'), title: 'สอบปลายภาค', kind: 'final', unitNo: null, sessionNo: 20, assignment: { session: 20, title: 'สอบปลายภาค' }, ids: fin.map((q) => q.id), duration: 60, shuffle: true, maxAttempts: 1, showAnswers: false, fullscreen: true },
   { id: uuid('exam:pretest'), title: 'แบบทดสอบก่อนเรียน', kind: 'pretest', unitNo: null, sessionNo: 1, assignment: null, ids: pre.map((q) => q.id), duration: 30, shuffle: false, maxAttempts: 1, showAnswers: false, fullscreen: false },
   { id: uuid('exam:posttest'), title: 'แบบทดสอบหลังเรียน', kind: 'posttest', unitNo: null, sessionNo: 20, assignment: null, ids: pre.map((q) => q.id), duration: 30, shuffle: false, maxAttempts: 1, showAnswers: true, fullscreen: false },

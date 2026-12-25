@@ -37,8 +37,19 @@ describe('buddyLine', () => {
     const db = buddyLine('db', 5, 'quiz')
     expect(db.feeds).toBe('ทดสอบท้ายหน่วย')
   })
+  it('uses the session-6 db lines tied to the lesson (Model Pick game, worksheet)', () => {
+    expect(buddyLine('db', 6, 'game').text).toContain('Model Pick')
+    expect(buddyLine('db', 6, 'worksheet').text).toContain('กราฟ')
+    expect(buddyLine('db', 6, 'quiz').feeds).toBe('ทดสอบท้ายหน่วย')
+  })
+  it('uses the session-6 m3 lines tied to the unit review (factor game, quest worksheet)', () => {
+    expect(buddyLine('m3', 6, 'game').text).toContain('นักล่าปัจจัย')
+    expect(buddyLine('m3', 6, 'work').text).toContain('4 ภารกิจ')
+    expect(buddyLine('m3', 6, 'work').feeds).toBe('งาน/ใบกิจกรรม')
+    expect(buddyLine('m3', 6, 'warmup').text).not.toBe(buddyLine('m3', 7, 'warmup').text)
+  })
   it('falls back to the generic line for other sessions', () => {
-    expect(buddyLine('db', 6, 'game').text).toBe(buddyLine('db', 7, 'game').text)
+    expect(buddyLine('db', 7, 'game').text).toBe(buddyLine('db', 8, 'game').text)
     expect(buddyLine('m3', 9, 'nope').feeds).toBeNull()
   })
 })

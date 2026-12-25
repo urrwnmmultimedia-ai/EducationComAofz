@@ -106,6 +106,7 @@ export function buildExportSheets(
       'ชื่อ - สกุล',
       ...assignments.map((a) => `${a.session_no ? `คาบ ${a.session_no} ` : ''}${a.title} (${Number(a.max_score)})`),
       ...catHeaders,
+      'คะแนนพิเศษ (รูปประจำตัว)',
       'รวม',
       'เกรด',
     ],
@@ -120,6 +121,7 @@ export function buildExportSheets(
         return s?.status === 'graded' && s.score != null ? Number(s.score) : null
       }),
       ...r.score.categories.map((c) => c.scaled),
+      r.score.bonus || null,
       r.score.total,
       formatGrade(r.score.grade),
     ])

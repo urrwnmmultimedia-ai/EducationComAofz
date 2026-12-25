@@ -6,6 +6,7 @@ import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { useAsync } from '@/lib/useAsync'
 import { DbqError, fetchGameDeck, type GameDeck, type MemoryDeck } from '../lesson/dbqLessonApi'
 import { BstGame } from './BstGame'
+import { PickGame } from './PickGame'
 import { chip, clock, GameResultView, goldBtn, secondaryBtn, useGameSubmit, type Embedded } from './gameShell'
 import { canFlip, flip, hide, isComplete, isWaiting, matchScore, newGame, starDeadlines, starsForScore, timeScore, type MatchState } from './memoryMatch'
 
@@ -48,6 +49,7 @@ export function GameView({ gameKey, embedded }: { gameKey: string; embedded?: Em
   }
   const deck = res.data.deck
   if (deck.type === 'bst') return <BstGame deck={deck} embedded={embedded} />
+  if (deck.type === 'pick') return <PickGame deck={deck} embedded={embedded} />
   return <MemoryMatch deck={deck} embedded={embedded} />
 }
 

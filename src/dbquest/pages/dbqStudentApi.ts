@@ -48,6 +48,7 @@ const leaderboardSchema = z.object({
       nickname: z.string(),
       avatar: z.string(),
       classroom_name: z.string().nullable().optional(),
+      number: z.number().nullable().optional(), // 036
       gold: num.default(0),
       silver: num.default(0),
       bronze: num.default(0),

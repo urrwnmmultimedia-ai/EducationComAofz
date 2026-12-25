@@ -140,10 +140,26 @@ const bstDeckSchema = deckBase.extend({
     )
     .min(1),
 })
-const deckSchema = z.union([bstDeckSchema, memoryDeckSchema])
+// เกม Model Pick (คาบ 6): ด่านละหลายสถานการณ์ เลือกโมเดลที่เหมาะ (กติกาใน dbquest/pick.ts)
+const modelId = z.enum(['table', 'tree', 'network', 'graph', 'doc'])
+const pickDeckSchema = deckBase.extend({
+  type: z.literal('pick'),
+  rounds: z
+    .array(
+      z.object({
+        title: z.string(),
+        story: z.string(),
+        models: z.array(modelId).min(2),
+        cases: z.array(z.object({ text: z.string(), model: modelId, why: z.string() })).min(1),
+      }),
+    )
+    .min(1),
+})
+const deckSchema = z.union([bstDeckSchema, pickDeckSchema, memoryDeckSchema])
 export type MemoryDeck = z.infer<typeof memoryDeckSchema>
 export type BstDeck = z.infer<typeof bstDeckSchema>
-export type GameDeck = MemoryDeck | BstDeck
+export type PickDeck = z.infer<typeof pickDeckSchema>
+export type GameDeck = MemoryDeck | BstDeck | PickDeck
 
 const gameResultSchema = z.object({
   ok: z.boolean(),

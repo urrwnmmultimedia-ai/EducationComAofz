@@ -35,6 +35,7 @@ export function buildGradebookSheet(gb: Gradebook): unknown[][] {
     ...gb.assignments.map((a) => `${a.title} (${a.max_score})`),
     ...gb.quizzes.map((q) => `สอบท้ายคาบ ${q.session_no} (${q.max_score})`),
     ...CATEGORIES.map((c) => `${CATEGORY_LABEL[c]} (${gb.weights[c] ?? 0})`),
+    'คะแนนพิเศษ (รูปประจำตัว)',
     'รวม (100)',
     'เกรด',
   ]
@@ -50,6 +51,7 @@ export function buildGradebookSheet(gb: Gradebook): unknown[][] {
     }),
     ...gb.quizzes.map((q) => r.quiz[String(q.session_no)]?.score ?? ''),
     ...CATEGORIES.map((c) => r.scores.categories[c]?.points ?? ''),
+    r.scores.bonus || '',
     r.scores.total,
     gradeOf(r.scores),
   ])

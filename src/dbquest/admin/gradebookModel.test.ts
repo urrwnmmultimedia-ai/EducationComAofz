@@ -73,7 +73,15 @@ describe('สมุดคะแนน DB Quest', () => {
     expect(header).toContain('สอบปลายภาค (20)')
     expect(header).toContain('สอบท้ายคาบ 3 (10)')
     // หมวดเรียง: ใบงาน ทดสอบท้ายหน่วย เกม กิจกรรมในคาบ โครงงาน เข้าเรียน กลางภาค ปลายภาค
-    expect(row).toEqual(['ม.5/1', 1, '55555', 'นายทดลอง ม.ห้า', 'ห้า', 4, 'รอตรวจ', 8, 10, '', 5, '', '', '', 7.5, '', 22.5, '0'])
+    expect(row).toEqual(['ม.5/1', 1, '55555', 'นายทดลอง ม.ห้า', 'ห้า', 4, 'รอตรวจ', 8, 10, '', 5, '', '', '', 7.5, '', '', 22.5, '0'])
+    expect(header).toContain('คะแนนพิเศษ (รูปประจำตัว)')
+  })
+
+  it('ไฟล์ Excel: คะแนนพิเศษรูปประจำตัว', () => {
+    const row0 = gb.rows[0]!
+    const withBonus = { ...gb, rows: [{ ...row0, scores: { ...row0.scores, bonus: 3, total: 25.5 } }] }
+    const row = buildGradebookSheet(withBonus)[1]!
+    expect(row.slice(-3, -1)).toEqual([3, 25.5])
   })
 
   it('ไฟล์ Excel: งานที่ครูส่งคืนให้แก้', () => {

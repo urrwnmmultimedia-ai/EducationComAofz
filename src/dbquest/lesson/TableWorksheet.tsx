@@ -2,6 +2,8 @@ import { KeyRound, Plus, X } from 'lucide-react'
 import { addField, pickedValue, pkHasDuplicates, removeField, type TableSheet, type TableSheetConfig } from './tableSheetModel'
 import { build, parseKeys } from '../bst'
 import { BstTreeView } from '../BstTreeView'
+import { graphOfLinks, parseDoc, parseLinks } from '../graph'
+import { circlePos, GraphView } from './graphWidgets'
 
 // ใบงานแบบตาราง: ช่องกรอกสำหรับนักเรียน + มุมมองอ่านอย่างเดียวสำหรับครู
 
@@ -208,7 +210,33 @@ export function TableWorksheetView({ sheet }: { sheet: TableSheet }) {
           <span className="text-slate-500">ผู้ใช้และสิทธิ์:</span> {sheet.users || '-'}
         </p>
       )}
-      {(sheet.bstKeys || sheet.bstPath || sheet.model) && (
+      {(sheet.graphLinks || sheet.graphHops || sheet.docText || sheet.docExtra) && (
+        <div className="space-y-2">
+          {(() => {
+            const g = graphOfLinks(parseLinks(sheet.graphLinks))
+            return g.nodes.length >= 2 && g.nodes.length <= 9 ? (
+              <div className="max-w-xl rounded-xl bg-dq-50 p-2">
+                <GraphView g={g} pos={circlePos(g.nodes.length)} label={`กราฟ ${g.nodes.length} จุด ${g.edges.length} เส้น`} edgeOn={() => true} />
+              </div>
+            ) : null
+          })()}
+          <p className="whitespace-pre-wrap">
+            <span className="text-slate-500">เส้นความสัมพันธ์:</span> {sheet.graphLinks.split('\n').filter(Boolean).join(' · ') || '-'}
+            <br />
+            <span className="text-slate-500">เพื่อนของเพื่อน/เส้นทาง:</span> {sheet.graphHops || '-'}
+            <br />
+            <span className="text-slate-500">เอกสาร:</span>{' '}
+            {parseDoc(sheet.docText)
+              .map(([k, v]) => `${k}: ${v}`)
+              .join(' · ') || '-'}
+            <br />
+            <span className="text-slate-500">ช่องที่ตารางไม่มี:</span> {sheet.docExtra || '-'}
+            <br />
+            <span className="text-slate-500">โมเดลที่เหมาะ:</span> {sheet.model || '-'}
+          </p>
+        </div>
+      )}
+      {!(sheet.graphLinks || sheet.docText) && (sheet.bstKeys || sheet.bstPath || sheet.model) && (
         <div className="space-y-2">
           {parseKeys(sheet.bstKeys).length > 0 && (
             <div className="max-w-xl rounded-xl bg-dq-50 p-2">

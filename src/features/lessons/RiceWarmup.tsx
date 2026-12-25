@@ -65,16 +65,16 @@ export function riceGuessText(choice: number, misses: number) {
 }
 
 // ---------- ชิ้นส่วนร่วม ----------
-type Chip = { id: string; text: string }
-const shake = { x: [0, -10, 10, -7, 7, 0], transition: { duration: 0.4 } }
+export type Chip = { id: string; text: string }
+export const shake = { x: [0, -10, 10, -7, 7, 0], transition: { duration: 0.4 } }
 
-function chipCls(on: boolean) {
+export function chipCls(on: boolean) {
   return `min-h-11 rounded-2xl px-4 font-display text-base shadow-sm ring-2 transition ${
     on ? 'bg-sun-300 text-ink ring-amber-500 -translate-y-0.5 shadow-lg' : 'bg-white text-brand-900 ring-brand-200 hover:-translate-y-px hover:ring-brand-400'
   }`
 }
 
-function Insight({ icon, children }: { icon: string; children: ReactNode }) {
+export function Insight({ icon, children }: { icon: string; children: ReactNode }) {
   return (
     <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 ring-2 ring-mint-400">
       <span className="text-3xl" aria-hidden>
@@ -85,7 +85,7 @@ function Insight({ icon, children }: { icon: string; children: ReactNode }) {
   )
 }
 
-function NextBtn({ onClick }: { onClick: () => void }) {
+export function NextBtn({ onClick }: { onClick: () => void }) {
   return (
     <span className="mt-3 block">
       <button type="button" className="tq-press min-h-11 rounded-2xl bg-action px-5 font-semibold text-white shadow-action hover:bg-brand-600" onClick={onClick}>
@@ -95,7 +95,7 @@ function NextBtn({ onClick }: { onClick: () => void }) {
   )
 }
 
-function Tray({ chips, picked, onPick, wrong }: { chips: Chip[]; picked: string | null; onPick: (id: string) => void; wrong: string | null }) {
+export function Tray({ chips, picked, onPick, wrong }: { chips: Chip[]; picked: string | null; onPick: (id: string) => void; wrong: string | null }) {
   if (!chips.length) return null
   return (
     <div className="space-y-2">
@@ -112,7 +112,7 @@ function Tray({ chips, picked, onPick, wrong }: { chips: Chip[]; picked: string 
 }
 
 // บัตรที่วางแล้ว (chip → ช่อง) · หยิบ → วาง · ผิด = สั่นแล้วกลับ
-function usePlacing(chips: Chip[]) {
+export function usePlacing(chips: Chip[]) {
   const [placed, setPlaced] = useState<Record<string, string>>({}) // chip id → slot
   const [picked, setPicked] = useState<string | null>(null)
   const [wrong, setWrong] = useState<string | null>(null)
@@ -138,7 +138,7 @@ function usePlacing(chips: Chip[]) {
   }
 }
 
-function dropCls(armed: boolean) {
+export function dropCls(armed: boolean) {
   return `flex min-h-28 w-full flex-col items-center gap-1.5 rounded-2xl p-2 text-center transition ${
     armed ? 'border-2 border-dashed border-amber-500 bg-sun-300/20' : 'border-2 border-dashed border-brand-200 bg-white'
   }`

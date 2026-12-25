@@ -10,7 +10,11 @@ export interface BoardRow {
   bronze: number
   is_me: boolean
   classroom_name?: string | null
+  number?: number | null
 }
+
+// ข้อมูลเล็กใต้ชื่อ: ห้อง · เลขที่ (ฐานข้อมูลก่อน 036 ไม่มีเลขที่)
+export const rowMeta = (r: BoardRow) => [r.classroom_name, r.number != null ? `เลขที่ ${r.number}` : null].filter(Boolean).join(' · ')
 
 const MEDAL = ['🥇', '🥈', '🥉']
 const PODIUM_H = ['h-24', 'h-16', 'h-12'] // อันดับ 1, 2, 3
@@ -26,7 +30,8 @@ function Medals({ r }: { r: BoardRow }) {
 // อันดับตามเหรียญรายคาบ ใช้ทั้ง ม.3 และ ม.5
 // - 3 อันดับแรกขึ้นโพเดียม (ถ้าเสมอกันเกิน 3 คน แสดงเป็นข้อความเสมอแทน โพเดียมไม่มีความหมาย)
 // - ทุกแถวมีเลขอันดับ คะแนนเท่ากันบอก "ร่วม" · แถวของฉันเด่นและสรุปอันดับไว้บนสุด
-export function LeaderboardList({ rows, showRoom = false }: { rows: BoardRow[]; showRoom?: boolean }) {
+// - ใต้ชื่อบอกห้องและเลขที่เสมอ
+export function LeaderboardList({ rows }: { rows: BoardRow[]; showRoom?: boolean }) {
   const tie = new Map<number, number>()
   for (const r of rows) tie.set(r.rank, (tie.get(r.rank) ?? 0) + 1)
   const me = rows.find((r) => r.is_me)
@@ -77,7 +82,7 @@ export function LeaderboardList({ rows, showRoom = false }: { rows: BoardRow[]; 
                   {r.nickname}
                   {r.is_me && ' (ฉัน)'}
                 </span>
-                {showRoom && r.classroom_name && <span className="text-xs text-ink-2 dark:text-dq-300">{r.classroom_name}</span>}
+                {rowMeta(r) && <span className="w-full truncate text-xs text-ink-2 dark:text-dq-300">{rowMeta(r)}</span>}
                 <span className="text-sm">
                   <Medals r={r} />
                 </span>
@@ -119,7 +124,7 @@ export function LeaderboardList({ rows, showRoom = false }: { rows: BoardRow[]; 
                   <span className="block truncate font-display text-ink dark:text-white">
                     {r.nickname} {r.is_me && <span className="text-sm text-amber-800 dark:text-amber-200">(ฉัน)</span>}
                   </span>
-                  {showRoom && r.classroom_name && <span className="text-xs text-ink-2 dark:text-dq-300">{r.classroom_name}</span>}
+                  {rowMeta(r) && <span className="block truncate text-xs text-ink-2 dark:text-dq-300">{rowMeta(r)}</span>}
                 </span>
                 <Medals r={r} />
               </div>

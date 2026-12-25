@@ -4,7 +4,11 @@ import { motion } from 'framer-motion'
 // ยังไม่ผ่าน = ทุ่งแห้ง ดินแตก ฝุ่นปลิว แต่มีต้นอ่อนหนึ่งต้นรอฝน (ไม่ซ้ำเติม ให้มีหวัง)
 // ก่อนพลังระเบิดเป็นทุ่งยามมืด แล้วค่อยเผยเมื่อ reveal
 
-const spread = (i: number, mod: number) => ((i * 137 + 41) % mod) / mod
+// กระจายแบบคงที่แต่ไม่เรียงเป็นแถว (mod ใช้เป็นเมล็ดคนละชุด)
+const spread = (i: number, mod: number) => {
+  const v = Math.sin((i + 1) * 12.9898 + mod * 78.233) * 43758.5453
+  return v - Math.floor(v)
+}
 
 const LOOK = {
   lush: { sky: 'linear-gradient(#1e3a8a 0%, #38bdf8 45%, #fde68a 68%)', far: '#4ade80', mid: '#22c55e', near: '#15803d', blade: '#86efac' },

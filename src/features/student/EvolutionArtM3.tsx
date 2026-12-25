@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { DepthDefs, tone } from '@/components/evolution/depth'
 
 // ภาพวิวัฒนาการ ม.3 8 ขั้น (SVG ในโค้ด สไตล์เดียวกัน): ลิงน้อย → … → มนุษย์นักเทคโนโลยี
 // ทุกขั้นยืนบนเงาพื้นเดียวกัน ตัวละครไล่เฉดให้ดูนูน
@@ -39,7 +40,7 @@ function Ground() {
 
 function MonkeyHead({ cx, cy, r, g }: { cx: number; cy: number; r: number; g: G }) {
   return (
-    <g>
+    <g className="ev-head">
       <circle cx={cx - r * 0.95} cy={cy + 1} r={r * 0.38} fill={C.fur} />
       <circle cx={cx + r * 0.95} cy={cy + 1} r={r * 0.38} fill={C.fur} />
       <circle cx={cx - r * 0.95} cy={cy + 1} r={r * 0.22} fill={C.face} />
@@ -61,7 +62,7 @@ function MonkeyHead({ cx, cy, r, g }: { cx: number; cy: number; r: number; g: G 
 
 function HumanHead({ cx, cy, r, g, hair }: { cx: number; cy: number; r: number; g: G; hair: 'messy' | 'neat' }) {
   return (
-    <g>
+    <g className="ev-head">
       <circle cx={cx - r * 0.98} cy={cy + 2} r={r * 0.22} fill={C.skinShade} />
       <circle cx={cx + r * 0.98} cy={cy + 2} r={r * 0.22} fill={C.skinShade} />
       {hair === 'messy' && (
@@ -97,7 +98,15 @@ function HumanHead({ cx, cy, r, g, hair }: { cx: number; cy: number; r: number; 
 }
 
 function Limb({ d, color, w = 7 }: { d: string; color: string; w?: number }) {
-  return <path d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+  // แขนขา/หางกลมแบบทรงกระบอก: ขอบเข้ม → สีจริง → แถบแสงด้านซ้ายบน
+  const line = { d, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  return (
+    <g>
+      <path {...line} stroke={tone(color, -0.35)} strokeWidth={w + 1.2} />
+      <path {...line} stroke={color} strokeWidth={w} />
+      <path {...line} stroke="#fff" strokeOpacity="0.3" strokeWidth={w * 0.34} transform={`translate(${-w * 0.17} ${-w * 0.12})`} />
+    </g>
+  )
 }
 
 // 0 ลิงน้อย: นั่งตัวเล็ก หางม้วน
@@ -434,15 +443,18 @@ function StageCrouch({ g }: { g: G }) {
   )
 }
 
+// สีที่ได้เฉดนูน
+const SHADED = [C.fur, C.furDark, C.face, C.skin, C.skinShade, C.hair, C.tunic, C.stone, C.navy, C.sky, C.gold, C.leaf, C.pot, C.apron, C.violet, '#fff', '#fff3b0']
+
 // ลำดับภาพ = ลำดับขั้นทั้งหมด (M3_STAGES): ขั้นแรก + ขั้นย่อย 4 ภาพ + ขั้นหลัก 7 ภาพ
 const STAGES = [Stage0, StageClimb, StageSparkle, StageStick, StageCrouch, Stage1, Stage2, Stage3, StageFarmer, Stage4, StageDesigner, Stage5]
 
 export function EvolutionArtM3({ stage, className = '', title }: { stage: number; className?: string; title?: string }) {
-  const id = useId().replace(/:/g, '')
+  const id = `ev${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const g: G = { fur: `${id}fur`, skin: `${id}skin`, glow: `${id}glow` }
   const Stage = STAGES[Math.max(0, Math.min(STAGES.length - 1, stage))] ?? Stage0
   return (
-    <svg viewBox="0 0 120 120" className={className} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
+    <svg id={id} viewBox="0 0 120 120" className={className} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
       <defs>
         <radialGradient id={g.fur} cx="35%" cy="30%" r="75%">
           <stop offset="0%" stopColor={C.furLight} />
@@ -459,7 +471,11 @@ export function EvolutionArtM3({ stage, className = '', title }: { stage: number
           <stop offset="100%" stopColor="#1f56d6" />
         </linearGradient>
       </defs>
-      <Stage g={g} />
+      <DepthDefs id={id} colors={SHADED} />
+      <ellipse cx="60" cy="111" rx="44" ry="10" fill={`url(#${id}floor)`} />
+      <g filter={`url(#${id}body)`}>
+        <Stage g={g} />
+      </g>
     </svg>
   )
 }

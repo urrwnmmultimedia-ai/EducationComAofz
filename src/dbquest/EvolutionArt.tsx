@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+import { DepthDefs } from '@/components/evolution/depth'
 
 // ภาพวิวัฒนาการ 8 ขั้น (SVG ในโค้ด สไตล์เดียวกัน): เจ้าทุยน้อย → … → มนุษย์ฐานข้อมูล
 
@@ -33,7 +34,7 @@ function Horns({ y = 30, spread = 0 }: { y?: number; spread?: number }) {
 
 function BuffaloFace({ cy = 42, glasses = false }: { cy?: number; glasses?: boolean }) {
   return (
-    <>
+    <g className="ev-head">
       <Horns y={cy - 10} />
       <ellipse cx="38" cy={cy - 4} rx="7" ry="4" fill={C.hideDark} transform={`rotate(-20 38 ${cy - 4})`} />
       <ellipse cx="82" cy={cy - 4} rx="7" ry="4" fill={C.hideDark} transform={`rotate(20 82 ${cy - 4})`} />
@@ -52,7 +53,7 @@ function BuffaloFace({ cy = 42, glasses = false }: { cy?: number; glasses?: bool
           <path d={`M58 ${cy - 3}h4`} />
         </g>
       )}
-    </>
+    </g>
   )
 }
 
@@ -373,14 +374,22 @@ function StageRise() {
   )
 }
 
+// สีที่ได้เฉดนูน (สีตา/ดำเล็ก ๆ ไม่ต้อง)
+const SHADED = [C.hide, C.hideDark, C.belly, C.horn, C.nose, C.skin, C.hair, C.shirt, C.shorts, C.gold, C.book, C.sky, '#b07a45', '#c3cfe1']
+
 // ลำดับภาพ = ลำดับขั้นทั้งหมด (EVO_STAGES): ขั้นแรก + ขั้นย่อย 4 ภาพ + ขั้นหลัก 7 ภาพ
 const STAGES = [Stage0, StageWalk, StageEars, StagePencil, StageRise, Stage1, Stage2, StageNote, Stage3, StageKey, Stage4, Stage5]
 
 export function EvolutionArt({ stage, className = 'size-24', title }: { stage: number; className?: string; title?: string }) {
   const Art = STAGES[Math.max(0, Math.min(STAGES.length - 1, stage))] ?? Stage0
+  const id = `ev${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
-    <svg viewBox="0 0 120 120" className={className} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <Art />
+    <svg id={id} viewBox="0 0 120 120" className={className} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+      <DepthDefs id={id} colors={SHADED} />
+      <ellipse cx="62" cy="106" rx="46" ry="10" fill={`url(#${id}floor)`} />
+      <g filter={`url(#${id}body)`}>
+        <Art />
+      </g>
     </svg>
   )
 }

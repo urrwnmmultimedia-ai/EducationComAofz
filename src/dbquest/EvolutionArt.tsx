@@ -23,19 +23,24 @@ const C = {
   sky: '#1c8bdf',
 }
 
-function Horns({ y = 30, spread = 0 }: { y?: number; spread?: number }) {
+// ความยาวเขาของแต่ละภาพ: ควายเขายาว → พัฒนาขึ้นเขาสั้นลง → เป็นคนไม่มีเขา (เรียงตาม STAGES)
+const HORN = { calf: 1.5, walk: 1.42, ears: 1.34, pencil: 1.26, rise: 1.18, ask: 1.05, read: 0.95, note: 0.84, stand: 0.72, key: 0.6, half: 0.46 }
+
+// เขาหนึ่งข้าง: โคนอยู่ที่ (x, y) ต้องวาดก่อนหัว ให้หัวทับโคนจะได้ติดกับตัว · dir -1 = ซ้าย, 1 = ขวา
+function Horn({ x, y, dir, size }: { x: number; y: number; dir: 1 | -1; size: number }) {
   return (
-    <>
-      <path d={`M${44 - spread} ${y + 6} C${30 - spread} ${y + 2} ${26 - spread} ${y - 10} ${34 - spread} ${y - 14} C${33 - spread} ${y - 6} ${38 - spread} ${y} ${46 - spread} ${y}`} fill={C.horn} stroke={C.hornLine} strokeWidth="1.5" />
-      <path d={`M${76 + spread} ${y + 6} C${90 + spread} ${y + 2} ${94 + spread} ${y - 10} ${86 + spread} ${y - 14} C${87 + spread} ${y - 6} ${82 + spread} ${y} ${74 + spread} ${y}`} fill={C.horn} stroke={C.hornLine} strokeWidth="1.5" />
-    </>
+    <g transform={`translate(${x} ${y}) scale(${dir * size} ${size})`} stroke={C.hornLine} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M-6 0C2-1 10-5 12-19C19-10 18 5 4 8C-1 9-5 6-6 0Z" fill={C.horn} strokeWidth="1.3" />
+      <path d="M4 -1q2 3 2 7M9 -5q3 3 4 7M12 -10q3 2 4.5 4" fill="none" strokeWidth="0.9" />
+    </g>
   )
 }
 
-function BuffaloFace({ cy = 42, glasses = false }: { cy?: number; glasses?: boolean }) {
+function BuffaloFace({ cy = 42, glasses = false, horn }: { cy?: number; glasses?: boolean; horn: number }) {
   return (
     <g className="ev-head">
-      <Horns y={cy - 10} />
+      <Horn x={47} y={cy - 11} dir={-1} size={horn} />
+      <Horn x={73} y={cy - 11} dir={1} size={horn} />
       <ellipse cx="38" cy={cy - 4} rx="7" ry="4" fill={C.hideDark} transform={`rotate(-20 38 ${cy - 4})`} />
       <ellipse cx="82" cy={cy - 4} rx="7" ry="4" fill={C.hideDark} transform={`rotate(20 82 ${cy - 4})`} />
       <ellipse cx="60" cy={cy} rx="20" ry="18" fill={C.hide} />
@@ -68,8 +73,8 @@ function Stage0() {
       ))}
       <ellipse cx="68" cy="70" rx="30" ry="18" fill={C.hide} />
       <ellipse cx="66" cy="78" rx="18" ry="8" fill={C.belly} opacity=".6" />
-      <path d="M30 46c-8-4-12-14-6-20 0 8 4 12 10 13" fill={C.horn} stroke={C.hornLine} strokeWidth="1.5" />
-      <path d="M44 44c6-6 16-6 14-14-2 7-8 9-14 9" fill={C.horn} stroke={C.hornLine} strokeWidth="1.5" />
+      <Horn x={32} y={47} dir={-1} size={HORN.calf} />
+      <Horn x={45} y={47} dir={1} size={HORN.calf} />
       <ellipse cx="38" cy="58" rx="16" ry="14" fill={C.hide} />
       <ellipse cx="28" cy="64" rx="9" ry="7" fill={C.nose} />
       <circle cx="25" cy="64" r="1.5" fill={C.hideDark} />
@@ -88,8 +93,8 @@ function Stage1() {
       <ellipse cx="60" cy="88" rx="15" ry="12" fill={C.belly} opacity=".7" />
       <ellipse cx="42" cy="100" rx="9" ry="5" fill={C.hideDark} />
       <ellipse cx="78" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <BuffaloFace cy={50} />
-      <g transform="translate(92 14)">
+      <BuffaloFace cy={50} horn={HORN.ask} />
+      <g transform="translate(103 14)">
         <circle r="11" fill={C.gold} />
         <path d="M-3.5-3c0-4 7-4 7 0 0 3-3.5 3-3.5 6" stroke="#fff" strokeWidth="2.6" fill="none" strokeLinecap="round" />
         <circle cy="7" r="1.6" fill="#fff" />
@@ -106,7 +111,7 @@ function Stage2() {
       <ellipse cx="60" cy="84" rx="26" ry="20" fill={C.hide} />
       <ellipse cx="42" cy="100" rx="9" ry="5" fill={C.hideDark} />
       <ellipse cx="78" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <BuffaloFace cy={48} glasses />
+      <BuffaloFace cy={48} glasses horn={HORN.read} />
       <path d="M40 80l20 4 20-4v18l-20 4-20-4z" fill={C.book} />
       <path d="M60 84v18" stroke="#fff" strokeWidth="1.5" />
       <path d="M45 86h10M45 90h10M65 86h10M65 90h10" stroke="#fff" strokeWidth="1.2" opacity=".8" />
@@ -124,7 +129,7 @@ function StageNote() {
       <ellipse cx="60" cy="84" rx="26" ry="20" fill={C.hide} />
       <ellipse cx="42" cy="100" rx="9" ry="5" fill={C.hideDark} />
       <ellipse cx="78" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <BuffaloFace cy={46} glasses />
+      <BuffaloFace cy={46} glasses horn={HORN.note} />
       <rect x="40" y="72" width="34" height="28" rx="3" fill="#b07a45" />
       <rect x="43" y="76" width="28" height="22" rx="1.5" fill="#fff" />
       <rect x="51" y="70" width="12" height="5" rx="1.5" fill="#8d9cb6" />
@@ -162,7 +167,7 @@ function Stage3() {
       <rect x="30" y="62" width="9" height="22" rx="4" fill={C.hide} />
       <rect x="81" y="62" width="9" height="22" rx="4" fill={C.hide} />
       <rect x="84" y="70" width="14" height="18" rx="2" fill={C.book} />
-      <BuffaloFace cy={36} glasses />
+      <BuffaloFace cy={36} glasses horn={HORN.stand} />
     </>
   )
 }
@@ -188,7 +193,7 @@ function StageKey() {
       <text x="100" y="58" textAnchor="middle" fontSize="8" fontWeight="800" fill={C.goldDark}>
         PK
       </text>
-      <BuffaloFace cy={36} glasses />
+      <BuffaloFace cy={36} glasses horn={HORN.key} />
     </>
   )
 }
@@ -207,8 +212,8 @@ function Stage4() {
       <rect x="44" y="70" width="32" height="20" rx="3" fill={C.line} />
       <rect x="47" y="73" width="26" height="14" rx="1.5" fill={C.sky} />
       <path d="M50 77h20M50 80h20M50 83h20M56 74v12M64 74v12" stroke="#fff" strokeWidth=".9" opacity=".8" />
-      <path d="M44 26c-4-2-6-8-2-11 0 4 2 6 5 7" fill={C.horn} stroke={C.hornLine} strokeWidth="1.2" />
-      <path d="M76 26c4-2 6-8 2-11 0 4-2 6-5 7" fill={C.horn} stroke={C.hornLine} strokeWidth="1.2" />
+      <Horn x={50} y={27} dir={-1} size={HORN.half} />
+      <Horn x={70} y={27} dir={1} size={HORN.half} />
       <ellipse cx="40" cy="38" rx="6" ry="3.5" fill={C.hide} transform="rotate(-20 40 38)" />
       <ellipse cx="80" cy="38" rx="6" ry="3.5" fill={C.hide} transform="rotate(20 80 38)" />
       <circle cx="60" cy="38" r="16" fill={C.skin} />
@@ -265,7 +270,7 @@ function Stage5() {
 
 // ---------- วิวัฒนาการย่อยช่วงเกรด 0 (10/20/30/40 คะแนน): ลูกควายค่อย ๆ โตและลุกขึ้น ----------
 // ตัวลูกควายเดินสี่ขา (ใช้ร่วม) — tilt = ยกตัวด้านหน้าขึ้น (หมุนรอบขาหลัง) · step = ก้าวขาหน้า · earsUp = หูผึ่ง
-function Calf({ tilt = 0, step = 0, earsUp = false, children }: { tilt?: number; step?: number; earsUp?: boolean; children?: ReactNode }) {
+function Calf({ tilt = 0, step = 0, earsUp = false, horn, children }: { tilt?: number; step?: number; earsUp?: boolean; horn: number; children?: ReactNode }) {
   return (
     <g transform={`rotate(${tilt} 88 100)`}>
       <path d="M95 70c8 2 10 10 6 16" stroke={C.hideDark} strokeWidth="3" fill="none" strokeLinecap="round" />
@@ -281,8 +286,8 @@ function Calf({ tilt = 0, step = 0, earsUp = false, children }: { tilt?: number;
       <ellipse cx="68" cy="70" rx="30" ry="18" fill={C.hide} />
       <ellipse cx="62" cy="64" rx="18" ry="7" fill="#fff" opacity=".12" />
       <ellipse cx="66" cy="78" rx="18" ry="8" fill={C.belly} opacity=".6" />
-      <path d="M30 46c-8-4-12-14-6-20 0 8 4 12 10 13" fill={C.horn} stroke={C.hornLine} strokeWidth="1.5" />
-      <path d="M44 44c6-6 16-6 14-14-2 7-8 9-14 9" fill={C.horn} stroke={C.hornLine} strokeWidth="1.5" />
+      <Horn x={32} y={47} dir={-1} size={horn} />
+      <Horn x={45} y={47} dir={1} size={horn} />
       {earsUp ? (
         <>
           <ellipse cx="26" cy="46" rx="4" ry="9" fill={C.hideDark} transform="rotate(-35 26 46)" />
@@ -319,7 +324,7 @@ function StageWalk() {
         <circle cx="113" cy="100" r="2.4" />
       </g>
       <path d="M100 80h10M103 86h8" stroke="#a9b5c8" strokeWidth="2" strokeLinecap="round" />
-      <Calf step={-22} />
+      <Calf horn={HORN.walk} step={-22} />
     </>
   )
 }
@@ -329,8 +334,8 @@ function StageEars() {
   return (
     <>
       <ellipse cx="62" cy="102" rx="40" ry="5" fill="#0f1f3d" opacity=".1" />
-      <Calf earsUp step={-8} />
-      <g fill={C.sky}>
+      <Calf horn={HORN.ears} earsUp step={-8} />
+      <g fill={C.sky} transform="translate(-4 -9)">
         <path d="M10 26v-12l9-3v12" stroke={C.sky} strokeWidth="1.8" fill="none" />
         <circle cx="8" cy="27" r="3" />
         <circle cx="17" cy="24" r="3" />
@@ -349,7 +354,7 @@ function StagePencil() {
         <rect x="94" y="80" width="20" height="22" rx="2" fill="#fff" stroke="#c3cfe1" />
         <path d="M97 86h14M97 91h14M97 96h10" stroke={C.book} strokeWidth="1.2" opacity=".7" />
       </g>
-      <Calf earsUp step={-6}>
+      <Calf horn={HORN.pencil} earsUp step={-6}>
         <g transform="rotate(-12 22 68)">
           <rect x="4" y="66" width="26" height="5" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
           <path d="M4 66l-5 2.5 5 2.5z" fill="#f3e6c8" />
@@ -365,7 +370,7 @@ function StageRise() {
   return (
     <>
       <ellipse cx="66" cy="102" rx="34" ry="5" fill="#0f1f3d" opacity=".1" />
-      <Calf earsUp tilt={18} step={-30} />
+      <Calf horn={HORN.rise} earsUp tilt={18} step={-30} />
       <Sparkle x={18} y={24} s={1.2} />
       <Sparkle x={36} y={10} s={0.8} />
       <Sparkle x={102} y={34} s={0.9} fill={C.sky} />

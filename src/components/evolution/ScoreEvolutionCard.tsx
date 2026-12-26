@@ -1,6 +1,8 @@
-import type { ComponentType, ReactNode } from 'react'
+import { useCallback, useState, type ComponentType, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EvolutionCelebrationModal, useEvolutionCelebration } from './EvolutionCelebration'
+import { JourneyScene } from './JourneyScene'
+import type { World } from './journeyScenery'
 import { computeGrade, formatGrade, type GradeStep } from '@/lib/grade'
 import { GRADE_BANDS, scoreEvolutionOf, type ScoreStage } from './scoreEvolution'
 
@@ -39,6 +41,7 @@ export function ScoreEvolutionCard({
   stages,
   art: ArtC,
   pathLabel,
+  world,
   celebrateKey = null,
   gradeScale,
   footer,
@@ -51,6 +54,8 @@ export function ScoreEvolutionCard({
   stages: ScoreStage[]
   art: Art
   pathLabel: string
+  // โลกของฉากการเดินทาง (แตะตัวละครเพื่อเปิด): forest = ลิงท่องป่า · field = ควายท่องทุ่งนา
+  world: World
   celebrateKey?: string | null
   // เกณฑ์เกรดของครู (app_settings) — ไม่ส่ง = เกณฑ์มาตรฐาน
   gradeScale?: readonly GradeStep[]
@@ -62,6 +67,8 @@ export function ScoreEvolutionCard({
   className?: string
 }) {
   const e = scoreEvolutionOf(score, stages)
+  const [journey, setJourney] = useState(false)
+  const closeJourney = useCallback(() => setJourney(false), [])
   const mains = stages.filter((s) => s.minor === 0).length
   const party = useEvolutionCelebration(celebrateKey, e.index)
   // เกรดคิดแบบเดียวกับสมุดคะแนน (คะแนนรวม + เกณฑ์ของครู) ตัวเลขจึงตรงกันทุกหน้า
@@ -86,7 +93,13 @@ export function ScoreEvolutionCard({
             </span>
           </div>
           <span aria-hidden className={`tq-evo-podium absolute left-1/2 -translate-x-1/2 ${compact ? 'bottom-0 h-2.5 w-14' : 'bottom-0 h-3 w-20 sm:h-4 sm:w-32'}`} />
-          <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-b from-gold-300 to-gold-400 px-2 py-px text-[0.65rem] font-bold text-ink dark:text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_10px_-4px_rgb(180_130_0/0.7)] ring-1 ring-gold-500/50">
+          <button
+            type="button"
+            onClick={() => setJourney(true)}
+            className="tq-press absolute inset-0 z-10 cursor-pointer rounded-full"
+            aria-label={`ดูการเดินทางของ${e.stage.name}`}
+          />
+          <span className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-b from-gold-300 to-gold-400 px-2 py-px text-[0.65rem] font-bold text-ink dark:text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_10px_-4px_rgb(180_130_0/0.7)] ring-1 ring-gold-500/50">
             {room ? (
               <>🏫 {room}</>
             ) : (
@@ -113,6 +126,9 @@ export function ScoreEvolutionCard({
             </span>
           </p>
           <p className={`mt-0.5 text-sm text-ink-2 dark:text-dq-300 ${compact ? 'lg:truncate' : ''}`}>{e.stage.tagline}</p>
+          <button type="button" onClick={() => setJourney(true)} className="mt-0.5 text-xs font-semibold text-action-strong hover:underline dark:text-brand-300">
+            🗺️ แตะดูการเดินทาง →
+          </button>
         </div>
       </div>
 
@@ -209,6 +225,7 @@ export function ScoreEvolutionCard({
         })}
       </ol>
       {footer}
+      {journey && <JourneyScene score={score} stages={stages} art={ArtC} world={world} info={info} onClose={closeJourney} />}
       {party && (
         <EvolutionCelebrationModal
           art={ArtC}

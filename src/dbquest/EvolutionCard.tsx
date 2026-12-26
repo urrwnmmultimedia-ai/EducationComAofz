@@ -14,6 +14,7 @@ export function EvolutionCard(props: { score: number; info?: EvoInfo; compact?: 
       stages={EVO_STAGES}
       art={EvolutionArt}
       pathLabel="ควายสู่คน"
+      world="field"
       room={st?.classroom_name}
       celebrateKey={sid ? `tq-evo12-dbq-${sid}` : null}
     />

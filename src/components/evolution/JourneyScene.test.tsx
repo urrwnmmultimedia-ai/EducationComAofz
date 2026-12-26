@@ -18,6 +18,12 @@ describe('ฉากการเดินทางวิวัฒนาการ'
     for (const s of EVO_STAGES) expect(buffalo).toContain(s.name)
   })
 
+  it('ครูเห็นทุกร่าง ไม่มีเงาดำ · นักเรียนยังเป็นเงาในขั้นที่ไม่ถึง', () => {
+    const view = (revealAll: boolean) => html(<JourneyView score={0} stages={EVO_STAGES} art={EvolutionArt} world="field" revealAll={revealAll} onClose={() => {}} />)
+    expect(view(false)).toContain('brightness-0')
+    expect(view(true)).not.toContain('brightness-0')
+  })
+
   it('ฉากเปลี่ยนตามขั้นที่ทำได้ พร้อมความพยายามของนักเรียน', () => {
     const out = html(
       <JourneyView score={82} stages={EVO_STAGES} art={EvolutionArt} world="field" info={{ medals: { gold: 2, silver: 1, bronze: 0 }, pending: 1, progressPct: 60 }} onClose={() => {}} />,

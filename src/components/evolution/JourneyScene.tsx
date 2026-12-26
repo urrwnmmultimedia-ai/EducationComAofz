@@ -18,20 +18,23 @@ export interface JourneyProps {
   art: Art
   world: World
   info?: JourneyInfo
+  // ครูดูตัวอย่าง: เปิดให้เห็นทุกร่าง ไม่เป็นเงาดำ
+  revealAll?: boolean
 }
 
 const fmt = (n: number) => n.toLocaleString('th-TH', { maximumFractionDigits: 2 })
 
 // ฉากการเดินทางเต็มจอ: ตัวละครเดินในโลกของขั้นนั้น (ลิง = ป่า · ควาย = ทุ่งนา แล้วเปลี่ยนตามวิวัฒนาการ)
 // แตะขั้นไหนก็ได้เพื่อดูฉากและข้อมูลของขั้นนั้น ขั้นที่ยังไม่ถึงเป็นเงาดำ
-export function JourneyView({ score, stages, art: ArtC, world, info, onClose }: JourneyProps & { onClose: () => void }) {
+export function JourneyView({ score, stages, art: ArtC, world, info, revealAll = false, onClose }: JourneyProps & { onClose: () => void }) {
   const e = scoreEvolutionOf(score, stages)
   const [pick, setPick] = useState(e.index)
   const still = !!useReducedMotion()
   const stage = stages[pick] ?? e.stage
   const reached = pick <= e.index
+  const visible = (i: number) => revealAll || i <= e.index
   const place = placeOf(world, stage.main)
-  const status = pick === e.index ? '📍 อยู่ตรงนี้' : reached ? '✓ ผ่านมาแล้ว' : `🔒 อีก ${fmt(Math.round((stage.minScore - score) * 100) / 100)} คะแนน`
+  const status = pick === e.index ? '📍 อยู่ตรงนี้' : reached ? '✓ ผ่านมาแล้ว' : revealAll ? '👩‍🏫 โหมดครู: ดูร่างล่วงหน้า' : `🔒 อีก ${fmt(Math.round((stage.minScore - score) * 100) / 100)} คะแนน`
   const stats = info
     ? [
         ['📚', `${info.progressPct}%`, 'เรียนแล้ว'],
@@ -54,10 +57,10 @@ export function JourneyView({ score, stages, art: ArtC, world, info, onClose }: 
           transition={{ duration: 0.8, ease: 'easeOut' }}
         >
           <motion.div
-            animate={still || !reached ? undefined : { y: [0, -10, 0, -10, 0], rotate: [-2.5, 0, 2.5, 0, -2.5] }}
+            animate={still || !visible(pick) ? undefined : { y: [0, -10, 0, -10, 0], rotate: [-2.5, 0, 2.5, 0, -2.5] }}
             transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
           >
-            <ArtC stage={stage.art} title={stage.name} className={`size-[24dvh] drop-shadow-[0_10px_8px_rgb(0_0_0/0.4)] ${reached ? '' : 'opacity-60 brightness-0'}`} />
+            <ArtC stage={stage.art} title={stage.name} className={`size-[24dvh] drop-shadow-[0_10px_8px_rgb(0_0_0/0.4)] ${visible(pick) ? '' : 'opacity-60 brightness-0'}`} />
           </motion.div>
         </motion.div>
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4 pb-10">
@@ -116,7 +119,7 @@ export function JourneyView({ score, stages, art: ArtC, world, info, onClose }: 
                 className={`tq-press flex w-full items-center gap-3 rounded-2xl p-2 text-left ring-1 ${i === pick ? 'bg-white/15 ring-amber-300' : 'bg-white/5 ring-white/10'}`}
               >
                 <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-white/90">
-                  <ArtC stage={s.art} className={`size-12 ${i <= e.index ? '' : 'opacity-25 brightness-0'}`} />
+                  <ArtC stage={s.art} className={`size-12 ${visible(i) ? '' : 'opacity-25 brightness-0'}`} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
@@ -128,8 +131,8 @@ export function JourneyView({ score, stages, art: ArtC, world, info, onClose }: 
                     {s.minScore} คะแนน · เกรด {s.grade} · {placeOf(world, s.main)}
                   </span>
                 </span>
-                <span className="shrink-0" aria-label={i <= e.index ? 'ถึงแล้ว' : 'ยังไม่ถึง'}>
-                  {i <= e.index ? '✅' : '🔒'}
+                <span className="shrink-0" aria-label={i <= e.index ? 'ถึงแล้ว' : revealAll ? 'ดูล่วงหน้า' : 'ยังไม่ถึง'}>
+                  {i <= e.index ? '✅' : revealAll ? '👁️' : '🔒'}
                 </span>
               </button>
             </li>

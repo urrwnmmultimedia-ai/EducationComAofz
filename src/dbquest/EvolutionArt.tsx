@@ -21,6 +21,9 @@ const C = {
   goldDark: '#a67a00',
   book: '#1f56d6',
   sky: '#1c8bdf',
+  suit: '#1d2b63',
+  cape: '#6a3fd4',
+  neon: '#2fd4f0',
 }
 
 // ความยาวเขาของแต่ละภาพ: ควายเขายาว → พัฒนาขึ้นเขาสั้นลง → เป็นคนไม่มีเขา (เรียงตาม STAGES)
@@ -231,39 +234,66 @@ function Stage4() {
 }
 
 function Stage5() {
-  // มนุษย์ฐานข้อมูล: นักเรียน ม.5 แล็ปท็อป + เหรียญทอง
+  // มนุษย์ฐานข้อมูล (ร่างสูงสุด): ฮีโร่สายข้อมูล ผ้าคลุม ชุดเกราะเรืองแสง ไวเซอร์ ฐานข้อมูลโฮโลแกรมในมือ
   return (
     <>
-      <ellipse cx="60" cy="110" rx="26" ry="4" fill="#0f1f3d" opacity=".08" />
-      <rect x="48" y="92" width="9" height="16" rx="3" fill={C.skin} />
-      <rect x="63" y="92" width="9" height="16" rx="3" fill={C.skin} />
-      <rect x="42" y="86" width="36" height="10" rx="3" fill={C.shorts} />
-      <Shirt y={56} h={30} />
-      <path d="M54 56l6 14 6-14" fill="none" stroke={C.gold} strokeWidth="2.4" />
-      <circle cx="60" cy="72" r="5" fill={C.gold} stroke={C.goldDark} strokeWidth="1" />
-      <path d="M58 72l1.5 1.5 3-3" stroke="#fff" strokeWidth="1.4" fill="none" />
-      <rect x="31" y="62" width="8" height="22" rx="4" fill={C.skin} />
-      <rect x="81" y="62" width="8" height="22" rx="4" fill={C.skin} />
-      <path d="M38 80h44l6 10H32z" fill="#c3cfe1" stroke="#8d9cb6" strokeWidth="1" />
-      <rect x="40" y="66" width="40" height="15" rx="2" fill={C.line} />
-      <rect x="42.5" y="68" width="35" height="11" rx="1" fill={C.sky} />
-      <g transform="translate(60 73.5)" fill="#fff">
-        <ellipse cy="-3" rx="5" ry="1.6" />
-        <path d="M-5-3v6c0 1 2.2 1.6 5 1.6s5-.6 5-1.6v-6c0 1-2.2 1.6-5 1.6s-5-.6-5-1.6z" opacity=".9" />
+      <ellipse cx="60" cy="111" rx="30" ry="4.5" fill="#0f1f3d" opacity=".14" />
+      {/* วงแหวนข้อมูลหลังตัว */}
+      <circle cx="60" cy="52" r="45" fill={C.neon} opacity=".12" />
+      <circle cx="60" cy="52" r="45" fill="none" stroke={C.gold} strokeWidth="1.6" strokeDasharray="34 7 4 7" />
+      <circle cx="60" cy="52" r="38" fill="none" stroke={C.neon} strokeWidth=".9" strokeDasharray="2 5" />
+      <g stroke={C.neon} strokeWidth="1" fill={C.neon}>
+        <path d="M17 39L12 58L21 75" fill="none" opacity=".7" />
+        <circle cx="17" cy="39" r="2.6" />
+        <circle cx="12" cy="58" r="2" />
+        <circle cx="21" cy="75" r="2.6" />
       </g>
-      <circle cx="60" cy="38" r="16" fill={C.skin} />
-      <path d="M44 36c0-14 32-16 32-1-4-6-12-8-18-6-6 2-10 4-14 7z" fill={C.hair} />
-      <g fill="none" stroke={C.line} strokeWidth="1.6">
-        <rect x="49" y="35" width="10" height="7" rx="3" />
-        <rect x="61" y="35" width="10" height="7" rx="3" />
-        <path d="M59 38h2" />
+      {/* ผ้าคลุมปลิว */}
+      <path d="M45 56C34 68 30 88 17 105C30 101 35 108 45 103C52 110 66 108 74 103C84 108 90 101 103 104C90 88 86 68 75 56z" fill={C.cape} />
+      <path d="M17 105C30 101 35 108 45 103C52 110 66 108 74 103C84 108 90 101 103 104" fill="none" stroke={C.gold} strokeWidth="1.8" strokeLinecap="round" />
+      {/* ขา + รองเท้า */}
+      <path d="M47 86h12l-2 22h-10zM61 86h12v22H63z" fill={C.suit} />
+      <path d="M45 102h13v8H43q0-6 2-8zM62 102h13q2 2 2 8H62z" fill={C.gold} />
+      <path d="M52 90v10M68 90v10" stroke={C.neon} strokeWidth="1.4" strokeLinecap="round" />
+      {/* ลำตัวเกราะ */}
+      <path d="M43 57q17-6 34 0l-5 31H48z" fill={C.suit} />
+      <path d="M46 84h28v6H46z" fill={C.gold} />
+      <path d="M50 62l10 7 10-7M60 80v4" fill="none" stroke={C.neon} strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="60" cy="74" r="7.5" fill={C.suit} stroke={C.neon} strokeWidth="1.4" />
+      <g transform="translate(60 74)" fill={C.neon}>
+        <ellipse cy="-3" rx="4" ry="1.4" />
+        <path d="M-4-1.6q4 2.4 8 0v2q-4 2.4-8 0zM-4 1.8q4 2.4 8 0v2q-4 2.4-8 0z" />
       </g>
-      <circle cx="54" cy="38.5" r="1.8" fill={C.eye} />
-      <circle cx="66" cy="38.5" r="1.8" fill={C.eye} />
-      <path d="M54 46q6 5 12 0" stroke={C.skinShade} strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      <g transform="translate(96 22)" fill={C.gold}>
-        <path d="M0-8l2.4 5 5.6.8-4 3.9 1 5.5L0 4.6l-5 2.6 1-5.5-4-3.9 5.6-.8z" />
+      {/* แขนซ้ายเท้าเอว · แขนขวาชูฐานข้อมูล */}
+      <path d="M45 62L31 74L44 83" stroke={C.suit} strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M75 62L89 70L98 56" stroke={C.suit} strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="44" cy="83" r="4" fill={C.skin} />
+      <circle cx="99" cy="53" r="4.5" fill={C.skin} />
+      {/* เกราะไหล่ */}
+      <path d="M38 64q0-12 16-10l-4 9zM82 64q0-12-16-10l4 9z" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
+      {/* ฐานข้อมูลโฮโลแกรม */}
+      <path d="M99 49L89 22h22z" fill={C.neon} opacity=".22" />
+      <g transform="translate(100 17)" stroke="#e6fbff" strokeWidth=".8">
+        {[14, 7, 0].map((y) => (
+          <g key={y} transform={`translate(0 ${y})`}>
+            <path d="M-11 0v5c0 2 5 3.4 11 3.4s11-1.4 11-3.4V0z" fill={C.neon} />
+            <ellipse rx="11" ry="3.4" fill="#b8f3ff" />
+          </g>
+        ))}
       </g>
+      {/* หัว: ผมตั้ง ไวเซอร์เรืองแสง หูฟังทอง */}
+      <g className="ev-head">
+        <circle cx="60" cy="38" r="16" fill={C.skin} />
+        <path d="M43 38C40 24 48 18 55 19L58 12L63 19L72 14L71 22C79 24 79 31 77 38C74 29 66 29 60 30C53 28 47 31 43 38z" fill={C.hair} />
+        <path d="M45 35q15-4 30 0l-2 8q-6 2-10-2h-6q-4 4-10 2z" fill={C.neon} stroke={C.suit} strokeWidth="1.4" />
+        <path d="M49 37l7-1M64 36l4 .4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M54 47q7 5 13-1" stroke="#a85f3c" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+        <rect x="40" y="35" width="6" height="11" rx="3" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
+        <rect x="74" y="35" width="6" height="11" rx="3" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
+      </g>
+      <Sparkle x={20} y={20} s={1.3} />
+      <Sparkle x={38} y={8} s={0.7} fill={C.neon} />
+      <Sparkle x={108} y={68} s={0.9} />
     </>
   )
 }
@@ -380,7 +410,7 @@ function StageRise() {
 }
 
 // สีที่ได้เฉดนูน (สีตา/ดำเล็ก ๆ ไม่ต้อง)
-const SHADED = [C.hide, C.hideDark, C.belly, C.horn, C.nose, C.skin, C.hair, C.shirt, C.shorts, C.gold, C.book, C.sky, '#b07a45', '#c3cfe1']
+const SHADED = [C.hide, C.hideDark, C.belly, C.horn, C.nose, C.skin, C.hair, C.shirt, C.shorts, C.gold, C.book, C.sky, C.suit, C.cape, '#b07a45', '#c3cfe1']
 
 // ลำดับภาพ = ลำดับขั้นทั้งหมด (EVO_STAGES): ขั้นแรก + ขั้นย่อย 4 ภาพ + ขั้นหลัก 7 ภาพ
 const STAGES = [Stage0, StageWalk, StageEars, StagePencil, StageRise, Stage1, Stage2, StageNote, Stage3, StageKey, Stage4, Stage5]

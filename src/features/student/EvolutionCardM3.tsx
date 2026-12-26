@@ -16,6 +16,7 @@ export function EvolutionCardM3(props: { score: number; gradeScale?: readonly Gr
       art={EvolutionArtM3}
       pathLabel="ลิงสู่คน"
       world="forest"
+      revealAll={isPreview}
       room={isPreview ? null : student?.classroom_name}
       celebrateKey={student && !isPreview ? `tq-evo12-m3-${student.id}` : null}
     />

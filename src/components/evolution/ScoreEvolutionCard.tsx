@@ -42,6 +42,7 @@ export function ScoreEvolutionCard({
   art: ArtC,
   pathLabel,
   world,
+  revealAll = false,
   celebrateKey = null,
   gradeScale,
   footer,
@@ -56,6 +57,8 @@ export function ScoreEvolutionCard({
   pathLabel: string
   // โลกของฉากการเดินทาง (แตะตัวละครเพื่อเปิด): forest = ลิงท่องป่า · field = ควายท่องทุ่งนา
   world: World
+  // ครูดูตัวอย่าง: ฉากการเดินทางเปิดทุกร่าง
+  revealAll?: boolean
   celebrateKey?: string | null
   // เกณฑ์เกรดของครู (app_settings) — ไม่ส่ง = เกณฑ์มาตรฐาน
   gradeScale?: readonly GradeStep[]
@@ -225,7 +228,7 @@ export function ScoreEvolutionCard({
         })}
       </ol>
       {footer}
-      {journey && <JourneyScene score={score} stages={stages} art={ArtC} world={world} info={info} onClose={closeJourney} />}
+      {journey && <JourneyScene score={score} stages={stages} art={ArtC} world={world} info={info} revealAll={revealAll} onClose={closeJourney} />}
       {party && (
         <EvolutionCelebrationModal
           art={ArtC}

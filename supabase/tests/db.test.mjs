@@ -1067,5 +1067,27 @@ if (existsSync(join(root, 'supabase', 'seed_midterm.sql'))) {
   check('037: m5 score goes to midterm category', x.length === 1 && Number(x[0].score) === 24 && Number(x[0].max_score) === 30)
 }
 
+// ---------- กันสลับหน้าจอตอนสอบ (039) ----------
+{
+  await db.exec(readFileSync(join(dir, '20261028000039_exam_guard.sql'), 'utf8')) // รันซ้ำได้
+  const call = async (uid, q) => as(uid, `select ${q} as r`).catch(err)
+  let x = await call(D5, `public.exam_leave('midterm', false, 0)`)
+  check('039: starts at zero', x[0].r.leaves === 0)
+  await call(D5, `public.exam_leave('midterm', true, 0)`)
+  await call(D5, `public.exam_leave('midterm', false, 12)`)
+  x = await call(D5, `public.exam_leave('midterm', true, 0)`)
+  check('039: counts leaves and away time', x[0].r.leaves === 2 && x[0].r.away_seconds === 12)
+  check('039: bad key refused', typeof (await call(D5, `public.exam_leave('hack', true, 0)`)) === 'string')
+  check('039: student cannot list', (await call(D5, `public.exam_leaves_list('midterm', 'dbquest_m5')`)) === 'forbidden')
+  x = await call(T, `public.exam_leaves_list('midterm', 'dbquest_m5')`)
+  check('039: teacher lists', x[0].r.length === 1 && x[0].r[0].leaves === 2)
+  await call(T, `public.exam_leaves_clear('${x[0].r[0].student_id}', 'midterm')`)
+  x = await call(T, `public.exam_leaves_list('midterm', 'dbquest_m5')`)
+  check('039: teacher clears', x[0].r.length === 0)
+  // ส่งอัตโนมัติ: ข้อที่ไม่ได้ตอบส่ง {} ต้องตรวจได้ (ไม่ error) และไม่ได้คะแนน
+  x = (await db.query(`select count(*)::int n, count(*) filter (where public.dbq_grade(grade_type, answer, '{}'::jsonb) is true)::int ok from public.dbq_answer_keys where item_type = 'quiz'`)).rows
+  check('039: blank answers grade as wrong', x[0].n > 0 && x[0].ok === 0)
+}
+
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED')
 process.exit(failed ? 1 : 0)

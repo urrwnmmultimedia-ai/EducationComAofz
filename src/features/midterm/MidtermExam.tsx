@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { scoreEvolutionOf, type ScoreStage } from '@/components/evolution/scoreEvolution'
+import { GUARD_RULE, GuardedExam } from '@/features/examGuard/GuardedExam'
+import { useExamGuard } from '@/features/examGuard/useExamGuard'
+import { LeaveReport } from '@/features/examGuard/LeaveReport'
 import { useAsync } from '@/lib/useAsync'
 import { fetchMidterm, resetMidterm, submitMidterm, type MidtermScore, type MidtermState } from './midtermApi'
 import { pointsOf, powerOf, shownPaper, type MidtermCourse, type ShownQuestion } from './midtermModel'
@@ -78,6 +81,7 @@ function MidtermFlow({
   return (
     <div className="space-y-5">
       {data.preview && data.results && <TeacherResults results={data.results} onReset={reload} />}
+      {data.preview && <LeaveReport examKey="midterm" course={course} />}
       <Paper
         key={round}
         course={course}
@@ -118,6 +122,8 @@ function Paper({
   const q = questions[index]
   const answered = questions.filter((x) => answers[x.id] !== undefined).length
   const left = questions.length - answered
+  // ครูดูตัวอย่าง (ไม่มี studentId) ไม่นับการสลับหน้า
+  const guard = useExamGuard({ examKey: 'midterm', tracked: !!studentId, active: started, onLimit: () => void submit() })
 
   if (!q) return <ErrorBlock message="ชุดนี้ยังไม่มีข้อสอบ" />
 
@@ -131,8 +137,12 @@ function Paper({
           <li>ส่งได้ครั้งเดียว เปลี่ยนคำตอบได้จนกว่าจะกดส่ง</li>
           <li>ส่งแล้วจะเห็นคะแนน แต่ไม่มีเฉลย</li>
           <li>คะแนนจะกลายเป็น “พลัง” มอบให้ตัวละครของเรา ⚡</li>
+          <li className="font-semibold text-rose-600">{GUARD_RULE}</li>
         </ul>
-        <button type="button" className={`${primary} mt-5`} onClick={() => setStarted(true)}>
+        <button type="button" className={`${primary} mt-5`} onClick={() => {
+          if (studentId) guard.enterFullscreen()
+          setStarted(true)
+        }}>
           เริ่มทำข้อสอบ
         </button>
       </section>
@@ -164,6 +174,7 @@ function Paper({
     setError(null)
     try {
       const r = await submitMidterm(course, answers)
+      guard.finish()
       if (draftKey) localStorage.removeItem(draftKey)
       onDone(r)
     } catch (e) {
@@ -173,6 +184,7 @@ function Paper({
   }
 
   return (
+    <GuardedExam guard={guard} busy={busy} error={error} onSubmitNow={() => void submit()}>
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <header className="sticky top-14 z-10 flex items-center gap-3 rounded-2xl bg-white/95 p-3 shadow-md ring-1 ring-brand-100 backdrop-blur dark:bg-slate-900/95 dark:ring-slate-700">
         <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface dark:bg-slate-800">
@@ -266,6 +278,7 @@ function Paper({
         </button>
       )}
     </div>
+    </GuardedExam>
   )
 }
 

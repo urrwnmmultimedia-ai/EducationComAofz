@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CircleCheck, CircleX, ClipboardCheck } from 'lucide-react'
 import type { Question } from '@/content/lesson'
+import { GUARD_RULE, GuardedExam } from '@/features/examGuard/GuardedExam'
+import { useExamGuard } from '@/features/examGuard/useExamGuard'
+import { LeaveReport } from '@/features/examGuard/LeaveReport'
 import type { Json } from '@/lib/database.types'
 import { DbqMarkdown } from './DbqMarkdown'
 import { QuestionInputs } from './QuestionCard'
@@ -134,11 +137,14 @@ export function QuizExam({
   const answered = qs.filter((q) => isDraftComplete(q, drafts[q.id]!)).length
   const allAnswered = answered === qs.length
 
+  const guard = useExamGuard({ examKey: `quiz-${no}`, tracked: !preview && !result, active: stage !== 'intro', onLimit: () => void send() })
+
   const send = async () => {
     setBusy(true)
     setError(null)
     try {
-      const r = await submitQuiz(no, Object.fromEntries(qs.map((q) => [q.id, drafts[q.id] as Json])))
+      const r = await submitQuiz(no, Object.fromEntries(qs.map((q) => [q.id, (isDraftComplete(q, drafts[q.id]!) ? drafts[q.id] : {}) as Json])))
+      guard.finish()
       setResult(r)
       onSubmitted(r)
       try {
@@ -156,7 +162,9 @@ export function QuizExam({
   if (result) return <ResultView quiz={quiz} result={result} />
 
   return (
+    <GuardedExam guard={guard} busy={busy} error={error} onSubmitNow={() => void send()}>
     <div className="space-y-5">
+      {preview && <LeaveReport examKey={`quiz-${no}`} course="dbquest_m5" />}
       {/* แถบข้อ: แตะไปข้อไหนก็ได้ จุดเขียว = ตอบแล้ว */}
       {stage !== 'intro' && (
         <nav aria-label="ข้อสอบ" className="flex flex-wrap items-center gap-1.5">
@@ -214,8 +222,13 @@ export function QuizExam({
                 <li className="rounded-2xl bg-dq-50 p-3 text-base dark:bg-dq-950">☝️ ส่งได้ครั้งเดียว ตรวจทานก่อนส่ง</li>
                 <li className="rounded-2xl bg-dq-50 p-3 text-base dark:bg-dq-950">🔒 ระหว่างทำยังไม่บอกว่าถูกหรือผิด</li>
               </ul>
+              <p className="rounded-2xl bg-rose-50 px-4 py-2 text-base font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">⚠️ {GUARD_RULE}</p>
               {preview && <p className="rounded-2xl bg-xp-300/40 px-4 py-2 text-base">โหมดครู: ส่งได้ ตรวจให้ดูคะแนน แต่ไม่บันทึก</p>}
-              <button type="button" className={primary} onClick={() => setStage(0)}>
+              <button type="button" className={primary} onClick={() => {
+                  if (!preview) guard.enterFullscreen()
+                  setStage(0)
+                }}
+              >
                 เริ่มทำข้อสอบ →
               </button>
             </div>
@@ -285,5 +298,6 @@ export function QuizExam({
         </motion.div>
       </AnimatePresence>
     </div>
+    </GuardedExam>
   )
 }

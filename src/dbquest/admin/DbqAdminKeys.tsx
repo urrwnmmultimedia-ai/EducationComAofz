@@ -3,6 +3,8 @@ import { BookOpen, Lightbulb, NotebookPen, TriangleAlert } from 'lucide-react'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { course } from '@/content/course'
 import { hasSessionContent, loadSessionContent, type Question, type SessionContent } from '@/content/lesson'
+import { fetchMidterm } from '@/features/midterm/midtermApi'
+import type { MidtermCourse } from '@/features/midterm/midtermModel'
 import { useAsync } from '@/lib/useAsync'
 import { input, PageHeader, panel } from './adminUi'
 import { fetchAnswerKeys, type AnswerKeyItem } from './dbqAdminApi'
@@ -10,42 +12,86 @@ import { fetchAnswerKeys, type AnswerKeyItem } from './dbqAdminApi'
 const LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ']
 const TYPE_LABEL: Record<string, string> = { check: 'เช็กความเข้าใจ', practice: 'ฝึกปฏิบัติ', wrapup: 'ภารกิจปิดคาบ', worksheet: 'ใบงาน', game: 'เกม', quiz: 'ข้อสอบ', project: 'โครงงาน' }
 
-// เฉลยทั้งหมดของคาบ (ดึงจากเซิร์ฟเวอร์ เฉพาะครู) จับคู่กับโจทย์ในไฟล์เนื้อหาเพื่ออ่านง่าย
+const MIDTERMS: { value: MidtermCourse; label: string }[] = [
+  { value: 'design_m3', label: 'สอบกลางภาค ม.3' },
+  { value: 'dbquest_m5', label: 'สอบกลางภาค ม.5' },
+]
+
+// ที่เดียวสำหรับเฉลยของครู: สอบกลางภาคทั้ง ม.3 ม.5 และเฉลยรายคาบของ ม.5
 export function DbqAdminKeys() {
   const lessons = course.sessions.filter((s) => hasSessionContent(s.no))
-  const [no, setNo] = useState(lessons[0]?.no ?? 1)
+  const [pick, setPick] = useState<string>(MIDTERMS[0]!.value)
+  const midterm = MIDTERMS.find((m) => m.value === pick)
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="เฉลยทั้งหมด">
+        <select className={input} aria-label="เลือกชุดเฉลย" value={pick} onChange={(e) => setPick(e.target.value)}>
+          <optgroup label="ข้อสอบกลางภาค">
+            {MIDTERMS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="รายคาบ ม.5">
+            {lessons.map((s) => (
+              <option key={s.no} value={String(s.no)}>
+                คาบ {s.no}: {s.title}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+      </PageHeader>
+      <p className="flex items-center gap-1.5 text-sm text-slate-600"><TriangleAlert className="inline size-4 shrink-0 align-[-0.2em]" aria-hidden /> หน้านี้เปิดได้เฉพาะครู ระวังเปิดจอขณะฉายโปรเจกเตอร์</p>
+      {midterm ? <MidtermKeys key={midterm.value} courseKey={midterm.value} /> : <SessionKeys key={pick} no={Number(pick)} />}
+    </div>
+  )
+}
+
+// เฉลยสอบกลางภาค (เซิร์ฟเวอร์ส่งให้บัญชีครูเท่านั้น) · ลำดับข้อ/ตัวเลือกตามต้นฉบับ
+function MidtermKeys({ courseKey }: { courseKey: MidtermCourse }) {
+  const res = useAsync(() => fetchMidterm(courseKey), [courseKey])
+  if (res.status === 'loading') return <LoadingBlock />
+  if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
+  const { questions, answers } = res.data
+  if (!answers) return <p className={`${panel} text-slate-500`}>ยังไม่มีเฉลยของชุดนี้ในฐานข้อมูล</p>
+  return (
+    <ol className="space-y-3">
+      {questions.map((q, i) => {
+        const a = answers[q.id] ?? -1
+        return (
+          <li key={q.id} className={`${panel} space-y-2`}>
+            <p className="font-display text-dq-900">
+              {i + 1}. {q.prompt}
+            </p>
+            <p className="rounded-xl bg-emerald-50 p-3 font-display text-emerald-900">
+              ✓ {LETTERS[a]}. {q.choices[a]}
+            </p>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function SessionKeys({ no }: { no: number }) {
   const res = useAsync(async () => {
     const [keys, content] = await Promise.all([fetchAnswerKeys(no), loadSessionContent(no)])
     return { keys, content }
   }, [no])
 
+  if (res.status === 'loading') return <LoadingBlock />
+  if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
+  if (res.data.keys.length === 0) return <p className={`${panel} text-slate-500`}>ยังไม่มีเฉลยของคาบนี้ในฐานข้อมูล (รัน supabase/updates/dbquest_content.sql)</p>
   return (
-    <div className="space-y-4">
-      <PageHeader title="เฉลยทั้งหมด">
-        <select className={input} aria-label="เลือกคาบ" value={no} onChange={(e) => setNo(Number(e.target.value))}>
-          {lessons.map((s) => (
-            <option key={s.no} value={s.no}>
-              คาบ {s.no}: {s.title}
-            </option>
-          ))}
-        </select>
-      </PageHeader>
-      <p className="flex items-center gap-1.5 text-sm text-slate-600"><TriangleAlert className="inline size-4 shrink-0 align-[-0.2em]" aria-hidden /> หน้านี้เปิดได้เฉพาะครู ระวังเปิดจอขณะฉายโปรเจกเตอร์</p>
-      {res.status === 'loading' && <LoadingBlock />}
-      {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}
-      {res.status === 'success' &&
-        (res.data.keys.length === 0 ? (
-          <p className={`${panel} text-slate-500`}>ยังไม่มีเฉลยของคาบนี้ในฐานข้อมูล (รัน supabase/updates/dbquest_content.sql)</p>
-        ) : (
-          <ul className="space-y-3">
-            {res.data.keys.map((k) => (
-              <li key={k.item_id}>
-                <KeyCard item={k} question={findQuestion(res.data.content, k.item_id)} />
-              </li>
-            ))}
-          </ul>
-        ))}
-    </div>
+    <ul className="space-y-3">
+      {res.data.keys.map((k) => (
+        <li key={k.item_id}>
+          <KeyCard item={k} question={findQuestion(res.data.content, k.item_id)} />
+        </li>
+      ))}
+    </ul>
   )
 }
 

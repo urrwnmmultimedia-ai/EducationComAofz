@@ -3,7 +3,12 @@ import { reportLeave } from './examGuardApi'
 
 export const MAX_LEAVES = 3
 
-const canFullscreen = () => typeof document !== 'undefined' && !!document.fullscreenEnabled
+// มือถือ: ดึงแถบแจ้งเตือน/ป๊อปอัปของระบบแวบเดียวทำให้หน้าเสียโฟกัส จึงรอก่อนนับ (สลับแอป/แท็บยังนับทันที)
+export const TOUCH_BLUR_GRACE_MS = 3000
+const isTouch = () => !!window.matchMedia?.('(pointer: coarse)').matches
+// iPhone/iPad: เต็มจอของ Safari หลุดและขึ้นคำเตือนเมื่อพิมพ์ จึงไม่บังคับ
+const isAppleTouch = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
+const canFullscreen = () => typeof document !== 'undefined' && !!document.fullscreenEnabled && !isAppleTouch()
 
 // กันสลับหน้าจอระหว่างสอบ: นับการออกจากหน้า (สลับแท็บ/แอป/หน้าต่าง หรือไปหน้าอื่นในเว็บ)
 // ครบ MAX_LEAVES ครั้ง = เรียก onLimit (ส่งข้อสอบ) · tracked = นักเรียนจริง (ครูดูตัวอย่างไม่นับ) · active = กำลังทำข้อสอบ
@@ -34,6 +39,8 @@ export function useExamGuard({ examKey, tracked, active, onLimit }: { examKey: s
   useEffect(() => {
     if (!on) return
     let since: number | null = null
+    let grace: ReturnType<typeof setTimeout> | undefined
+    const touch = isTouch()
     const leave = () => {
       if (since !== null || done.current) return
       since = Date.now()
@@ -41,19 +48,27 @@ export function useExamGuard({ examKey, tracked, active, onLimit }: { examKey: s
       setWarn(true)
       report(true, 0)
     }
+    const onBlur = () => {
+      if (!touch) return leave()
+      clearTimeout(grace)
+      grace = setTimeout(leave, TOUCH_BLUR_GRACE_MS)
+    }
     const back = () => {
-      if (since === null || document.visibilityState === 'hidden') return
+      if (document.visibilityState === 'hidden') return
+      clearTimeout(grace)
+      if (since === null) return
       const sec = Math.round((Date.now() - since) / 1000)
       since = null
       if (sec > 0) report(false, sec)
     }
     const onVisibility = () => (document.visibilityState === 'hidden' ? leave() : back())
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('blur', leave)
+    window.addEventListener('blur', onBlur)
     window.addEventListener('focus', back)
     return () => {
+      clearTimeout(grace)
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('blur', leave)
+      window.removeEventListener('blur', onBlur)
       window.removeEventListener('focus', back)
     }
   }, [on, report])

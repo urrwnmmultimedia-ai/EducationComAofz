@@ -51,7 +51,7 @@ export function JourneyView({ score, stages, art: ArtC, world, info, revealAll =
         <Scenery world={world} main={stage.main} sun={stages.length > 1 ? pick / (stages.length - 1) : 1} still={still} />
         <motion.div
           key={pick}
-          className="absolute bottom-[7%] left-1/2 -translate-x-1/2"
+          className="absolute bottom-[7%] left-1/2"
           initial={still ? false : { opacity: 0, x: '-90%' }}
           animate={{ opacity: 1, x: '-50%' }}
           transition={{ duration: 0.8, ease: 'easeOut' }}
@@ -97,7 +97,7 @@ export function JourneyView({ score, stages, art: ArtC, world, info, revealAll =
               {stats.map(([icon, value, label]) => (
                 <div key={label} className="flex flex-col-reverse rounded-2xl bg-white/10 px-1 py-2">
                   <dt className="truncate text-xs text-white/70">{label}</dt>
-                  <dd className="font-display tabular-nums">
+                  <dd className="whitespace-nowrap font-display text-sm tabular-nums sm:text-base">
                     <span aria-hidden>{icon}</span> {value}
                   </dd>
                 </div>

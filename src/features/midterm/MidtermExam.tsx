@@ -230,7 +230,7 @@ function Paper({
         </div>
       </section>
 
-      <nav aria-label="เลือกข้อ" className="flex flex-wrap gap-1.5">
+      <nav aria-label="เลือกข้อ" className="grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap">
         {questions.map((x, i) => (
           <button
             key={x.id}
@@ -238,7 +238,7 @@ function Paper({
             onClick={() => go(i)}
             aria-current={i === index ? 'step' : undefined}
             aria-label={`ข้อ ${i + 1}${answers[x.id] === undefined ? ' ยังไม่ตอบ' : ' ตอบแล้ว'}`}
-            className={`tq-press size-9 rounded-xl text-sm font-semibold tabular-nums ${
+            className={`tq-press h-11 rounded-xl sm:size-9 text-sm font-semibold tabular-nums ${
               i === index
                 ? 'bg-action text-white'
                 : answers[x.id] !== undefined

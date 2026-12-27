@@ -26,7 +26,7 @@ export function DbqAdminKeys() {
   return (
     <div className="space-y-4">
       <PageHeader title="เฉลยทั้งหมด">
-        <select className={input} aria-label="เลือกชุดเฉลย" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <select className={`${input} min-w-0 max-w-full`} aria-label="เลือกชุดเฉลย" value={pick} onChange={(e) => setPick(e.target.value)}>
           <optgroup label="ข้อสอบกลางภาค">
             {MIDTERMS.map((m) => (
               <option key={m.value} value={m.value}>

@@ -87,7 +87,7 @@ export function XpPill({ xp }: { xp: number }) {
 export function TopBar({ left, children }: { left: ReactNode; children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 bg-white/85 shadow-[0_10px_30px_-18px_rgb(20_45_100/0.45)] backdrop-blur-md dark:bg-dq-950/85 dark:shadow-[0_10px_30px_-18px_rgb(0_0_0/0.8)]">
-      <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5">
+      <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5">
         <div className="min-w-0 flex-1">{left}</div>
         {children}
       </div>

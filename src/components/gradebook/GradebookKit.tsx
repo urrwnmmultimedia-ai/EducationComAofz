@@ -267,9 +267,9 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
       <table className="w-full table-fixed text-sm">
         <thead className="bg-slate-50 text-xs text-slate-500">
           <tr>
-            <th className="w-36 px-3 py-2 text-left font-medium sm:w-52">นักเรียน</th>
+            <th className="px-3 py-2 text-left font-medium lg:w-52">นักเรียน</th>
             {cats.map((c, i) => (
-              <th key={c.key} className="px-1.5 py-2 text-left font-medium" title={`${c.label} (น้ำหนัก ${c.weight})`}>
+              <th key={c.key} className="px-1.5 py-2 text-left font-medium max-lg:hidden" title={`${c.label} (น้ำหนัก ${c.weight})`}>
                 <span className="flex items-center gap-1">
                   <span className={`size-2 shrink-0 rounded-full ${CAT_BAR[i % CAT_BAR.length]}`} aria-hidden />
                   <span className="truncate">{c.label}</span>
@@ -277,7 +277,7 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
                 <span className="block text-[10px] text-slate-400">เต็ม {c.weight}</span>
               </th>
             ))}
-            <th className="w-14 px-1 py-2 text-center font-medium" title="คะแนนพิเศษ: รูปประจำตัวที่ครูอนุมัติ (+3) รวมในคะแนนรวมแล้ว">
+            <th className="w-14 px-1 py-2 text-center font-medium max-lg:hidden" title="คะแนนพิเศษ: รูปประจำตัวที่ครูอนุมัติ (+3) รวมในคะแนนรวมแล้ว">
               พิเศษ
               <span className="block text-[10px] font-normal text-slate-400">รูป +3</span>
             </th>
@@ -311,7 +311,7 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
                   const pts = cell?.points ?? null
                   const pct = pts == null || c.weight <= 0 ? 0 : Math.min(100, (100 * pts) / c.weight)
                   return (
-                    <td key={c.key} className="px-1.5 py-2" title={`${c.label}: ${pts ?? '–'}/${c.weight}`}>
+                    <td key={c.key} className="px-1.5 py-2 max-lg:hidden" title={`${c.label}: ${pts ?? '–'}/${c.weight}`}>
                       <span className="block text-xs tabular-nums text-slate-700">{pts == null ? <span className="text-slate-300">–</span> : pts}</span>
                       <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
                         <span className={`block h-full rounded-full ${CAT_BAR[i % CAT_BAR.length]}`} style={{ width: `${pct}%` }} />
@@ -319,7 +319,7 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
                     </td>
                   )
                 })}
-                <td className="px-1 py-2 text-center text-xs tabular-nums">
+                <td className="px-1 py-2 text-center text-xs tabular-nums max-lg:hidden">
                   <BonusCell bonus={r.bonus} />
                 </td>
                 <td className="px-1 py-2 text-center font-display text-base tabular-nums text-slate-900">{r.total}</td>

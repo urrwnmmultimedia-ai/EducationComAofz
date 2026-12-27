@@ -100,7 +100,7 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
   return (
     <>
       {/* minmax(0, …): คอลัมน์ไม่ถูกข้อความบรรทัดเดียวในการ์ดวิวัฒนาการดันจนล้นขวา */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {next ? (
           <div className="tq-stack mb-4 mt-1 flex min-w-0 flex-col lg:mb-6 lg:mt-2">
             <section className={`${card} tq-arrive relative flex flex-1 flex-col p-5 sm:p-7`}>
@@ -169,7 +169,7 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
       <CoursePath items={pathItems(map)} current={next?.session_no} medals={scores.preview ? [] : scores.medals} dark />
 
       {/* items-start: การ์ดสูงเท่าเนื้อหาของตัวเอง ไม่ถูกยืดจนโล่ง */}
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <section className={`${card} p-5 sm:p-6`}>
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink dark:text-white">งานค้าง</h2>

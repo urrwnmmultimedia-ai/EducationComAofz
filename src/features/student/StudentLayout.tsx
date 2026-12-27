@@ -61,7 +61,7 @@ export function StudentLayout() {
         )}
       </TopBar>
 
-      <main className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-6">
+      <main className="mx-auto max-w-6xl px-3 py-5 sm:px-4 sm:py-6">
         <PhotoReminder />
         <Outlet />
       </main>

@@ -29,7 +29,7 @@ export function DbqAdminStudents() {
           {res.data.length === 0 ? (
             <p className="text-slate-500">ยังไม่มีนักเรียนในห้องนี้</p>
           ) : (
-            <table className="w-full text-left text-sm [&_td]:px-2 [&_th]:px-2">
+            <table className="w-full text-left text-sm [&_td]:px-2 [&_th]:px-2 max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(6)]:hidden max-md:[&_tr>*:nth-child(7)]:hidden max-md:[&_tr>*:nth-child(8)]:hidden max-md:[&_tr>*:nth-child(-n+2)]:whitespace-nowrap">
               <thead className="text-slate-500">
                 <tr>
                   <th className="py-2">ห้อง</th>

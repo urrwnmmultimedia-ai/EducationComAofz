@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Eye, LogOut } from 'lucide-react'
 import { BRAND, type CourseKey } from '@/app/brand'
 import { useAuth } from '@/app/AuthContext'
@@ -10,6 +10,15 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
   const { logout } = useAuth()
   const navigate = useNavigate()
   const [leaving, setLeaving] = useState(false)
+  const { pathname } = useLocation()
+  const menu = useRef<HTMLElement>(null)
+
+  // มือถือ: เมนูเป็นแถบเลื่อนแนวนอน เลื่อนให้เห็นหน้าที่เลือกอยู่เสมอ
+  useEffect(() => {
+    const nav = menu.current
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav && active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+  }, [pathname])
 
   useEffect(() => {
     const prev = document.title
@@ -48,7 +57,7 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
 
         <CourseSwitch current={course} />
 
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:pb-0" aria-label="เมนูครู">
+        <nav ref={menu} className="relative flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:pb-0" aria-label="เมนูครู">
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -82,7 +91,7 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
           </button>
         </div>
       </aside>
-      {/* หน้าครูใช้ความกว้างเต็มจอ (px ไม่ใช่ rem เพราะจอใหญ่ย่อ rem เหลือ 75%) ตารางจะได้พอดีไม่ต้องเลื่อน */}
+      {/* หน้าครูใช้ความกว้างเต็มจอ (px ไม่ใช่ rem เพราะรากฟอนต์เปลี่ยนตามจอ) ตารางจะได้พอดีไม่ต้องเลื่อน */}
       <main className="mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 md:px-8 md:py-8">
         <Outlet />
       </main>

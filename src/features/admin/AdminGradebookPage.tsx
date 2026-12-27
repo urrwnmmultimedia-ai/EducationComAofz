@@ -192,9 +192,9 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
           }
         />
       ) : (
-        <div className="max-h-[75vh] overflow-y-auto overflow-x-hidden rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
+        <div className="max-h-[75vh] overflow-y-auto overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
           {/* table-fixed + หัวคอลัมน์ตะแคง: ทุกงานแบ่งความกว้างพอดีกรอบ ไม่ต้องเลื่อนแนวนอน (ชื่องานเต็มอยู่ใน tooltip) */}
-          <table className="w-full table-fixed border-separate border-spacing-0 text-xs sm:text-sm">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-xs max-md:min-w-[48rem] sm:text-sm">
             {/* table-fixed อ่านความกว้างจาก colgroup (แถวแรกเป็นหัวกลุ่มแบบ colSpan) */}
             <colgroup>
               <col className="w-32 sm:w-44" />

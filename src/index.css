@@ -122,12 +122,12 @@
   }
   html {
     -webkit-tap-highlight-color: transparent;
-    /* ย่อทั้งหน้า (ทุกอย่างใช้ rem จึงย่อพร้อมกัน): มือถือ/แท็บเล็ต 87.5% · จอใหญ่ 75% */
+    /* ย่อ/ขยายทั้งหน้า (ทุกอย่างใช้ rem จึงปรับพร้อมกัน): มือถือ–โน้ตบุ๊ก 14px · จอคอมใหญ่ 16px */
     font-size: 87.5%;
   }
-  @media (min-width: 64rem) {
+  @media (min-width: 100rem) {
     html {
-      font-size: 75%;
+      font-size: 100%;
     }
   }
   body {

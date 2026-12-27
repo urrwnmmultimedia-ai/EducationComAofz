@@ -96,7 +96,7 @@ export function JourneyView({ score, stages, art: ArtC, world, info, revealAll =
             <dl className="mt-3 grid grid-cols-5 gap-1.5 text-center">
               {stats.map(([icon, value, label]) => (
                 <div key={label} className="flex flex-col-reverse rounded-2xl bg-white/10 px-1 py-2">
-                  <dt className="truncate text-xs text-white/70">{label}</dt>
+                  <dt className="break-words text-xs text-white/70">{label}</dt>
                   <dd className="whitespace-nowrap font-display text-sm tabular-nums sm:text-base">
                     <span aria-hidden>{icon}</span> {value}
                   </dd>

@@ -91,8 +91,8 @@ export function AdminPhotosPage({ course = 'design_m3' }: { course?: Course }) {
                     <span className="pb-3 text-ink-2" aria-hidden>→</span>
                     <PhotoAvatar path={q.pending} className="size-24" label={`รูปใหม่ของ ${q.name}`} />
                   </div>
-                  <p className="w-full truncate font-semibold text-ink">{q.nickname || q.name}</p>
-                  <p className="w-full truncate text-xs text-ink-2">
+                  <p className="w-full break-words font-semibold text-ink">{q.nickname || q.name}</p>
+                  <p className="w-full break-words text-xs text-ink-2">
                     {q.name} · {q.classroom_name ?? 'ไม่มีห้อง'}
                     {q.number != null && ` เลขที่ ${q.number}`}
                   </p>

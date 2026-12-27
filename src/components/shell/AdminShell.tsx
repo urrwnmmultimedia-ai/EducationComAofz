@@ -14,6 +14,11 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
   const menu = useRef<HTMLElement>(null)
 
   // มือถือ: เมนูเป็นแถบเลื่อนแนวนอน เลื่อนให้เห็นหน้าที่เลือกอยู่เสมอ
+  // หน้าครูไม่โชว์แถบเลื่อน
+  useEffect(() => {
+    document.documentElement.classList.add('tq-no-scrollbar')
+    return () => document.documentElement.classList.remove('tq-no-scrollbar')
+  }, [])
   useEffect(() => {
     const nav = menu.current
     const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
@@ -37,7 +42,7 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr]">
       <Backdrop variant="faint" />
-      <aside className="border-b border-line bg-gradient-to-b from-white to-surface/60 shadow-[8px_0_30px_-22px_rgb(20_45_100/0.45)] md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-b-0 md:border-r">
+      <aside className="tq-hide-scrollbar border-b border-line bg-gradient-to-b from-white to-surface/60 shadow-[8px_0_30px_-22px_rgb(20_45_100/0.45)] md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
           <CrestMedallion className="size-10" />
           <div className="min-w-0 flex-1 leading-tight">
@@ -57,7 +62,7 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
 
         <CourseSwitch current={course} />
 
-        <nav ref={menu} className="relative flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:pb-0" aria-label="เมนูครู">
+        <nav ref={menu} className="tq-hide-scrollbar relative flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:pb-0" aria-label="เมนูครู">
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -92,7 +97,7 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
         </div>
       </aside>
       {/* หน้าครูใช้ความกว้างเต็มจอ (px ไม่ใช่ rem เพราะรากฟอนต์เปลี่ยนตามจอ) ตารางจะได้พอดีไม่ต้องเลื่อน */}
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 md:px-8 md:py-8">
+      <main className="mx-auto w-full min-w-0 px-4 py-6 md:px-8 md:py-8">
         <Outlet />
       </main>
     </div>

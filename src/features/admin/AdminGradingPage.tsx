@@ -164,7 +164,7 @@ function Grader({ data }: { data: GradingData }) {
                       onClick={() => setSelectedId(s.id)}
                       className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm ${selected?.id === s.id ? 'bg-brand-100' : 'hover:bg-brand-50'}`}
                     >
-                      <span className="min-w-0 truncate">
+                      <span className="min-w-0 break-words">
                         <span className="text-slate-400">{s.number ?? '-'}.</span> {s.nickname || s.first_name}
                       </span>
                       <span className={`shrink-0 rounded-full px-2 text-xs ${STATUS_CHIP[st]}`}>

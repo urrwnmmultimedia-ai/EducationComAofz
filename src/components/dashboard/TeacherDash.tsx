@@ -72,7 +72,7 @@ export function KpiCard({
       <span className="min-w-0">
         <span className="block text-sm text-slate-500">{label}</span>
         <span className={`block font-display text-2xl tabular-nums sm:text-3xl ${alert ? 'text-rose-600' : 'text-slate-900'}`}>{value}</span>
-        {hint && <span className="block truncate text-xs text-slate-500">{hint}</span>}
+        {hint && <span className="block break-words text-xs text-slate-500">{hint}</span>}
       </span>
     </>
   )
@@ -190,7 +190,7 @@ export function SessionProgress({ rows }: { rows: SessionRow[] }) {
             {head && <p className="mb-1 mt-3 text-xs font-semibold text-slate-500 first:mt-0">{head}</p>}
             <div className={`grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-2 py-1.5 text-sm sm:grid-cols-[2.25rem_minmax(0,1fr)_10rem_6.5rem] ${open ? '' : 'opacity-60'}`}>
               <span className={`grid size-8 place-items-center rounded-lg font-display ${open ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-400'}`}>{s.no}</span>
-              <span className="truncate" title={s.title}>
+              <span className="break-words" title={s.title}>
                 {s.special && '★ '}
                 {s.title}
               </span>

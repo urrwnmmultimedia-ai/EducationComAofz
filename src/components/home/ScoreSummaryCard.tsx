@@ -71,7 +71,7 @@ export function ScoreSummaryCard({
           const pct = c.points == null || c.weight <= 0 ? 0 : Math.min(100, (100 * c.points) / c.weight)
           return (
             <li key={c.key} className="grid grid-cols-[minmax(0,7.5rem)_1fr_auto] items-center gap-2 text-sm">
-              <span className="truncate text-ink-2 dark:text-dq-300" title={c.label}>
+              <span className="break-words text-ink-2 dark:text-dq-300" title={c.label}>
                 {c.label}
               </span>
               <span className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-dq-800" aria-hidden>

@@ -411,10 +411,13 @@ check('023: first register_login returns 0', r[0].r === 0)
 r = await as(G, `select public.register_login() as r`)
 check('023: next register_login returns previous count', r[0].r === 1)
 
-// ลีดเดอร์บอร์ด (เรียงตามเหรียญ)
+// ลีดเดอร์บอร์ด (เรียงตามคะแนนเก็บ)
+await as(G, `select public.report_evo(42)`)
 r = await as(G, `select * from public.leaderboard('class')`)
 const me = r.find((x) => x.is_me)
-check('leaderboard class shows me with medals', !!me && me.gold >= 1 && me.rank === 1 && !('xp' in me) && r.every((x) => x.classroom_name === 'ม.3/1'))
+const calc = (await db.query(`select total from public.m3_scores() where student_id = '${sidG}'`)).rows[0]
+check('lb041: class ranks by the database score, not the reported one', !!me && Number(me.score) === Number(calc.total) && Number(me.score) > 0 && Number(me.score) !== 42 && r.every((x) => x.classroom_name === 'ม.3/1'))
+check('lb040: only the top 10 with points (plus me)', r.every((x) => x.is_me || (x.rank <= 10 && Number(x.score) > 0)))
 check('leaderboard hides student ids/codes', !Object.keys(r[0]).some((k) => k.includes('id') || k.includes('code')))
 await db.exec(`update public.app_settings set leaderboard_mode = 'hidden'`)
 r = await as(G, `select * from public.leaderboard('all')`)
@@ -423,6 +426,19 @@ check('hidden mode: students see nothing, admin sees all', r.length === 0 && ra.
 await db.exec(`update public.app_settings set leaderboard_mode = 'top10'`)
 r = await db.query(`select updated_at from public.leaderboard_ticks`)
 check('leaderboard tick row exists', r.rows.length === 1)
+await db.exec(`update public.students set evo_score = null`) // เทสต์ evo032 ข้างล่างเริ่มจากว่าง
+
+// 042 realtime: คะแนนเปลี่ยน → มีสัญญาณของคนนั้น / ของส่วนกลาง
+const tickAt = async (key) => (await db.query(`select updated_at::text as t from public.score_ticks where key = '${key}'`)).rows[0]?.t
+const mineBefore = await tickAt(sidG)
+await db.exec(`update public.students set avatar = avatar where id = '${sidG}'`)
+check('042: a student change ticks that student', !!(await tickAt(sidG)) && (await tickAt(sidG)) !== mineBefore)
+await db.exec(`update public.assignments set title = title`)
+check('042: a shared change ticks everyone', !!(await tickAt('00000000-0000-0000-0000-000000000000')))
+r = await as(G, `select count(*)::int as n from public.score_ticks`)
+check('042: signed-in students can listen', r[0].n > 0)
+r = await as(G, `update public.score_ticks set updated_at = now()`).catch(() => 'denied')
+check('042: students cannot write ticks', r === 'denied')
 
 // อวาตาร์
 await as(G, `select public.set_my_avatar('robot')`)
@@ -866,11 +882,12 @@ r = await as(D5, `select public.dbq_leaderboard() as r`)
 check('dbq013: leaderboard respects disabled setting', r[0].r.enabled === false)
 await as(T, `select public.dbq_admin_set_setting('leaderboard_enabled', 'true')`)
 r = await as(D5, `select public.dbq_leaderboard() as r`)
-check('dbq013: leaderboard ranks own room by medals', r[0].r.enabled && r[0].r.rows[0].is_me === true && r[0].r.rows[0].rank === 1 && r[0].r.rows[0].gold >= 1 && !('xp' in r[0].r.rows[0]) && r[0].r.rows.every((x) => !('student_code' in x)))
+const mine5 = (await as(D5, `select public.dbq_my_scores() as r`))[0].r.scores.total
+check('lb040: m5 ranks own room by the server score', r[0].r.enabled && r[0].r.rows[0].is_me === true && r[0].r.rows[0].rank === 1 && Number(r[0].r.rows[0].score) === Number(mine5) && !('xp' in r[0].r.rows[0]) && r[0].r.rows.every((x) => !('student_code' in x)))
 
 // ---------- อันดับ ม.5 สำหรับครู (migration 033) ----------
 r = await as(T, `select public.dbq_leaderboard() as r`)
-check('dbq033: teacher sees all m5 students with room names and room list', r[0].r.rows.length > 0 && r[0].r.rows.every((x) => x.classroom_name && x.is_me === false) && r[0].r.rooms.length > 0)
+check('dbq033: teacher sees the m5 top 10 with room names and room list', r[0].r.rows.length > 0 && r[0].r.rows.every((x) => x.classroom_name && x.is_me === false) && r[0].r.rooms.length > 0)
 const room5 = r[0].r.rooms[0].id
 const r5 = await as(T, `select public.dbq_leaderboard('${room5}') as r`)
 check('dbq033: teacher can pick one room', r5[0].r.rows.every((x) => x.classroom_name === r[0].r.rooms[0].name))

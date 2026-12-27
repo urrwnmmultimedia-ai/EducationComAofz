@@ -31,9 +31,9 @@ export function PhotoReminder() {
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-amber-700 shadow-sm dark:bg-amber-950 dark:text-amber-200">
         <Camera className="size-5" aria-hidden />
       </span>
-      <p className="min-w-0 flex-1 text-base text-amber-950 dark:text-amber-50">
+      <p className="min-w-0 flex-1 basis-48 text-base text-amber-950 dark:text-amber-50">
         <span className="font-semibold">ยังไม่มีรูปประจำตัว</span> ใส่รูปหน้าตัวเอง ครูอนุมัติแล้วได้
-        <span className="mx-1 rounded-full bg-white px-2 py-0.5 font-display text-amber-800 dark:bg-amber-950 dark:text-amber-200">+{PHOTO_BONUS} คะแนน</span>
+        <span className="mx-1 inline-block whitespace-nowrap rounded-full bg-white px-2 py-0.5 font-display text-amber-800 dark:bg-amber-950 dark:text-amber-200">+{PHOTO_BONUS} คะแนน</span>
       </p>
       <Link to={photoPathFor(identity)} className="tq-press rounded-full bg-action px-4 py-2 font-semibold text-white shadow-sm">
         ใส่รูปเลย

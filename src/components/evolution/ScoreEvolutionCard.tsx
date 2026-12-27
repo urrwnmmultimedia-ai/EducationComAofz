@@ -28,7 +28,7 @@ function Tile({ icon, label, value, tone }: { icon: string; label: string; value
       <span className="whitespace-nowrap font-display text-sm leading-tight tabular-nums text-ink dark:text-white">
         <span aria-hidden>{icon}</span> {value}
       </span>
-      <span className="w-full truncate text-[0.65rem] font-semibold text-ink-2 dark:text-dq-300">{label}</span>
+      <span className="w-full break-words text-[0.65rem] font-semibold text-ink-2 dark:text-dq-300">{label}</span>
     </div>
   )
 }
@@ -117,18 +117,18 @@ export function ScoreEvolutionCard({
         <div className="min-w-0 flex-1">
           <p className={`flex items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-2 dark:text-dq-300 ${compact ? 'flex-wrap lg:flex-nowrap' : 'flex-wrap'}`}>
             <span className="whitespace-nowrap">วิวัฒนาการของฉัน</span>
-            <span className="whitespace-nowrap rounded-full lg:truncate bg-gold-300/50 px-2 py-px font-semibold text-ink dark:text-white">
+            <span className="whitespace-nowrap rounded-full break-words bg-gold-300/50 px-2 py-px font-semibold text-ink dark:text-white">
               เกรด {grade}
               {gradeLabel && ` · ${gradeLabel}`}
             </span>
           </p>
           <p className={`flex items-baseline gap-2 font-bold leading-tight text-ink dark:text-white ${compact ? 'flex-wrap text-lg lg:flex-nowrap' : 'flex-wrap text-xl sm:text-[1.7rem]'}`}>
-            <span className={`min-w-0 break-words ${compact ? 'lg:truncate' : ''}`}>{e.stage.name}</span>
+            <span className={`min-w-0 break-words ${compact ? 'break-words' : ''}`}>{e.stage.name}</span>
             <span className="shrink-0 rounded-full bg-action-soft px-2 py-0.5 text-xs font-semibold text-action-strong" title="คะแนนรวมจาก 100 คะแนน (เท่ากับในสมุดคะแนน)">
               <span className="font-display tabular-nums">{fmt(score)}</span>/100
             </span>
           </p>
-          <p className={`mt-0.5 text-sm text-ink-2 dark:text-dq-300 ${compact ? 'lg:truncate' : ''}`}>{e.stage.tagline}</p>
+          <p className={`mt-0.5 text-sm text-ink-2 dark:text-dq-300 ${compact ? 'break-words' : ''}`}>{e.stage.tagline}</p>
           <button type="button" onClick={() => setJourney(true)} className="mt-0.5 text-xs font-semibold text-action-strong hover:underline dark:text-brand-300">
             🗺️ แตะดูการเดินทาง →
           </button>
@@ -138,8 +138,8 @@ export function ScoreEvolutionCard({
       <div className="relative">
         {e.next ? (
           <>
-            <p className={`mb-1 flex items-baseline justify-between gap-2 text-sm ${compact ? 'lg:whitespace-nowrap' : ''}`}>
-              <span className={`min-w-0 font-semibold text-ink dark:text-white ${compact ? 'lg:truncate' : ''}`}>
+            <p className={`mb-1 flex items-baseline justify-between gap-2 text-sm ${compact ? '' : ''}`}>
+              <span className={`min-w-0 font-semibold text-ink dark:text-white ${compact ? 'break-words' : ''}`}>
                 อีก {fmt(e.toNext)}% → {e.next.name}
                 {/* ขั้นย่อยยังเป็นเกรดเดิม ไม่ต้องบอกเกรดซ้ำ */}
                 {e.next.grade !== e.stage.grade && ` (เกรด ${e.next.grade})`}
@@ -161,7 +161,7 @@ export function ScoreEvolutionCard({
             </div>
           </>
         ) : (
-          <p className="truncate rounded-2xl bg-gradient-to-r from-gold-300/60 to-gold-400/40 px-4 py-2 text-sm font-semibold text-ink dark:text-white">
+          <p className="break-words rounded-2xl bg-gradient-to-r from-gold-300/60 to-gold-400/40 px-4 py-2 text-sm font-semibold text-ink dark:text-white">
             🏆 วิวัฒนาการครบทุกขั้นแล้ว สุดยอดมาก!
           </p>
         )}
@@ -179,14 +179,14 @@ export function ScoreEvolutionCard({
           {info.nextDue ? (
             <Link
               to={info.nextDue.to}
-              className="tq-press flex items-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 py-2 text-sm shadow-sm ring-1 ring-line dark:bg-dq-800 dark:ring-dq-700 hover:bg-surface/70"
+              className="tq-press flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-sm shadow-sm ring-1 ring-line dark:bg-dq-800 dark:ring-dq-700 hover:bg-surface/70"
             >
               <span className="shrink-0 text-xs font-semibold text-rose-600">ส่งถัดไป</span>
-              <span className="min-w-0 flex-1 truncate font-semibold text-ink dark:text-white">{info.nextDue.title}</span>
+              <span className="min-w-0 flex-1 break-words font-semibold text-ink dark:text-white">{info.nextDue.title}</span>
               <span className="shrink-0 text-xs text-ink-2 dark:text-dq-300">{info.nextDue.when} →</span>
             </Link>
           ) : (
-            <p className="truncate rounded-2xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200">✓ ไม่มีงานค้าง เยี่ยมมาก</p>
+            <p className="break-words rounded-2xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200">✓ ไม่มีงานค้าง เยี่ยมมาก</p>
           )}
         </div>
       )}
@@ -215,7 +215,7 @@ export function ScoreEvolutionCard({
                 <ArtC stage={s.art} className={`size-full ${reached ? '' : 'opacity-25 brightness-0 dark:opacity-30 dark:invert'}`} />
               </span>
               <span
-                className={`text-[0.6rem] tabular-nums leading-none ${s.minor > 0 && compact ? 'invisible' : ''} ${s.minor > 0 ? '' : 'font-semibold'} ${now ? 'font-semibold text-gold-600' : reached ? 'text-ink-2 dark:text-dq-300' : 'text-slate-400'}`}
+                className={`text-[0.6rem] tabular-nums leading-none ${s.minor > 0 ? '' : 'font-semibold'} ${now ? 'font-semibold text-gold-600' : reached ? 'text-ink-2 dark:text-dq-300' : 'text-slate-400'}`}
               >
                 {s.minScore}
               </span>
@@ -244,9 +244,8 @@ export function ScoreEvolutionCard({
   )
 }
 
-// ช่องวางการ์ดวิวัฒนาการข้างการ์ดเรียนต่อ: จอกว้างสูงเท่าการ์ดข้าง ๆ พอดี (ไม่ดันแถวให้สูงขึ้น)
-// h-0 + min-h-full = ไม่นับความสูงตัวเองตอนจัดแถว แต่ยืดเต็มความสูงแถว · ระยะบน-ล่างเท่าการ์ดเรียนต่อ (ใช้ padding แทน margin)
-// fit=false (การ์ดข้าง ๆ เตี้ย เช่น ยังไม่มีคาบเปิด): ใช้ความสูงของการ์ดเองตามปกติ กันเนื้อหาถูกตัด
+// ช่องวางการ์ดวิวัฒนาการข้างการ์ดเรียนต่อ: สูงตามเนื้อหาจริงของการ์ด (การ์ดข้าง ๆ ยืดตาม) ข้อมูลจึงไม่ถูกตัด
+// fit: ระยะบน-ล่างเท่าการ์ดเรียนต่อ (ใช้ padding แทน margin)
 export function EvolutionSlot({ fit = true, children }: { fit?: boolean; children: ReactNode }) {
-  return <div className={`min-w-0 ${fit ? 'pb-4 pt-1 lg:h-0 lg:min-h-full lg:pb-6 lg:pt-2' : ''}`}>{children}</div>
+  return <div className={`min-w-0 ${fit ? 'pb-4 pt-1 lg:pb-6 lg:pt-2' : ''}`}>{children}</div>
 }

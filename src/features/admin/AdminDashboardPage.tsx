@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -35,6 +36,7 @@ async function fetchDashboard() {
 
 export function AdminDashboardPage() {
   const state = useAsync(fetchDashboard, [])
+  useLive(state.reload, 'all')
   if (state.status === 'loading') return <LoadingBlock label="กำลังโหลดแดชบอร์ด…" />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   const { source, settings, online, attempts, questions, plan } = state.data
@@ -95,7 +97,7 @@ export function AdminDashboardPage() {
   return (
     <div className="flex flex-col gap-5">
       <DashHero
-        title="สวัสดีครับครู · แดชบอร์ด ม.3"
+        title="แดชบอร์ด ม.3"
         subtitle={`${rooms.length} ห้อง · นักเรียน ${source.students.length} คน · เรียนถึงคาบ ${reachedMax || '–'} จาก ${plan.sessions.length} คาบ`}
         actions={[
           { to: '/admin/sessions', label: 'เปิด/ปิดคาบ', icon: Unlock },

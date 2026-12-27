@@ -8,11 +8,11 @@ export const PREVIEW_STUDENT: StudentProfile = {
   prefix: '',
   first_name: 'ครู',
   last_name: '',
-  nickname: 'ครู (ดูตัวอย่าง)',
+  nickname: 'ครู',
   number: null,
   avatar: 'doctor',
   classroom_id: null,
-  classroom_name: 'โหมดดูตัวอย่างของครู',
+  classroom_name: null,
   course: 'design_m3',
 }
 

@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { reportEvo } from '@/components/evolution/evoRace'
@@ -65,8 +66,8 @@ const card = 'tq-card dark:bg-dq-900 dark:ring-dq-800'
 // หน้าหลัก DB Quest — ไวยากรณ์เดียวกับหน้าหลัก ม.3: การ์ดเรียนต่อ + เลเวล แล้วตามด้วยแถวงานค้าง/หน่วย
 export function DbqHomePage() {
   const { identity } = useAuth()
-  const name = identity.student?.nickname || identity.student?.first_name
   const res = useAsync(() => Promise.all([fetchMap(), fetchMyScores()]), [])
+  useLive(res.reload, identity.role === 'student' ? (identity.student?.id ?? null) : null)
   // เก็บคะแนนวิวัฒนาการไว้ให้เพื่อนในห้องเทียบ (แข่งวิวัฒนาการ · ไม่ระบุชื่อ)
   const sid = identity.role === 'student' ? (identity.student?.id ?? null) : null
   const evo = res.status === 'success' && !res.data[1].preview ? evoScore(res.data[1].scores) : null
@@ -76,10 +77,7 @@ export function DbqHomePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl leading-tight text-ink sm:text-2xl dark:text-white">{name ? `สวัสดี ${name}` : 'ฐานข้อมูล ม.5'}</h1>
-        <p className="mt-0.5 text-base text-ink-2 dark:text-dq-300">ฐานข้อมูล ม.5 · 7 หน่วย 20 คาบ</p>
-      </header>
+      <h1 className="sr-only">หน้าหลัก</h1>
       {res.status === 'loading' && <LoadingBlock />}
       {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}
       {res.status === 'success' && <Home map={res.data[0]} scores={res.data[1]} />}
@@ -169,7 +167,7 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
       <CoursePath items={pathItems(map)} current={next?.session_no} medals={scores.preview ? [] : scores.medals} dark />
 
       {/* items-start: การ์ดสูงเท่าเนื้อหาของตัวเอง ไม่ถูกยืดจนโล่ง */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <section className={`${card} p-5 sm:p-6`}>
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink dark:text-white">งานค้าง</h2>
@@ -190,7 +188,7 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
                       <ClipboardList className="size-5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-ink dark:text-white">{a.title}</span>
+                      <span className="block break-words font-semibold text-ink dark:text-white">{a.title}</span>
                       <span className="text-sm text-ink-2 dark:text-dq-300">
                         คาบ {a.session_no} ·{' '}
                         {a.status === 'returned' ? <span className="font-semibold text-orange-700 dark:text-orange-300">ครูส่งคืนให้แก้</span> : 'ยังไม่ส่ง'}
@@ -218,14 +216,14 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
           to="/db/me"
         />
 
-        <section className={`${card} p-5 sm:p-6`}>
+        <section className={`${card} p-5 sm:p-6 lg:col-span-2`}>
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink dark:text-white">หน่วยการเรียนรู้</h2>
             <Link to="/db/map" className="text-sm font-semibold text-action-strong hover:underline dark:text-brand-300">
               ดูทั้งหมด
             </Link>
           </div>
-          <ul className="-mx-3">
+          <ul className="-mx-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3 min-[100rem]:grid-cols-4">
             {course.units.map((u) => {
               const lessons = course.sessions.filter((s) => s.unit === u.no && s.kind === 'lesson')
               const pct = Math.round(lessons.reduce((sum, s) => sum + (byNo.get(s.no)?.pct ?? 0), 0) / Math.max(1, lessons.length))
@@ -241,7 +239,7 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-semibold text-ink-2 dark:text-dq-300">หน่วย {u.no}</span>
-                    <span className={`block line-clamp-2 font-semibold leading-snug ${open ? 'text-ink dark:text-white' : 'text-slate-500'}`}>
+                    <span className={`block font-semibold leading-snug ${open ? 'text-ink dark:text-white' : 'text-slate-500'}`}>
                       {u.title}
                     </span>
                     <span className="mt-1 flex items-center gap-2">

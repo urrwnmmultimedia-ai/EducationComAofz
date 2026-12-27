@@ -1,43 +1,46 @@
+import { useLive } from '@/lib/useLive'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
-import { Award, ChartColumn, Palette, type LucideIcon } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
 import { AVATARS, Avatar, type AvatarKey } from '@/components/characters/Characters'
 import { PhotoSection } from '@/components/avatar/PhotoSection'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
-import { MedalShelf } from '@/components/medals/Medals'
 import { useAsync } from '@/lib/useAsync'
 import { setMyAvatar } from '@/features/games/gamesApi'
 import { fetchSessionList } from '@/features/lessons/lessonsApi'
-import { fetchMyMedals } from './studentApi'
-import { ScoresPanel } from './ScoresPage'
+import { fetchMyMedals, fetchStudentStats } from './studentApi'
+import { fetchMyScore } from './myScore'
+import { countMedals } from '@/components/medals/Medals'
+import { ProgressHero } from '@/components/progress/ProgressHero'
+import { countProgress } from '@/components/progress/progress'
+import { EvolutionArtM3 } from './EvolutionArtM3'
+import { M3_STAGES } from './evolutionM3'
 import { useViewer } from './viewer'
 
-type Tab = 'scores' | 'badges' | 'avatar'
-const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
-  { key: 'scores', label: 'คะแนน', icon: ChartColumn },
-  { key: 'badges', label: 'เหรียญ', icon: Award },
-  { key: 'avatar', label: 'อวาตาร์', icon: Palette },
-]
-
-// หน้า "ฉัน": การ์ดวิวัฒนาการ + แท็บ คะแนน / เหรียญรายคาบ / อวาตาร์
+// หน้า "ฉัน": ฉากวิวัฒนาการ + ความก้าวหน้า · ?tab=avatar = หน้าเปลี่ยนรูป (เข้าจากรูปมุมขวาบน / แถบเตือนใส่รูป)
 export function ProfilePage() {
   const { refresh } = useAuth()
   const { student, isPreview } = useViewer()
   const studentId = student?.id ?? ''
-  const [params, setParams] = useSearchParams()
-  const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : 'scores'
+  const [params] = useSearchParams()
+  const editingAvatar = params.get('tab') === 'avatar'
   const state = useAsync(async () => {
-    const [medals, sessions] = await Promise.all([fetchMyMedals(), fetchSessionList()])
-    return { medals, sessions }
+    const [medals, sessions, stats, mine] = await Promise.all([fetchMyMedals(), fetchSessionList(), fetchStudentStats(studentId), fetchMyScore(studentId)])
+    return { medals, sessions, stats, mine }
   }, [studentId])
+  useLive(state.reload, isPreview ? null : studentId || null)
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   if (!student) return null
   if (state.status === 'loading') return <LoadingBlock />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
-  const { medals, sessions } = state.data
+  const { medals, sessions, stats, mine } = state.data
+  const exam = (category: 'midterm' | 'final') => {
+    const c = mine.score.categories.find((x) => x.category === category)
+    return { points: c?.gradedPct == null ? null : c.scaled, weight: c?.weight ?? 0 }
+  }
 
   const choose = async (key: AvatarKey) => {
     if (isPreview || saving || key === student.avatar) return
@@ -55,36 +58,30 @@ export function ProfilePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div role="tablist" aria-label="ข้อมูลของฉัน" className="flex gap-1 rounded-full bg-surface/80 p-1 shadow-[inset_0_2px_5px_rgb(20_45_100/0.1)] ring-1 ring-line">
-        {TABS.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setParams(key === 'scores' ? {} : { tab: key }, { replace: true })}
-            className={`tq-press flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold ${
-              tab === key ? 'bg-white text-action-strong shadow-[inset_0_1px_0_#fff,0_6px_14px_-6px_rgb(20_45_100/0.45)] ring-1 ring-line' : 'text-ink-2 hover:bg-white/60'
-            }`}
-          >
-            <Icon className="size-4" aria-hidden />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'scores' && <ScoresPanel studentId={studentId} />}
-
-      {tab === 'badges' && (
-        <section className="tq-card p-5">
-          <h2 className="mb-3 text-lg text-brand-900">เหรียญรายคาบ</h2>
-          <MedalShelf medals={medals} sessionTitle={(no) => sessions.find((x) => x.session_no === no)?.title} />
-        </section>
+      <h1 className="sr-only">{editingAvatar ? 'รูปประจำตัว' : 'ความก้าวหน้าของฉัน'}</h1>
+      {editingAvatar ? (
+        <Link to="/profile" className="inline-flex min-h-11 items-center gap-1.5 self-start font-semibold text-action-strong">
+          <ArrowLeft className="size-4" aria-hidden /> กลับหน้าความก้าวหน้า
+        </Link>
+      ) : (
+      <ProgressHero
+        score={mine.score.total}
+        stages={M3_STAGES}
+        art={EvolutionArtM3}
+        world="forest"
+        pending={stats.pending.map((a) => ({ title: a.title, to: `/assignments/${a.id}` }))}
+        progress={countProgress(sessions.map((s) => ({ unit: s.unit_id, done: s.total_steps > 0 && s.completed_steps.length >= s.total_steps })))}
+        midterm={exam('midterm')}
+        final={exam('final')}
+        gradeScale={mine.policy.gradeScale}
+        medals={countMedals(medals)}
+        revealAll={isPreview}
+      />
       )}
 
-      {tab === 'avatar' && <PhotoSection studentId={studentId} isPreview={isPreview} onChanged={refresh} />}
+      {editingAvatar && <PhotoSection studentId={studentId} isPreview={isPreview} onChanged={refresh} />}
 
-      {tab === 'avatar' && (
+      {editingAvatar && (
         <section className="tq-card p-5">
           <h2 className="mb-3 text-lg text-brand-900">หรือเลือกตัวการ์ตูน</h2>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">

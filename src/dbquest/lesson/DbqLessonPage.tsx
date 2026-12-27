@@ -665,7 +665,7 @@ function LessonStep({ content, busy, done, finish, onChecked, solved }: StepProp
                   </span>
                   <span className="min-w-0 leading-tight">
                     <span className="block text-sm opacity-80">การ์ด {i + 1}</span>
-                    <span className="line-clamp-1 font-display">{c.title}</span>
+                    <span className="break-words font-display">{c.title}</span>
                   </span>
                 </button>
               )

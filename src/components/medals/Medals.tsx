@@ -38,7 +38,7 @@ export function MedalShelf({ medals, sessionTitle }: { medals: Medal[]; sessionT
             </p>
             <p className="font-display text-2xl tabular-nums text-ink dark:text-white">{c[t]}</p>
             <p className="text-sm text-ink-2 dark:text-dq-300">
-              {TIER_INFO[t].name} · ≥ {TIER_INFO[t].min}%
+              {TIER_INFO[t].name} <span className="inline-block whitespace-nowrap">≥ {TIER_INFO[t].min}%</span>
             </p>
           </div>
         ))}
@@ -56,7 +56,7 @@ export function MedalShelf({ medals, sessionTitle }: { medals: Medal[]; sessionT
                   {info ? info.icon : '·'}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-ink dark:text-white">
+                  <span className="block break-words font-semibold text-ink dark:text-white">
                     คาบ {m.session_no}
                     {title && <span className="font-normal text-ink-2 dark:text-dq-300"> · {title}</span>}
                   </span>

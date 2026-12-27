@@ -30,7 +30,7 @@ export function GamesPage() {
         return (
           <section key={grp.key}>
             <h2 className="mb-3 text-lg text-brand-900">{grp.title}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[100rem]:grid-cols-5">
               {list.map((g) => (
                 <GameCard key={g.slug} g={g} />
               ))}

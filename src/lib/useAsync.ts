@@ -25,7 +25,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: DependencyList, errorMes
       },
       (err: unknown) => {
         console.error(err)
-        if (!cancelled) setState({ status: 'error', data: null, error: errorMessage })
+        if (!cancelled) setState((s) => (isReload && s.status === 'success' ? s : { status: 'error', data: null, error: errorMessage }))
       },
     )
     return () => {

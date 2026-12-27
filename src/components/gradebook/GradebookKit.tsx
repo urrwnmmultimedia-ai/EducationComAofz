@@ -200,7 +200,7 @@ function Mini({
       <span className="min-w-0">
         <span className="block text-xs text-slate-500">{label}</span>
         <span className={`block font-display text-2xl tabular-nums ${alert ? 'text-rose-600' : 'text-slate-900'}`}>{value}</span>
-        {hint && <span className="block truncate text-[11px] text-slate-500">{hint}</span>}
+        {hint && <span className="block break-words text-[11px] text-slate-500">{hint}</span>}
       </span>
     </div>
   )
@@ -272,7 +272,7 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
               <th key={c.key} className="px-1.5 py-2 text-left font-medium max-lg:hidden" title={`${c.label} (น้ำหนัก ${c.weight})`}>
                 <span className="flex items-center gap-1">
                   <span className={`size-2 shrink-0 rounded-full ${CAT_BAR[i % CAT_BAR.length]}`} aria-hidden />
-                  <span className="truncate">{c.label}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{c.label}</span>
                 </span>
                 <span className="block text-[10px] text-slate-400">เต็ม {c.weight}</span>
               </th>
@@ -293,11 +293,11 @@ export function SummaryTable({ rows, cats, footnote }: { rows: SummaryRow[]; cat
               <tr key={r.id} className={`border-t border-slate-100 even:bg-slate-50/40 hover:bg-sky-50/50 ${risk ? 'shadow-[inset_3px_0_0_#f43f5e]' : ''}`}>
                 <td className="px-3 py-2">
                   {r.to ? (
-                    <Link to={r.to} className="block truncate font-medium text-slate-800 hover:text-sky-700 hover:underline" title={r.name}>
+                    <Link to={r.to} className="block break-words font-medium text-slate-800 hover:text-sky-700 hover:underline" title={r.name}>
                       <span className="text-slate-400">{r.number ?? '-'}.</span> {r.name}
                     </Link>
                   ) : (
-                    <span className="block truncate font-medium text-slate-800" title={r.name}>
+                    <span className="block break-words font-medium text-slate-800" title={r.name}>
                       <span className="text-slate-400">{r.number ?? '-'}.</span> {r.name}
                     </span>
                   )}

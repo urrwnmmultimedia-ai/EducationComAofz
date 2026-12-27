@@ -255,10 +255,8 @@ export type LeaderboardRow = {
   avatar: string
   classroom_name: string | null
   number?: number | null // 036
-  gold: number
-  silver: number
-  bronze: number
   is_me: boolean
+  score?: number // 040: คะแนนเก็บ 0–100
 }
 
 export type SessionListItem = {

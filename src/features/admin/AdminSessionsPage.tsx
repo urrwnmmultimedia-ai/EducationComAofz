@@ -125,7 +125,7 @@ export function AdminSessionsPage() {
                       <span className="inline-grid size-8 place-items-center rounded-full bg-brand-100 font-display text-brand-700">{s.session_no}</span>
                     </td>
                     <td className="px-2 py-2">
-                      <span className="line-clamp-2 leading-snug text-slate-800">{s.title}</span>
+                      <span className="leading-snug text-slate-800">{s.title}</span>
                                     </td>
                     {rooms.map((r) => {
                       const open = isUnlocked(s.session_no, r.id)

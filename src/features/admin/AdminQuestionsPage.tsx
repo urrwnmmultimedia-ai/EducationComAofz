@@ -132,7 +132,7 @@ export function AdminQuestionsPage() {
       {filtered.length === 0 ? (
         <EmptyBlock>ไม่พบข้อสอบตามตัวกรอง</EmptyBlock>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
           {filtered.map((q) =>
             editing === q.id ? (
               <li key={q.id}>

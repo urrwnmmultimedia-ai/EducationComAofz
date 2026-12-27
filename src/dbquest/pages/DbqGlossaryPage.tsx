@@ -92,7 +92,7 @@ export function DbqGlossaryPage() {
                 ไม่พบศัพท์ "{q}" ลองค้นด้วยคำภาษาอังกฤษหรือตัวย่อดูนะ
               </p>
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[100rem]:grid-cols-4">
                 {shown.map((t) => (
                   <li key={t.th} className="tq-card flex flex-col gap-2 p-4 dark:bg-dq-900 dark:ring-dq-800">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

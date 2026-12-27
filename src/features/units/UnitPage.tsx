@@ -1,3 +1,5 @@
+import { useViewer } from '@/features/student/viewer'
+import { useLive } from '@/lib/useLive'
 import { Link, useParams } from 'react-router'
 import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
 import type { SessionListItem } from '@/lib/database.types'
@@ -14,6 +16,9 @@ export function UnitPage() {
     return { unit, sessions: unit ? sessions.filter((s) => s.unit_id === unit.id) : [] }
   }, [unitNo])
 
+  const { student, isPreview } = useViewer()
+  useLive(state.reload, isPreview ? null : (student?.id ?? null))
+
   if (state.status === 'loading') return <LoadingBlock />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   const { unit, sessions } = state.data
@@ -23,15 +28,15 @@ export function UnitPage() {
   const mindmap = parseMindmap(unit.mindmap)
 
   return (
-    <div className="flex flex-col gap-6">
-      <nav className="text-sm text-slate-500">
+    <div className="tq-columns flex flex-col gap-6">
+      <nav className="tq-span text-sm text-slate-500">
         <Link to="/home" className="hover:text-brand-700">
           หน้าหลัก
         </Link>
         {' / '}หน่วยที่ {unit.no}
       </nav>
 
-      <header className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-brand-100 sm:p-7">
+      <header className="tq-span rounded-3xl bg-white p-5 shadow-sm ring-1 ring-brand-100 sm:p-7">
         <p className="font-display text-brand-600">หน่วยที่ {unit.no}</p>
         <h1 className="text-2xl text-brand-900 sm:text-3xl">{unit.title}</h1>
         <p className="mt-2 text-slate-600">{unit.description}</p>
@@ -116,7 +121,7 @@ function SessionRow({ item }: { item: SessionListItem }) {
         {item.is_unlocked ? item.session_no : '🔒'}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate font-display ${item.is_unlocked ? 'text-slate-800' : 'text-slate-400'}`}>
+        <span className={`block break-words font-display ${item.is_unlocked ? 'text-slate-800' : 'text-slate-400'}`}>
           คาบที่ {item.session_no} · {item.title}
         </span>
         {item.is_unlocked && <ProgressBar value={pct} className="mt-1.5 max-w-48" />}

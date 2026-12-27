@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Crown, TrendingUp, Trophy, Users } from 'lucide-react'
@@ -18,6 +19,7 @@ export function useEvoState(loadScore: () => Promise<number>, studentId: string 
     const race = studentId ? await fetchEvoRace() : null
     return { score, race: race ? raceSummary(score, race.others, stages) : null }
   }, [studentId, refreshKey])
+  useLive(res.reload, studentId)
   // เก็บค่าล่าสุดไว้ระหว่างโหลดใหม่ ตัวละครไม่หายวูบ
   const last = useRef<{ score: number; race: RaceSummary | null } | null>(null)
   if (res.status === 'success') last.current = res.data

@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { reportEvo } from '@/components/evolution/evoRace'
@@ -42,6 +43,8 @@ export function StudentHomePage() {
     return { units, sessions, stats, score: mine.score.total, detail: mine.score, gradeScale: mine.policy.gradeScale, medals }
   }, [studentId])
 
+  useLive(state.reload, isPreview ? null : studentId || null)
+
   // เก็บคะแนนวิวัฒนาการไว้ให้เพื่อนในห้องเทียบ (แข่งวิวัฒนาการ · ไม่ระบุชื่อ)
   const evoScore = state.status === 'success' ? state.data.score : null
   useEffect(() => {
@@ -52,14 +55,7 @@ export function StudentHomePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl leading-tight text-ink sm:text-2xl">สวัสดี {student.nickname || student.first_name}</h1>
-        <p className="mt-0.5 text-ink-2">
-          {student.classroom_name ?? 'ยังไม่ระบุห้อง'}
-          {student.number != null && ` · เลขที่ ${student.number}`}
-        </p>
-      </header>
-
+      <h1 className="sr-only">หน้าหลัก</h1>
       {state.status === 'loading' && <LoadingBlock />}
       {state.status === 'error' && <ErrorBlock message={state.error} onRetry={state.reload} />}
       {state.status === 'success' && <Dashboard {...state.data} />}
@@ -180,12 +176,12 @@ function Dashboard({
 
       <CoursePath items={pathItems(sessions)} current={current?.session_no} medals={medals} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <section className="tq-card p-5 sm:p-6">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink">งานค้าง</h2>
             <Link to="/profile?tab=scores" className="text-sm font-semibold text-action-strong hover:underline">
-              สมุดคะแนน
+              ดูคะแนน
             </Link>
           </div>
           {stats.pending.length === 0 ? (
@@ -206,7 +202,7 @@ function Dashboard({
                         <ClipboardList className="size-5" aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-ink">{a.title}</span>
+                        <span className="block break-words font-semibold text-ink">{a.title}</span>
                         {a.returned ? (
                           <span className="text-sm font-semibold text-orange-700">↩ ครูส่งคืนให้แก้</span>
                         ) : (
@@ -230,12 +226,12 @@ function Dashboard({
           to="/profile?tab=scores"
         />
 
-        <section className="tq-card p-5 sm:p-6">
+        <section className="tq-card p-5 sm:p-6 lg:col-span-2">
           <h2 className="mb-2 text-lg text-ink">หน่วยการเรียนรู้</h2>
           {units.length === 0 ? (
             <EmptyBlock>ยังไม่มีหน่วยการเรียนรู้</EmptyBlock>
           ) : (
-            <ul className="-mx-3">
+            <ul className="-mx-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3 min-[100rem]:grid-cols-4">
               {units.map((u) => {
                 const p = progressPercent(sessions.filter((s) => s.unit_id === u.id))
                 return (
@@ -243,7 +239,7 @@ function Dashboard({
                     <Link to={`/units/${u.no}`} className={row}>
                       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-m3-50 text-base font-bold text-m3-700">{u.no}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-ink">{u.title}</span>
+                        <span className="block break-words font-semibold text-ink">{u.title}</span>
                         <span className="mt-1 flex items-center gap-2">
                           <ProgressBar value={p} className="h-1.5 flex-1" />
                           <span className="w-10 text-right text-xs tabular-nums text-ink-2">{p}%</span>

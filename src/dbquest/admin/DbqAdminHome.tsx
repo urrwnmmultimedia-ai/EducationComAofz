@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { Link } from 'react-router'
 import { Activity, ClipboardCheck, KeyRound, LayoutGrid, NotebookPen, PenLine, Unlock, Users } from 'lucide-react'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
@@ -9,6 +10,7 @@ import { CATEGORIES, CATEGORY_LABEL, fetchGradebook, fetchOverview, fetchUnlocks
 // ภาพรวม DB Quest: หัวหน้า + ทางลัด · ตัวเลขสำคัญ · รายห้อง · ความคืบหน้ารายคาบ (ตามหน่วย) · คะแนนเฉลี่ยรายหมวด
 export function DbqAdminHome() {
   const res = useAsync(() => Promise.all([fetchOverview(), fetchUnlocks(), fetchGradebook(null)]), [])
+  useLive(res.reload, 'all')
   if (res.status === 'loading') return <LoadingBlock />
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
   const [o, unlocks, gb] = res.data
@@ -67,7 +69,7 @@ export function DbqAdminHome() {
     <div className="flex flex-col gap-5">
       <DashHero
         tone="dq"
-        title="สวัสดีครับครู · ภาพรวม ม.5"
+        title="ภาพรวม ม.5"
         subtitle={`${o.classrooms.length} ห้อง · นักเรียน ${students} คน · เรียนถึงคาบ ${reachedMax || '–'} จาก ${o.sessions.length} คาบ`}
         actions={[
           { to: '/db/admin/unlock', label: 'ปลดล็อกคาบ', icon: Unlock },
@@ -120,7 +122,7 @@ export function DbqAdminHome() {
                 const pct = c.avg == null || c.weight <= 0 ? 0 : Math.min(100, (100 * c.avg) / c.weight)
                 return (
                   <li key={c.key} className="grid grid-cols-[minmax(0,8rem)_1fr_5rem] items-center gap-3 text-sm">
-                    <span className="truncate text-slate-600">{c.label}</span>
+                    <span className="break-words text-slate-600">{c.label}</span>
                     <span className="h-2.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
                       <span className="block h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500" style={{ width: `${pct}%` }} />
                     </span>

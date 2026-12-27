@@ -27,10 +27,3 @@ export function EvoBuddyM3({ sessionNo, step, refreshKey }: { sessionNo: number;
     </div>
   )
 }
-
-// เส้นทางแข่งของห้อง (หน้าอันดับ)
-export function EvoRaceM3() {
-  const evo = useM3Evo(0)
-  if (!evo?.race || evo.race.total < 2) return null
-  return <EvoRaceTrack art={EvolutionArtM3} stages={M3_STAGES} score={evo.score} race={evo.race} title="แข่งวิวัฒนาการ: ลิงสู่คน" />
-}

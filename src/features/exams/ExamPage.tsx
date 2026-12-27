@@ -262,7 +262,7 @@ function TakingExam({ attempt, instant, onFinished }: { attempt: ActiveAttempt; 
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <header className="sticky top-14 z-10 flex flex-col gap-2 rounded-2xl bg-white/95 p-3 shadow-md ring-1 ring-brand-100 backdrop-blur">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-1 truncate font-display text-brand-900">{attempt.exam.title}</p>
+          <p className="min-w-0 flex-1 break-words font-display text-brand-900">{attempt.exam.title}</p>
           <span className="text-xs text-slate-500" role="status">
             {s.saveState === 'saving' ? 'กำลังบันทึก…' : s.saveState === 'offline' ? '⚠️ ยังไม่ได้บันทึก (เน็ตหลุด)' : ''}
           </span>
@@ -472,7 +472,7 @@ function PreviewRun({
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <p className="rounded-2xl bg-sun-300/40 px-4 py-2 text-sm text-amber-900">โหมดครู: ข้อสอบชุดเดียวกับที่นักเรียนเห็น ตรวจให้ดูในเครื่อง ไม่บันทึกผล</p>
       <header className="flex flex-col gap-2 rounded-2xl bg-white/95 p-3 shadow-md ring-1 ring-brand-100">
-        <p className="min-w-0 truncate font-display text-brand-900">{title}</p>
+        <p className="min-w-0 break-words font-display text-brand-900">{title}</p>
         <div className="flex items-center gap-3">
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface shadow-[inset_0_1px_3px_rgb(20_45_100/0.18)]">
             <div

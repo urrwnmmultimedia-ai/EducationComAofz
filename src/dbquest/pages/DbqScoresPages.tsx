@@ -1,17 +1,20 @@
+import { useLive } from '@/lib/useLive'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Award, ChartColumn, Lock, MessageSquare, Palette, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Lock, MessageSquare } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
 import { AVATARS, Avatar, type AvatarKey } from '@/components/characters/Characters'
 import { NongDataSays } from '@/components/illustrations/NongData'
-import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
-import { MedalShelf } from '@/components/medals/Medals'
+import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
+import { countMedals } from '@/components/medals/Medals'
+import { ProgressHero } from '@/components/progress/ProgressHero'
+import { countProgress } from '@/components/progress/progress'
+import { EVO_STAGES } from '../evolution'
+import { EvolutionArt } from '../EvolutionArt'
 import { PhotoSection } from '@/components/avatar/PhotoSection'
 import { setMyAvatar } from '@/features/games/gamesApi'
-import { computeGrade, formatGrade } from '@/lib/grade'
 import { useAsync } from '@/lib/useAsync'
-import { CATEGORIES, CATEGORY_LABEL, type Scores } from '../admin/dbqAdminApi'
-import { fetchGameTitles, gameTitle } from '../gameTitles'
+import { CATEGORIES, evoScore, type Scores } from '../admin/dbqAdminApi'
 import { fetchMap } from '../lesson/dbqLessonApi'
 import { fetchMyScores, type MyScores } from './dbqStudentApi'
 
@@ -31,141 +34,66 @@ function Preview() {
 // งานของฉัน: ใบงานทุกคาบ สถานะ คะแนน และคอมเมนต์ครู
 export function DbqAssignmentsPage() {
   const res = useAsync(fetchMyScores, [])
+  const { identity } = useAuth()
+  useLive(res.reload, identity.role === 'student' ? (identity.student?.id ?? null) : null)
   if (res.status === 'loading') return <LoadingBlock />
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
   if (res.data.preview) return <Preview />
   const list = res.data.assignments
-  const missing = list.filter((a) => a.open && a.status === 'missing').length
+  // งานค้าง = เปิดแล้วยังไม่ส่ง หรือครูส่งคืนให้แก้ (ขึ้นก่อน) · ส่งแล้ว = รอตรวจหรือตรวจแล้ว
+  const pending = [...list.filter((a) => a.status === 'returned'), ...list.filter((a) => a.status === 'missing' && a.open)]
+  const sent = list.filter((a) => a.status === 'submitted' || a.status === 'graded')
+
+  const item = (a: (typeof list)[number]) => (
+    <li key={a.item_id} className={`${card} space-y-2`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-base text-slate-500 dark:text-dq-300">คาบ {a.session_no}</p>
+          <p className="font-display text-dq-900 dark:text-white">{a.title}</p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-base ${STATUS[a.status].cls}`}>
+          {a.status === 'graded' ? `ตรวจแล้ว ${a.score} / ${a.max_score}` : STATUS[a.status].label}
+        </span>
+      </div>
+      {a.feedback && <p className="rounded-2xl bg-dq-50 px-4 py-2 dark:bg-dq-950"><MessageSquare className="mr-1.5 inline size-5 align-[-0.2em]" aria-hidden />ครู: {a.feedback}</p>}
+      {a.open ? (
+        a.status !== 'graded' && (
+          <Link to={`/db/lesson/${a.session_no}`} className="inline-block text-dq-700 underline-offset-2 hover:underline dark:text-dq-300">
+            {a.status === 'missing' ? 'ไปทำใบงาน →' : 'แก้ไขแล้วส่งใหม่ →'}
+          </Link>
+        )
+      ) : (
+        <p className="flex items-center gap-1.5 text-base text-slate-500"><Lock className="inline size-4 shrink-0 align-[-0.2em]" aria-hidden /> คาบนี้ยังไม่เปิด</p>
+      )}
+    </li>
+  )
+
+  const group = (title: string, items: typeof list, empty: string) => (
+    <section className="space-y-3" aria-label={title}>
+      <h2 className="text-xl text-dq-900 dark:text-white">
+        {title} ({items.length})
+      </h2>
+      {items.length === 0 ? <p className={card}>{empty}</p> : <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2 min-[100rem]:grid-cols-3">{items.map(item)}</ul>}
+    </section>
+  )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <h1 className="text-2xl text-dq-900 dark:text-white">งานของฉัน</h1>
-      {list.some((a) => a.status === 'returned') && (
-        <NongDataSays mood="think">ครูส่งใบงานคืนให้แก้ {list.filter((a) => a.status === 'returned').length} ชิ้น อ่านคอมเมนต์ของครู แล้วเข้าไปแก้ในขั้น "ใบงาน" ของคาบนั้น แล้วกดส่งอีกครั้ง</NongDataSays>
-      )}
-      {missing > 0 && <NongDataSays mood="think">มีใบงานที่ยังไม่ส่ง {missing} ชิ้น ไปทำในขั้น "ใบงาน" ของคาบนั้นได้เลย</NongDataSays>}
-      {list.length === 0 && <p className={card}>ยังไม่มีใบงาน</p>}
-      <ul className="space-y-3">
-        {list.map((a) => (
-          <li key={a.item_id} className={`${card} space-y-2 ${a.open ? '' : 'opacity-60'}`}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="text-base text-slate-500 dark:text-dq-300">คาบ {a.session_no}</p>
-                <p className="font-display text-dq-900 dark:text-white">{a.title}</p>
-              </div>
-              <span className={`rounded-full px-3 py-1 text-base ${STATUS[a.status].cls}`}>
-                {a.status === 'graded' ? `${a.score} / ${a.max_score}` : STATUS[a.status].label}
-              </span>
-            </div>
-            {a.feedback && <p className="rounded-2xl bg-dq-50 px-4 py-2 dark:bg-dq-950"><MessageSquare className="mr-1.5 inline size-5 align-[-0.2em]" aria-hidden />ครู: {a.feedback}</p>}
-            {a.open ? (
-              a.status !== 'graded' && (
-                <Link to={`/db/lesson/${a.session_no}`} className="inline-block text-dq-700 underline-offset-2 hover:underline dark:text-dq-300">
-                  {a.status === 'missing' ? 'ไปทำใบงาน →' : 'แก้ไขแล้วส่งใหม่ →'}
-                </Link>
-              )
-            ) : (
-              <p className="flex items-center gap-1.5 text-base text-slate-500"><Lock className="inline size-4 shrink-0 align-[-0.2em]" aria-hidden /> คาบนี้ยังไม่เปิด</p>
-            )}
-          </li>
-        ))}
-      </ul>
+      {group('⏳ งานค้าง', pending, 'ไม่มีงานค้าง เยี่ยมมาก')}
+      {group('✅ งานที่ส่งแล้ว', sent, 'ยังไม่มีงานที่ส่ง')}
     </div>
   )
 }
 
 type MyScoresData = Extract<MyScores, { preview: false }>
 
-// คะแนนแบบหน้า "ฉัน" ของ ม.3: คะแนนรวม + เกรดคาดการณ์ แล้วแยกตามประเภท
-function ScoreSummary({ data }: { data: MyScoresData }) {
-  const s = data.scores
-  return (
-    <>
-      <section className="grid gap-4 sm:grid-cols-2">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white to-brand-50 p-5 shadow-raise ring-1 ring-brand-100 dark:from-dq-900 dark:to-dq-950 dark:shadow-none dark:ring-dq-800">
-          <span className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-action to-gold-400" aria-hidden />
-          <p className="text-base text-slate-500 dark:text-dq-300">คะแนนรวมตอนนี้ (จาก 100)</p>
-          <p className="font-display text-5xl text-brand-700 dark:text-dq-100">{s.total}</p>
-          <ProgressBar value={s.total} className="mt-2" />
-          <p className="mt-2 text-slate-600 dark:text-dq-300">เกรดถ้าจบเทอมตอนนี้: {formatGrade(computeGrade(s.total))}</p>
-          {s.bonus > 0 && <p className="mt-1 text-sm font-semibold text-amber-800 dark:text-amber-200">รวมคะแนนพิเศษรูปประจำตัว +{s.bonus} แล้ว</p>}
-        </div>
-        <div className="rounded-3xl bg-gradient-to-br from-mint-400/20 to-sky2-400/20 p-5 shadow-raise ring-1 ring-mint-400/50 dark:shadow-none">
-          <p className="text-base text-slate-600 dark:text-dq-300">เกรดคาดการณ์ (ถ้าทำได้แบบนี้ต่อไป)</p>
-          <p className="font-display text-4xl text-emerald-800 dark:text-emerald-300">
-            {s.current_pct == null ? '–' : formatGrade(computeGrade(s.current_pct))}
-          </p>
-          <p className="text-slate-600 dark:text-dq-300">
-            {s.current_pct == null
-              ? 'ยังไม่มีงานที่ครูตรวจ'
-              : `ตอนนี้มีคะแนนแล้ว ${s.available} จาก 100 ทำได้ ${s.current_pct}% ของส่วนนี้`}
-          </p>
-        </div>
-      </section>
-
-      <section className={card}>
-        <h2 className="mb-3 text-xl text-dq-900 dark:text-white">แยกตามประเภท</h2>
-        <ul className="flex flex-col gap-3">
-          {CATEGORIES.filter((c) => (s.categories[c]?.weight ?? 0) > 0).map((c) => {
-            const x = s.categories[c]
-            return (
-              <li key={c}>
-                <div className="flex justify-between gap-2 text-base">
-                  <span>{CATEGORY_LABEL[c]}</span>
-                  <span className="font-display">{x?.points == null ? 'ยังไม่มีคะแนน' : `${x.points} / ${x.weight}`}</span>
-                </div>
-                <ProgressBar value={x?.pct ?? 0} className="mt-1" />
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      {data.assignments.length > 0 && (
-        <section className={card}>
-          <h2 className="mb-2 text-xl text-dq-900 dark:text-white">ใบงาน</h2>
-          <ul className="divide-y divide-dq-100 dark:divide-dq-800">
-            {data.assignments.map((a) => (
-              <li key={a.item_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <span className="min-w-0">
-                  {a.open ? (
-                    <Link to={`/db/lesson/${a.session_no}`} className="hover:text-dq-700 hover:underline dark:hover:text-dq-200">
-                      {a.title}
-                    </Link>
-                  ) : (
-                    a.title
-                  )}
-                  {a.session_no && <span className="ml-2 text-sm text-slate-400">คาบ {a.session_no}</span>}
-                </span>
-                <span className="flex items-center gap-2 text-base">
-                  {a.status === 'submitted' && <span className="rounded-full bg-sky-100 px-2 text-sky-800 dark:bg-sky-950 dark:text-sky-200">รอตรวจ</span>}
-                  {a.status === 'returned' && <span className="rounded-full bg-orange-100 px-2 text-orange-900 dark:bg-orange-950 dark:text-orange-100">ส่งคืนให้แก้</span>}
-                  <span className="font-display">
-                    {a.score ?? '–'} / {a.max_score}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  )
-}
-
-type MeTab = 'scores' | 'badges' | 'avatar'
-const TABS: { key: MeTab; label: string; icon: LucideIcon }[] = [
-  { key: 'scores', label: 'คะแนน', icon: ChartColumn },
-  { key: 'badges', label: 'เหรียญ', icon: Award },
-  { key: 'avatar', label: 'อวาตาร์', icon: Palette },
-]
-
 // ครูดูตัวอย่าง: หน้าตาเหมือนนักเรียนที่ยังไม่มีคะแนน (เซิร์ฟเวอร์ไม่ส่งคะแนนของใครให้ครูในหน้านี้)
 const EMPTY_SCORES: MyScoresData = {
   preview: false,
   scores: {
     categories: Object.fromEntries(
-      CATEGORIES.map((c) => [c, { weight: 0, earned: null, max: null, pct: null, points: null }]),
+      CATEGORIES.map((c) => [c, { weight: c === 'midterm' || c === 'final' ? 15 : 0, earned: null, max: null, pct: null, points: null }]),
     ) as Scores['categories'],
     total: 0,
     bonus: 0,
@@ -177,22 +105,27 @@ const EMPTY_SCORES: MyScoresData = {
   games: [],
 }
 
-// ฉัน: แบบเดียวกับหน้า "ฉัน" ของ ม.3 — แท็บ คะแนน / เหรียญ / อวาตาร์ (ครูเห็นหน้าเดียวกับนักเรียน แต่ไม่บันทึกอะไร)
+// ฉัน: แบบเดียวกับหน้า "ฉัน" ของ ม.3 — ฉากวิวัฒนาการ + ความก้าวหน้า · ?tab=avatar = หน้าเปลี่ยนรูป
 export function DbqMePage() {
   const { identity, refresh } = useAuth()
   const isPreview = identity.role === 'admin'
-  const [params, setParams] = useSearchParams()
-  const tab: MeTab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as MeTab) : 'scores'
-  const res = useAsync(() => Promise.all([fetchMyScores(), fetchGameTitles(), fetchMap()]), [])
+  const [params] = useSearchParams()
+  const editingAvatar = params.get('tab') === 'avatar'
+  const res = useAsync(() => Promise.all([fetchMyScores(), fetchMap()]), [])
+  useLive(res.reload, isPreview ? null : (identity.student?.id ?? null))
   const [saving, setSaving] = useState<string | null>(null)
   const [avatarError, setAvatarError] = useState<string | null>(null)
 
   if (res.status === 'loading') return <LoadingBlock />
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
-  const [rawScores, titles, map] = res.data
+  const [rawScores, map] = res.data
   const scores = rawScores.preview ? EMPTY_SCORES : rawScores
-  const sessionTitle = (no: number) => map.find((m) => m.session_no === no)?.title
   const avatar = identity.student?.avatar ?? 'doctor'
+  const exam = (category: 'midterm' | 'final') => {
+    const c = scores.scores.categories[category]
+    return { points: c?.points ?? null, weight: c?.weight ?? 0 }
+  }
+  const pending = scores.assignments.filter((a) => a.open && (a.status === 'missing' || a.status === 'returned'))
 
   const choose = async (key: AvatarKey) => {
     if (isPreview || saving || key === avatar) return
@@ -210,66 +143,30 @@ export function DbqMePage() {
 
   return (
     <div className="space-y-5">
-      <div
-        role="tablist"
-        aria-label="ข้อมูลของฉัน"
-        className="flex gap-1 rounded-full bg-surface/80 p-1 shadow-[inset_0_2px_5px_rgb(20_45_100/0.1)] ring-1 ring-line dark:bg-dq-950 dark:ring-dq-800"
-      >
-        {TABS.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setParams(key === 'scores' ? {} : { tab: key }, { replace: true })}
-            className={`tq-press flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-base font-semibold ${
-              tab === key
-                ? 'bg-white text-action-strong shadow-[inset_0_1px_0_#fff,0_6px_14px_-6px_rgb(20_45_100/0.45)] ring-1 ring-line dark:bg-dq-800 dark:text-white dark:shadow-none dark:ring-dq-700'
-                : 'text-ink-2 hover:bg-white/60 dark:text-dq-300 dark:hover:bg-dq-900'
-            }`}
-          >
-            <Icon className="size-4" aria-hidden />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {isPreview && (
-        <p className="rounded-2xl bg-xp-300/40 px-4 py-2 text-base">โหมดครู: หน้านี้เหมือนที่นักเรียนเห็น ตัวเลขเป็นศูนย์เพราะครูไม่มีคะแนน</p>
+      <h1 className="sr-only">{editingAvatar ? 'รูปประจำตัว' : 'ความก้าวหน้าของฉัน'}</h1>
+      {editingAvatar ? (
+        <Link to="/db/me" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-action-strong dark:text-brand-300">
+          <ArrowLeft className="size-4" aria-hidden /> กลับหน้าความก้าวหน้า
+        </Link>
+      ) : (
+      <ProgressHero
+        score={evoScore(scores.scores)}
+        stages={EVO_STAGES}
+        art={EvolutionArt}
+        world="field"
+        pending={pending.map((a) => ({ title: a.title, to: '/db/assignments' }))}
+        progress={countProgress(map.filter((m) => m.kind === 'lesson').map((m) => ({ unit: m.unit_no, done: (m.pct ?? 0) >= 100 })))}
+        midterm={exam('midterm')}
+        final={exam('final')}
+        medals={countMedals(scores.medals)}
+        revealAll={isPreview}
+        lessonNote="ไม่นับคาบสอบและโครงงาน"
+      />
       )}
 
-      {tab === 'scores' && (
-        <>
-          <ScoreSummary data={scores} />
+      {editingAvatar && <PhotoSection studentId={identity.student?.id ?? ''} isPreview={isPreview} onChanged={refresh} />}
 
-          {scores.games.length > 0 && (
-            <section className={card}>
-              <h2 className="mb-3 text-xl text-dq-900 dark:text-white">เกม</h2>
-              <ul className="space-y-2">
-                {scores.games.map((g) => (
-                  <li key={g.game_key} className="flex flex-wrap items-center justify-between gap-2">
-                    <Link to={`/db/games/${g.game_key}`} className="text-dq-700 underline-offset-2 hover:underline dark:text-dq-300">
-                      คาบ {g.session_no} · {gameTitle(titles, g.game_key)}
-                    </Link>
-                    <span>{g.plays === 0 ? 'ยังไม่เคยเล่น' : `ดีสุด ${g.best_score} · ${g.best_stars ?? 0} ดาว`}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
-
-      {tab === 'badges' && (
-        <section className={card}>
-          <h2 className="mb-3 text-xl text-dq-900 dark:text-white">เหรียญรายคาบ</h2>
-          <MedalShelf medals={scores.medals} sessionTitle={sessionTitle} />
-        </section>
-      )}
-
-      {tab === 'avatar' && <PhotoSection studentId={identity.student?.id ?? ''} isPreview={isPreview} onChanged={refresh} />}
-
-      {tab === 'avatar' && (
+      {editingAvatar && (
         <section className={card}>
           <h2 className="mb-3 text-xl text-dq-900 dark:text-white">หรือเลือกตัวการ์ตูน</h2>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">

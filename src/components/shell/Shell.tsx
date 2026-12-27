@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import type { LucideIcon } from 'lucide-react'
-import { Lock, Sparkles } from 'lucide-react'
+import { ArrowLeft, Lock, Sparkles } from 'lucide-react'
 import { BRAND, COURSES, type CourseKey } from '@/app/brand'
 
 // โครงหน้าที่ใช้ร่วมกันทั้ง ม.3 และ DB Quest: แถบแบรนด์ด้านบน + แถบเมนูนิ้วโป้งด้านล่าง
@@ -87,7 +87,7 @@ export function XpPill({ xp }: { xp: number }) {
 export function TopBar({ left, children }: { left: ReactNode; children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 bg-white/85 shadow-[0_10px_30px_-18px_rgb(20_45_100/0.45)] backdrop-blur-md dark:bg-dq-950/85 dark:shadow-[0_10px_30px_-18px_rgb(0_0_0/0.8)]">
-      <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5">
+      <div className="mx-auto flex max-w-[110rem] items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 lg:px-8 sm:py-2.5">
         <div className="min-w-0 flex-1">{left}</div>
         {children}
       </div>
@@ -142,6 +142,7 @@ export function TopNav({ items }: { items: NavItem[] }) {
 export function BottomNav({ items }: { items: NavItem[] }) {
   return (
     <nav
+      data-bottom-nav
       className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] mx-auto max-w-[560px] z-20 overflow-hidden rounded-[1.625rem] bg-white/95 p-1.5 shadow-[0_2px_4px_rgb(20_45_100/0.08),0_20px_40px_-14px_rgb(20_45_100/0.45)] ring-1 ring-line backdrop-blur lg:hidden dark:bg-dq-900/95 dark:ring-dq-800"
       aria-label="เมนูหลัก"
     >
@@ -182,8 +183,16 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   )
 }
 
-export function PreviewBanner({ children }: { children: ReactNode }) {
-  return <div className="bg-gradient-to-b from-gold-300 to-gold-400 px-4 py-2 text-center text-sm text-ink">{children}</div>
+// ครูเปิดดูหน้านักเรียน: ปุ่มเล็กบนแถบบนไว้กลับหน้าครู
+export function BackToAdmin({ to }: { to: string }) {
+  return (
+    <Link
+      to={to}
+      className="tq-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-action-strong ring-1 ring-line hover:bg-white/70 dark:text-dq-100 dark:ring-dq-800"
+    >
+      <ArrowLeft className="size-4" aria-hidden /> หน้าครู
+    </Link>
+  )
 }
 
 // ฉากหลังรูปโรงเรียน: hero = ล็อกอิน · band = หน้าหลักนักเรียน · soft = หน้าเรียน · faint = หน้าครู

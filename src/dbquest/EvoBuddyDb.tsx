@@ -45,10 +45,3 @@ export function EvoBuddyDb({ sessionNo, step, refreshKey }: { sessionNo: number;
     </div>
   )
 }
-
-// เส้นทางแข่งของห้อง (หน้าอันดับ)
-export function EvoRaceDb() {
-  const evo = useDbEvo(0)
-  if (!evo?.race || evo.race.total < 2) return null
-  return <EvoRaceTrack art={EvolutionArt} stages={EVO_STAGES} score={evo.score} race={evo.race} title="แข่งวิวัฒนาการ: ทุยสู่คน" />
-}

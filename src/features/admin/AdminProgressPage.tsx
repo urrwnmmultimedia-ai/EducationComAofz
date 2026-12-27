@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Lock, RotateCcw } from 'lucide-react'
@@ -22,6 +23,7 @@ export function AdminProgressPage() {
   const [params, setParams] = useSearchParams()
   const room = params.get('room')
   const res = useAsync(() => fetchProgressList(room), [room])
+  useLive(res.reload, 'all')
 
   return (
     <div className="flex flex-col gap-5">
@@ -211,7 +213,7 @@ function SessionRow({ s, studentId, studentName, onReset }: { s: SessionProgress
     <li className={`rounded-xl px-3 py-2 text-sm ${confirming ? 'bg-amber-50 ring-1 ring-amber-200 sm:col-span-2' : 'bg-brand-50'}`}>
       <div className="flex items-center gap-2">
         <span className="w-14 shrink-0 font-display text-brand-700">คาบ {s.session_no}</span>
-        <span className="min-w-0 flex-1 truncate">{s.title}</span>
+        <span className="min-w-0 flex-1 break-words">{s.title}</span>
         <span className={`shrink-0 font-display ${pct === 100 ? 'text-emerald-700' : s.open ? 'text-brand-700' : 'text-slate-400'}`}>
           {!s.open && s.done === 0 ? <Lock className="size-4" aria-label="ยังล็อก" /> : `${pct}%`}
         </span>

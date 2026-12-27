@@ -49,10 +49,8 @@ const leaderboardSchema = z.object({
       avatar: z.string(),
       classroom_name: z.string().nullable().optional(),
       number: z.number().nullable().optional(), // 036
-      gold: num.default(0),
-      silver: num.default(0),
-      bronze: num.default(0),
       is_me: z.boolean().catch(false),
+      score: num.optional(), // 040: คะแนนเก็บ 0–100
     }),
   ),
   // ห้อง ม.5 ให้ครูเลือก (นักเรียนได้รายการว่าง · ฐานข้อมูลก่อน 033 ไม่มี)

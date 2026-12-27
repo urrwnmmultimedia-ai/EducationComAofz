@@ -194,7 +194,7 @@ function SessionRow({
     <li className={`rounded-xl px-3 py-2 text-sm ${confirming ? 'bg-amber-50 ring-1 ring-amber-200 sm:col-span-2' : 'bg-dq-50'}`}>
       <div className="flex items-center gap-2">
         <span className="w-14 shrink-0 font-display text-dq-700">คาบ {s.session_no}</span>
-        <span className="min-w-0 flex-1 truncate">{s.title}</span>
+        <span className="min-w-0 flex-1 break-words">{s.title}</span>
         <span className={`shrink-0 font-display ${s.pct === 100 ? 'text-emerald-700' : s.open ? 'text-dq-700' : 'text-slate-400'}`}>
           {!s.open ? <Lock className="size-4" aria-label="ยังล็อก" /> : s.pct == null ? '—' : `${s.pct}%`}
         </span>

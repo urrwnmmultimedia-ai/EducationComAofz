@@ -18,8 +18,8 @@ export function AdminSettingsPage() {
   const { settings, error, saveGeneral, saveScoring, changeAdminCode } = useAppSettings()
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-2xl text-brand-900">ตั้งค่า</h1>
+    <div className="tq-columns flex flex-col gap-6">
+      <h1 className="tq-span text-2xl text-brand-900">ตั้งค่า</h1>
       {error && <p className="rounded-xl bg-rose-50 p-3 text-rose-700">{error}</p>}
       {!error && !settings && <p className="text-slate-500">กำลังโหลด…</p>}
       {settings && <GeneralForm initial={settings} onSave={saveGeneral} />}

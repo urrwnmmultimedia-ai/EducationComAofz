@@ -1032,6 +1032,22 @@
   }
 }
 
+/* จอกว้าง: การ์ดที่เรียงลงมาแบ่งเป็นสองคอลัมน์ (tq-span = กินเต็มแถว) */
+@media (min-width: 80rem) {
+  .tq-columns {
+    display: block;
+    columns: 2;
+    column-gap: 1.5rem;
+  }
+  .tq-columns > * {
+    break-inside: avoid;
+    margin-bottom: 1.5rem;
+  }
+  .tq-columns > .tq-span {
+    column-span: all;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1039,4 +1055,102 @@
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;
   }
+}
+
+/* หน้าครู: ไม่โชว์แถบเลื่อนของหน้าและของเมนู (ยังเลื่อนได้ตามปกติ) */
+html.tq-no-scrollbar,
+.tq-hide-scrollbar {
+  scrollbar-width: none;
+}
+html.tq-no-scrollbar::-webkit-scrollbar,
+.tq-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* หน้าอันดับ: ฉากหลังเคลื่อนไหว (ลมพัด ใบร่วง เมฆลอย นกบิน) */
+.tq-arena-sway,
+.tq-arena-sway-top,
+.tq-arena-vine,
+.tq-arena-wind {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.tq-arena-sway-top,
+.tq-arena-vine {
+  transform-origin: 50% 0;
+}
+.tq-arena-sway {
+  animation: tq-arena-sway 5s ease-in-out infinite alternate;
+}
+.tq-arena-sway-top {
+  animation: tq-arena-sway 7s ease-in-out infinite alternate;
+}
+.tq-arena-vine {
+  animation: tq-arena-sway 4s ease-in-out infinite alternate;
+}
+.tq-arena-wind {
+  animation: tq-arena-wind 2.6s ease-in-out infinite alternate;
+}
+.tq-arena-mist {
+  animation: tq-arena-mist 18s ease-in-out infinite alternate;
+}
+.tq-arena-cloud {
+  animation: tq-arena-cloud 70s linear infinite;
+}
+.tq-arena-fly {
+  animation: tq-arena-fly 24s linear infinite;
+}
+.tq-arena-flap {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tq-arena-flap 0.6s ease-in-out infinite alternate;
+}
+.tq-arena-leaf {
+  animation: tq-arena-leaf linear infinite;
+}
+.tq-arena-ray {
+  opacity: 0.1;
+  animation: tq-arena-ray 6s ease-in-out infinite alternate;
+}
+.tq-arena-shimmer {
+  opacity: 0.55;
+  animation: tq-arena-ray-strong 2.4s ease-in-out infinite alternate;
+}
+@keyframes tq-arena-sway {
+  from { transform: rotate(-1.6deg); }
+  to { transform: rotate(1.6deg); }
+}
+@keyframes tq-arena-wind {
+  from { transform: skewX(-5deg); }
+  to { transform: skewX(6deg); }
+}
+@keyframes tq-arena-mist {
+  from { transform: translateX(-90px); }
+  to { transform: translateX(90px); }
+}
+@keyframes tq-arena-cloud {
+  from { transform: translateX(420px); }
+  to { transform: translateX(-800px); }
+}
+@keyframes tq-arena-fly {
+  from { transform: translate(860px, 0); }
+  to { transform: translate(-140px, -40px); }
+}
+@keyframes tq-arena-flap {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(-0.4); }
+}
+@keyframes tq-arena-leaf {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  50% { transform: translate(38px, 300px); }
+  100% { transform: translate(-12px, 600px); opacity: 0.6; }
+}
+@keyframes tq-arena-ray {
+  from { opacity: 0.05; }
+  to { opacity: 0.18; }
+}
+@keyframes tq-arena-ray-strong {
+  from { opacity: 0.25; }
+  to { opacity: 0.7; }
 }

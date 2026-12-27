@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
@@ -22,6 +23,7 @@ import { buildGradebookSheet, gradeOf, manualMax, parseScoreInput } from './grad
 export function DbqAdminGradebook() {
   const [room, setRoom] = useState<string | null>(null)
   const res = useAsync(() => fetchGradebook(room), [room])
+  useLive(res.reload, 'all')
   const [exporting, setExporting] = useState(false)
   const [view, setView] = useState<'summary' | 'detail'>('summary')
   const rooms = useRooms()

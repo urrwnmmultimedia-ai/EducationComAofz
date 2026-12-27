@@ -7310,6 +7310,309 @@ grant execute on function public.exam_leave(text, boolean, int) to authenticated
 grant execute on function public.exam_leaves_list(text, text) to authenticated;
 grant execute on function public.exam_leaves_clear(uuid, text) to authenticated;
 
+-- >>>>>>>>>> migrations/20261028000040_leaderboard_evo.sql
+-- =============================================================
+-- 040 หน้าอันดับ: จัดตามคะแนนเก็บ 0–100 ส่งเฉพาะ 10 อันดับแรก + แถวของตัวเอง
+--   ม.5: คะแนนคิดในฐานข้อมูล (dbq_student_scores)
+--   ม.3: ใช้ students.evo_score ที่หน้าเว็บของนักเรียนรายงาน (report_evo) — ยังไม่มีสูตรคิดคะแนนในฐานข้อมูล
+-- รันซ้ำได้
+-- =============================================================
+
+drop function if exists public.leaderboard(text, uuid);
+
+create or replace function public.leaderboard(p_scope text default 'class', p_classroom_id uuid default null)
+returns table (rank int, nickname text, avatar text, classroom_name text, number int, is_me boolean, score numeric)
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_mode  text;
+  v_admin boolean := public.is_admin();
+  v_room  uuid;
+  v_me    uuid := public.current_student_id();
+begin
+  if public.current_app_role() is null then
+    return;
+  end if;
+  select leaderboard_mode into v_mode from public.app_settings where id = 1;
+  if v_mode = 'hidden' and not v_admin then
+    return;
+  end if;
+  v_room := case when p_scope = 'class' then coalesce(case when v_admin then p_classroom_id end, public.current_classroom_id()) end;
+
+  return query
+  with totals as (
+    select s.id, coalesce(nullif(s.nickname, ''), s.first_name) as nick, s.avatar, c.name as room, s.number,
+           coalesce(s.evo_score, 0)::numeric as score
+    from public.students s
+    left join public.classrooms c on c.id = s.classroom_id
+    where s.is_active and coalesce(c.course, 'design_m3') = 'design_m3' and (v_room is null or s.classroom_id = v_room)
+  ), ranked as (
+    select (rank() over (order by t.score desc))::int as r, t.* from totals t
+  )
+  select r.r, r.nick, r.avatar, r.room, r.number, coalesce(r.id = v_me, false), r.score
+  from ranked r
+  where (r.r <= 10 and r.score > 0) or r.id = v_me
+  order by r.r, r.nick;
+end;
+$$;
+
+create or replace function public.dbq_leaderboard(p_classroom_id uuid default null)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_sid   uuid := public.dbq_student_id();
+  v_admin boolean := public.is_admin();
+  v_on    boolean;
+  v_room  uuid;
+begin
+  perform public.dbq_require_member();
+  v_on := coalesce((select (value #>> '{}')::boolean from public.dbq_settings where key = 'leaderboard_enabled'), true);
+  if not v_on and not v_admin then
+    return jsonb_build_object('enabled', false, 'rows', '[]'::jsonb);
+  end if;
+  v_room := case when v_sid is not null then (select classroom_id from public.students where id = v_sid) else p_classroom_id end;
+  -- นักเรียนที่ไม่มีห้อง: ไม่มีใครให้เทียบ (ห้ามกลายเป็นเห็นทุกห้อง)
+  if v_sid is not null and v_room is null then
+    return jsonb_build_object('enabled', v_on, 'rows', '[]'::jsonb, 'rooms', '[]'::jsonb);
+  end if;
+
+  return jsonb_build_object(
+    'enabled', v_on,
+    'rows', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'rank', r.rank, 'nickname', r.nickname, 'avatar', r.avatar, 'classroom_name', r.room, 'number', r.number,
+        'is_me', coalesce(r.id = v_sid, false), 'score', r.score
+      ) order by r.rank, r.room, r.nickname)
+      from (
+        select t.*, rank() over (order by t.score desc) as rank
+        from (
+          select st.id, coalesce(nullif(st.nickname, ''), st.first_name) as nickname, st.avatar, c.name as room, st.number,
+                 coalesce((public.dbq_student_scores(st.id) ->> 'total')::numeric, 0) as score
+          from public.students st
+          join public.classrooms c on c.id = st.classroom_id and c.course = 'dbquest_m5'
+          where st.is_active and (v_room is null or st.classroom_id = v_room)
+        ) t
+      ) r
+      where (r.rank <= 10 and r.score > 0) or r.id = v_sid
+    ), '[]'::jsonb),
+    -- ห้องให้ครูเลือก (นักเรียนไม่ได้รายการนี้)
+    'rooms', case when v_admin then coalesce((
+      select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name) order by c.name)
+      from public.classrooms c where c.course = 'dbquest_m5'
+    ), '[]'::jsonb) else '[]'::jsonb end
+  );
+end;
+$$;
+
+revoke execute on function public.leaderboard(text, uuid) from public, anon;
+grant execute on function public.leaderboard(text, uuid) to authenticated;
+revoke execute on function public.dbq_leaderboard(uuid) from public, anon;
+grant execute on function public.dbq_leaderboard(uuid) to authenticated;
+
+-- >>>>>>>>>> migrations/20261028000041_m3_leaderboard_score.sql
+-- =============================================================
+-- 041 อันดับ ม.3: คิดคะแนนเก็บในฐานข้อมูล (สูตรเดียวกับ src/lib/scoring.ts)
+--   เดิมใช้ students.evo_score ที่รอให้นักเรียนเปิดเว็บก่อน ห้องที่ยังไม่มีใครเปิดจึงว่างทั้งห้อง
+-- รันซ้ำได้
+-- =============================================================
+
+create or replace function public.m3_scores()
+returns table (student_id uuid, total numeric)
+language sql stable security definer
+set search_path = ''
+as $$
+with cfg as (
+  select score_weights as w, late_penalty_enabled as late_on, late_penalty_pct as late_pct, greatest(affective_full_xp, 1) as full_xp
+  from public.app_settings where id = 1
+), game_slot as (
+  select cs.session_no, g.id as game_id, g.max_score::numeric as max
+  from public.class_sessions cs join public.games g on g.slug = cs.game_slug and g.is_active
+), act_slot as (
+  -- ขั้นกิจกรรมของคาบ (steps ว่าง/เสีย = ค่าเริ่มต้น มีครบ 4 ขั้น เหมือนหน้าเว็บ)
+  select cs.session_no, k.key
+  from public.class_sessions cs
+  cross join (values ('warmup'), ('content'), ('exit'), ('summary')) k(key)
+  where case when jsonb_typeof(cs.steps) = 'array' and jsonb_array_length(cs.steps) > 0
+             then cs.steps @> jsonb_build_array(jsonb_build_object('key', k.key))
+             else true end
+), m3 as (
+  select s.id, s.photo_bonus_at
+  from public.students s
+  left join public.classrooms c on c.id = s.classroom_id
+  where s.is_active and coalesce(c.course, 'design_m3') = 'design_m3'
+), item as (
+  -- งาน/สอบ: คะแนนนับเมื่อครูตรวจแล้ว · ส่งช้าหักตามตั้งค่า
+  select m3.id as sid, a.category, coalesce('s' || a.session_no, 'i' || a.id) as slot, a.max_score::numeric as max,
+         case when sub.status = 'graded' and sub.score is not null then
+           case when cfg.late_on and sub.submitted_at > a.due_at
+                then round(least(greatest(sub.score, 0), a.max_score) * (1 - cfg.late_pct / 100.0), 2)
+                else least(greatest(sub.score, 0), a.max_score) end
+         else 0 end::numeric as raw
+  from m3
+  cross join cfg
+  join public.assignments a on a.max_score > 0
+  left join public.submissions sub on sub.student_id = m3.id and sub.assignment_id = a.id
+  union all
+  select m3.id, 'game', 's' || g.session_no, g.max,
+         least(greatest(coalesce((select max(p.score) from public.game_plays p where p.student_id = m3.id and p.game_id = g.game_id), 0), 0), g.max)
+  from m3 cross join game_slot g
+  where g.max > 0
+  union all
+  select m3.id, 'activity', 's' || a.session_no, 1,
+         case when a.key = any (p.completed_steps) then 1 else 0 end
+  from m3
+  cross join act_slot a
+  left join public.session_progress p on p.student_id = m3.id and p.session_no = a.session_no
+), slot as (
+  select sid, category, slot, sum(raw) / sum(max) as ratio from item group by sid, category, slot
+), cat as (
+  select sid, category, avg(ratio) as ratio from slot group by sid, category
+)
+select m3.id as student_id,
+       round(least(100,
+         coalesce((select sum(round(cat.ratio * coalesce((cfg.w ->> cat.category)::numeric, 0), 2)) from cat where cat.sid = m3.id), 0)
+         + round(least(1, greatest(coalesce((select sum(x.xp) from public.xp_events x where x.student_id = m3.id), 0), 0)::numeric / cfg.full_xp)
+                 * coalesce((cfg.w ->> 'affective')::numeric, 0), 2)
+         + case when m3.photo_bonus_at is not null then 3 else 0 end
+       ), 2) as total
+from m3 cross join cfg
+$$;
+revoke execute on function public.m3_scores() from public, anon, authenticated;
+
+create or replace function public.leaderboard(p_scope text default 'class', p_classroom_id uuid default null)
+returns table (rank int, nickname text, avatar text, classroom_name text, number int, is_me boolean, score numeric)
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_mode  text;
+  v_admin boolean := public.is_admin();
+  v_room  uuid;
+  v_me    uuid := public.current_student_id();
+begin
+  if public.current_app_role() is null then
+    return;
+  end if;
+  select leaderboard_mode into v_mode from public.app_settings where id = 1;
+  if v_mode = 'hidden' and not v_admin then
+    return;
+  end if;
+  v_room := case when p_scope = 'class' then coalesce(case when v_admin then p_classroom_id end, public.current_classroom_id()) end;
+
+  return query
+  with totals as (
+    select s.id, coalesce(nullif(s.nickname, ''), s.first_name) as nick, s.avatar, c.name as room, s.number,
+           coalesce(m.total, 0) as score
+    from public.students s
+    left join public.m3_scores() m on m.student_id = s.id
+    left join public.classrooms c on c.id = s.classroom_id
+    where s.is_active and coalesce(c.course, 'design_m3') = 'design_m3' and (v_room is null or s.classroom_id = v_room)
+  ), ranked as (
+    select (rank() over (order by t.score desc))::int as r, t.* from totals t
+  )
+  select r.r, r.nick, r.avatar, r.room, r.number, coalesce(r.id = v_me, false), r.score
+  from ranked r
+  where (r.r <= 10 and r.score > 0) or r.id = v_me
+  order by r.r, r.nick;
+end;
+$$;
+
+revoke execute on function public.leaderboard(text, uuid) from public, anon;
+grant execute on function public.leaderboard(text, uuid) to authenticated;
+
+-- >>>>>>>>>> migrations/20261028000042_score_realtime.sql
+-- =============================================================
+-- 042 Realtime คะแนน/วิวัฒนาการ ทั้ง ม.3 และ ม.5
+--   score_ticks: บอกแค่ว่า "ของใครเปลี่ยน เมื่อไร" (ไม่มีคะแนนหรือชื่อ) หน้าเว็บได้สัญญาณแล้วโหลดใหม่เอง
+--   key = id นักเรียน · key ศูนย์ล้วน = เปลี่ยนของส่วนกลาง (งาน คาบ การตั้งค่า)
+-- รันซ้ำได้
+-- =============================================================
+
+create table if not exists public.score_ticks (
+  key uuid primary key,
+  updated_at timestamptz not null default clock_timestamp()
+);
+alter table public.score_ticks enable row level security;
+revoke all on public.score_ticks from anon, authenticated;
+grant select on public.score_ticks to authenticated;
+drop policy if exists score_ticks_read on public.score_ticks;
+create policy score_ticks_read on public.score_ticks for select to authenticated using (true);
+
+create or replace function public._tick_score(p_key uuid)
+returns void
+language sql security definer
+set search_path = ''
+as $$
+  insert into public.score_ticks (key) values (p_key)
+  on conflict (key) do update set updated_at = clock_timestamp()
+$$;
+revoke execute on function public._tick_score(uuid) from public, anon, authenticated;
+
+create or replace function public._tick_score_student()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_row jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+  v_key uuid := (v_row ->> tg_argv[0])::uuid;
+begin
+  if v_key is not null then
+    perform public._tick_score(v_key);
+  end if;
+  return null;
+end;
+$$;
+
+create or replace function public._tick_score_everyone()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  perform public._tick_score('00000000-0000-0000-0000-000000000000');
+  return null;
+end;
+$$;
+
+do $$
+declare
+  t text;
+begin
+  -- ทุกตารางที่เก็บข้อมูลรายนักเรียน (งาน เกม ความคืบหน้า XP สอบ เหรียญ ของทั้งสองวิชา)
+  for t in
+    select c.table_name from information_schema.columns c
+    join information_schema.tables x on x.table_schema = c.table_schema and x.table_name = c.table_name and x.table_type = 'BASE TABLE'
+    where c.table_schema = 'public' and c.column_name = 'student_id' and c.data_type = 'uuid'
+  loop
+    execute format('drop trigger if exists score_tick on public.%I', t);
+    execute format('create trigger score_tick after insert or update or delete on public.%I for each row execute function public._tick_score_student(''student_id'')', t);
+  end loop;
+
+  -- ของส่วนกลางที่กระทบคะแนนของทุกคน
+  foreach t in array array['assignments', 'class_sessions', 'classroom_session_unlocks', 'games', 'app_settings', 'dbq_settings',
+                           'dbq_assignments', 'dbq_sessions', 'dbq_session_unlocks', 'dbq_games'] loop
+    if to_regclass('public.' || t) is null then
+      continue;
+    end if;
+    execute format('drop trigger if exists score_tick_all on public.%I', t);
+    execute format('create trigger score_tick_all after insert or update or delete on public.%I for each statement execute function public._tick_score_everyone()', t);
+  end loop;
+
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'score_ticks') then
+    alter publication supabase_realtime add table public.score_ticks;
+  end if;
+end $$;
+
+-- รูป ชื่อ ห้อง ของนักเรียน (ไม่รวมการอัปเดตเวลาเข้าระบบ ฯลฯ)
+drop trigger if exists score_tick on public.students;
+create trigger score_tick after update of avatar, nickname, classroom_id, number, is_active, photo_path, photo_bonus_at on public.students
+  for each row execute function public._tick_score_student('id');
+
 -- >>>>>>>>>> seed.sql
 -- =============================================================
 -- Seed ข้อมูลเริ่มต้น (รันซ้ำได้ ไม่สร้างข้อมูลซ้ำ)

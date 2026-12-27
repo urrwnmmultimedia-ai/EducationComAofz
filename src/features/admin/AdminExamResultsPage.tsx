@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button } from '@/components/Button'
@@ -50,6 +51,7 @@ const pointsOf = (a: ExamAttemptRow): Record<string, number | null> => {
 export function AdminExamResultsPage() {
   const id = useParams().id ?? ''
   const state = useAsync(() => fetchData(id), [id])
+  useLive(state.reload, 'all')
   const [roomId, setRoomId] = useState('all')
   const [openAttempt, setOpenAttempt] = useState<string | null>(null)
   const [rescoring, setRescoring] = useState(false)

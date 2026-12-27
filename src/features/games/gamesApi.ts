@@ -34,16 +34,8 @@ export async function submitGameResult(slug: string, score: number, durationSec:
 export async function fetchLeaderboard(scope: 'class' | 'all', classroomId?: string | null): Promise<LeaderboardRow[]> {
   const { data, error } = await supabase.rpc('leaderboard', { p_scope: scope, p_classroom_id: classroomId ?? null })
   if (error) throw error
-  return data
-}
-
-// เรียก cb เมื่อ XP ในระบบเปลี่ยน (Realtime) — คืนฟังก์ชันยกเลิก
-export function onLeaderboardChange(cb: () => void): () => void {
-  const channel = supabase
-    .channel('leaderboard-ticks')
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'leaderboard_ticks' }, cb)
-    .subscribe()
-  return () => void supabase.removeChannel(channel)
+  // numeric อาจมาเป็นข้อความ แปลงเป็นตัวเลขก่อนใช้
+  return data.map((r) => (r.score == null ? r : { ...r, score: Number(r.score) }))
 }
 
 export async function fetchMyBadges(studentId: string): Promise<{ all: BadgeRow[]; earned: Map<string, string> }> {

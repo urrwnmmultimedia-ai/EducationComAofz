@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useLive } from '@/lib/useLive'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/Button'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import type { AppSettingsRow, AssignmentRow, StudentRow, SubmissionRow } from '@/lib/database.types'
@@ -15,6 +16,7 @@ export function AdminGradebookPage() {
     const [source, settings] = await Promise.all([fetchGradebookSource(), fetchSettings()])
     return { source, settings }
   }, [])
+  useLive(state.reload, 'all')
   if (state.status === 'loading') return <LoadingBlock label="กำลังโหลดสมุดคะแนน…" />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   return <Gradebook source={state.data.source} settings={state.data.settings} />
@@ -36,6 +38,8 @@ const GROUP_TONE: Record<string, string> = {
 function Gradebook({ source, settings }: { source: GradebookSource; settings: AppSettingsRow }) {
   const [roomId, setRoomId] = useState(source.classrooms[0]?.id ?? '')
   const [subs, setSubs] = useState<SubmissionRow[]>(source.submissions)
+  // โหลดใหม่แบบ realtime: อัปเดตคะแนนในตารางตามข้อมูลล่าสุด
+  useEffect(() => setSubs(source.submissions), [source.submissions])
   const [cells, setCells] = useState<Record<string, CellState>>({})
   const [exporting, setExporting] = useState(false)
   const [view, setView] = useState<'summary' | 'detail'>('summary')

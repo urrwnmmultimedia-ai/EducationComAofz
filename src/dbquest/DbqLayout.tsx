@@ -3,7 +3,8 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { BookOpen, BookText, ClipboardList, House, LogOut, Moon, Sun, Trophy, UserRound } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
 import { PhotoReminder } from '@/components/avatar/PhotoReminder'
-import { Backdrop, BottomNav, BrandMark, PreviewBanner, TopBar, TopNav, type NavItem } from '@/components/shell/Shell'
+import { Avatar } from '@/components/characters/Characters'
+import { Backdrop, BottomNav, BrandMark, BackToAdmin, TopBar, TopNav, type NavItem } from '@/components/shell/Shell'
 import { useTheme } from './useTheme'
 
 // ฝึก SQL ยังไม่พร้อม: ไม่แสดงในเมนู (เส้นทาง /db/sql ยังอยู่) — พร้อมเมื่อไรค่อยเพิ่มกลับ
@@ -42,16 +43,9 @@ export function DbqLayout() {
   return (
     <div className={`${theme === 'dark' ? 'dark' : ''} min-h-dvh pb-28 lg:pb-0 text-lg text-ink dark:text-dq-50`}>
       <Backdrop variant={pathname === '/db/home' ? 'band' : 'soft'} />
-      {isAdminPreview && (
-        <PreviewBanner>
-          โหมดดูตัวอย่างของครู{' '}
-          <Link to="/db/admin" className="font-semibold underline">
-            กลับหน้าครู ม.5
-          </Link>
-        </PreviewBanner>
-      )}
       <TopBar left={<BrandMark course="db" to={isAdminPreview ? '/db/admin' : '/db/home'} />}>
         <TopNav items={NAV} />
+        {isAdminPreview && <BackToAdmin to="/db/admin" />}
         <button
           type="button"
           onClick={toggle}
@@ -60,6 +54,11 @@ export function DbqLayout() {
         >
           {theme === 'dark' ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
         </button>
+        {!isAdminPreview && identity.student && (
+          <Link to="/db/me?tab=avatar" className="tq-press grid size-11 shrink-0 place-items-center rounded-full" aria-label="เปลี่ยนรูปประจำตัว">
+            <Avatar name={identity.student.avatar} className="size-9 rounded-full bg-surface ring-2 ring-gold-400" />
+          </Link>
+        )}
         {!isAdminPreview && (
           <button
             type="button"
@@ -73,7 +72,7 @@ export function DbqLayout() {
         )}
       </TopBar>
 
-      <main className="mx-auto max-w-6xl px-3 py-5 sm:px-4 sm:py-6">
+      <main className="mx-auto max-w-[110rem] px-3 lg:px-8 py-5 sm:px-4 sm:py-6">
         <PhotoReminder />
         <Outlet />
       </main>

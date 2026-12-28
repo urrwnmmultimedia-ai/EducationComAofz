@@ -29,6 +29,7 @@ import { BlockView } from './Blocks'
 import { DbqMarkdown } from './DbqMarkdown'
 import { MidtermDb } from '../MidtermDb'
 import { completeStep, DbqError, fetchSessionState, submitWorksheet, type CheckResult, type QuizResult, type SessionState } from './dbqLessonApi'
+import { DbKruGate } from '@/components/kruScene/DbKruGate'
 import { QuizExam } from './QuizExam'
 import { GameView } from '../games/DbqGamePage'
 import { QuestionCard } from './QuestionCard'
@@ -248,6 +249,13 @@ function LessonFlow({
         </p>
       )}
       {allDone && <SessionDone no={no} />}
+      {/* ฉากครูอ๊อฟ: เด้งเมื่อจบคาบ แล้วรอผลตรวจของครูแบบ Realtime */}
+      <DbKruGate
+        sessionNo={no}
+        title={`คาบที่ ${no} · ${findSession(no)?.title ?? ''}`}
+        finished={allDone}
+        activities={steps.filter((s) => s !== 'quiz' && s !== 'worksheet').map((s) => STEP_TITLE[s])}
+      />
     </>
   )
 }

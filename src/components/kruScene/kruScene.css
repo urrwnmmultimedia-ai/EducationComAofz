@@ -1,0 +1,75 @@
+/* ฉากครูอ๊อฟ: ทุกกฎอยู่ใต้ .ks เพื่อไม่ชนกับส่วนอื่นของเว็บ */
+.ks-scene { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 22px 22px 0 0; color: #0f1f3d; }
+.ks-scene .bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ks-scene .say { position: absolute; top: 3%; left: 50%; translate: -50% 0; z-index: 4; width: max-content; max-width: 92%; padding: 6px 14px; border-radius: 16px; background: #fff; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); text-align: center; font-weight: 700; font-size: clamp(12px, 2.2vw, 17px); }
+.ks-scene .kru { position: absolute; left: 13%; top: 11%; width: 32%; height: 57%; z-index: 2; }
+.ks-scene .kru .body { position: absolute; inset: 0; animation: ks-float 3.4s ease-in-out infinite; }
+.ks-scene .kru svg { position: absolute; overflow: visible; }
+.ks-scene .kru .wings { width: 92%; left: 4%; top: 13%; filter: drop-shadow(0 0 14px rgb(255 236 170 / 0.95)); }
+.ks-scene .kru .man { inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.3)); }
+.ks-scene .wing { transform-box: view-box; transform-origin: 430px 230px; animation: ks-flap-l 2.2s ease-in-out infinite; }
+.ks-scene .wing.r { transform-origin: 470px 230px; animation-name: ks-flap-r; }
+.ks-scene [data-ks='arm'] { transform-box: view-box; transform-origin: 192px 182px; transform: rotate(68deg); transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.ks-scene.arrive .kru { animation: ks-fly 1.6s cubic-bezier(0.3, 0.8, 0.3, 1) both; }
+.ks-scene.wait .kru { display: none; }
+.ks-scene .hour { position: absolute; left: 22%; top: 34%; font-size: clamp(40px, 10vw, 90px); animation: ks-flip 2.4s ease-in-out infinite; }
+.ks-scene .fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.ks-scene.shake { animation: ks-shake 0.12s linear infinite; }
+.ks-scene .flash { position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
+.ks-scene .flash.on { animation: ks-flash 1.1s ease-out; }
+.ks-scene .burst-text { position: absolute; z-index: 5; translate: -50% 0; font-weight: 700; font-size: clamp(18px, 4vw, 34px); color: #fff; text-shadow: 0 0 6px #e67700, 0 2px 4px #000; pointer-events: none; animation: ks-rise 1s ease-out forwards; }
+.ks-scene .evo { position: absolute; left: 32%; bottom: 4%; translate: -50% 0; z-index: 4; width: max-content; max-width: 58%; padding: 4px 16px; border-radius: 14px; background: linear-gradient(90deg, #f9dc8a, #f1c443); font-weight: 700; font-size: clamp(11px, 2vw, 17px); animation: ks-pop 0.5s ease-out; }
+
+/* สัตว์ของนักเรียน */
+.ks-scene .pet { position: absolute; right: 6%; bottom: 6%; width: 31%; z-index: 1; text-align: center; }
+.ks-scene .move { position: relative; }
+.ks-scene .floor { position: absolute; left: 18%; right: 14%; bottom: 15%; height: 10%; border-radius: 50%; background: rgb(0 0 0 / 0.22); }
+.ks-scene .box { position: relative; }
+.ks-scene .box::before { content: ''; position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(circle, rgb(255 240 140 / 0.95), transparent 68%); opacity: 0; transition: opacity 0.3s; }
+.ks-scene .pet.charged .box::before { opacity: 1; }
+.ks-scene .art { position: relative; display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 88%; }
+.ks-scene .art > ellipse { display: none; }
+.ks-scene .pet-name { display: inline-block; padding: 2px 12px; border-radius: 99px; background: rgb(10 21 48 / 0.82); color: #fff; font-weight: 700; font-size: clamp(11px, 1.9vw, 15px); }
+.ks-scene.zero .art { filter: grayscale(0.85); }
+.ks-scene .mood { position: absolute; font-size: clamp(20px, 4.5vw, 38px); pointer-events: none; animation: ks-float 1.6s ease-in-out infinite; }
+.ks-scene .tear { position: absolute; left: 36%; top: 44%; font-size: clamp(12px, 2.4vw, 20px); animation: ks-tear 1.5s ease-in infinite; }
+
+/* ฉากหลัง */
+.ks-scene .cloud { animation: ks-drift linear infinite; }
+.ks-scene .sway { transform-box: fill-box; transform-origin: 50% 100%; animation: ks-sway 3.6s ease-in-out infinite alternate; }
+.ks-scene .rays { transform-origin: 0 0; animation: ks-spin 60s linear infinite; }
+.ks-scene .bird { animation: ks-across linear infinite; }
+.ks-scene .flapw { transform-box: fill-box; transform-origin: 50% 100%; animation: ks-beat 0.45s ease-in-out infinite alternate; }
+.ks-scene .bfly { transform-box: fill-box; transform-origin: 50% 50%; animation: ks-bfly 0.4s ease-in-out infinite alternate; }
+.ks-scene .flut { animation: ks-flutter ease-in-out infinite alternate; }
+.ks-scene .leaf { animation: ks-leaf linear infinite; }
+
+@media (max-width: 600px) {
+  .ks-scene { aspect-ratio: 4 / 5; }
+  .ks-scene .kru { left: 4%; top: 18%; width: 49%; height: 45%; }
+  .ks-scene .pet { width: 42%; right: 3%; }
+  .ks-scene .evo { left: 50%; bottom: auto; top: 11%; max-width: 92%; }
+}
+
+@keyframes ks-float { 50% { transform: translateY(-4%); } }
+@keyframes ks-flap-l { 50% { transform: rotate(9deg); } }
+@keyframes ks-flap-r { 50% { transform: rotate(-9deg); } }
+@keyframes ks-fly { 0% { transform: translate(-130%, -55%) rotate(18deg) scale(0.45); } 70% { transform: translate(4%, 3%) rotate(-4deg); } 100% { transform: none; } }
+@keyframes ks-flip { 40%, 60% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+@keyframes ks-flash { 35% { opacity: 0.95; } }
+@keyframes ks-pop { from { scale: 0.3; opacity: 0; } }
+@keyframes ks-shake { 25% { translate: 3px -2px; } 50% { translate: -3px 1px; } 75% { translate: 2px 3px; } }
+@keyframes ks-rise { to { transform: translateY(-70px); opacity: 0; } }
+@keyframes ks-drift { from { transform: translateX(-260px); } to { transform: translateX(1060px); } }
+@keyframes ks-sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+@keyframes ks-spin { to { transform: rotate(360deg); } }
+@keyframes ks-across { from { transform: translateX(900px); } to { transform: translateX(-120px); } }
+@keyframes ks-beat { from { transform: scaleY(1); } to { transform: scaleY(-0.5); } }
+@keyframes ks-bfly { to { transform: scaleX(0.45); } }
+@keyframes ks-flutter { to { transform: translate(90px, -45px); } }
+@keyframes ks-leaf { 0% { transform: translate(0, -20px) rotate(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(-90px, 190px) rotate(420deg); opacity: 0; } }
+@keyframes ks-tear { from { transform: none; opacity: 1; } to { transform: translateY(45px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-scene, .ks-scene * { animation: none !important; transition: none !important; }
+}

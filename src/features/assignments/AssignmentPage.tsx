@@ -7,6 +7,7 @@ import type { AssignmentRow, SubmissionRow } from '@/lib/database.types'
 import { useAsync } from '@/lib/useAsync'
 import { isLate } from '@/lib/scoring'
 import { Markdown } from '@/features/lessons/Markdown'
+import { M3KruGate } from '@/components/kruScene/M3KruGate'
 import { dueCountdown } from '@/features/student/studentApi'
 import { isGuidedTable, parseRubric } from './assignmentModel'
 import { GuidedWorksheet } from './GuidedWorksheet'
@@ -139,6 +140,11 @@ function AssignmentForm({
           </details>
         )}
       </header>
+
+      {/* เคยจบคาบแล้ว: ส่งงานแก้ / ครูตรวจ / ส่งคืน ฉากครูอ๊อฟเด้งตามสถานะ */}
+      {!embedded && assignment.session_no && (
+        <M3KruGate sessionNo={assignment.session_no} title={`คาบที่ ${assignment.session_no}`} finished={false} refreshKey={`${sub?.status}-${sub?.submitted_at}`} />
+      )}
 
       {sub && (sub.status === 'graded' || sub.status === 'returned') && (
         <section role="status" className={`rounded-3xl p-5 ${sub.status === 'graded' ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'bg-orange-50 ring-2 ring-orange-300'}`}>

@@ -17,6 +17,7 @@ import { composeGuess, GAME_PASS_SCORE, warmupQuestions, type SessionStep, type 
 import { useSessionPage } from './useSessionPage'
 import { BUDDY_FROM_SESSION } from '@/components/evolution/buddyLines'
 import { EvoBuddyM3 } from '@/features/student/EvoBuddyM3'
+import { M3KruGate } from '@/components/kruScene/M3KruGate'
 import { WARMUP_ACTIVITIES } from './warmupActivities'
 import { MidtermM3 } from '@/features/student/MidtermM3'
 import { MIDTERM_SESSION } from '@/features/midterm/midtermModel'
@@ -173,6 +174,15 @@ export function SessionPage() {
       {current && session.session_no >= BUDDY_FROM_SESSION && (
         <EvoBuddyM3 sessionNo={session.session_no} step={current.key} refreshKey={completed.length} />
       )}
+
+      {/* ฉากครูอ๊อฟ: เด้งเมื่อจบคาบ แล้วรอผลตรวจของครูแบบ Realtime */}
+      <M3KruGate
+        sessionNo={session.session_no}
+        title={`คาบที่ ${session.session_no} · ${session.title}`}
+        finished={steps.length > 0 && doneCount === steps.length}
+        activities={steps.filter((s) => s.key !== 'exit' && s.key !== 'work').map((s) => s.label)}
+        refreshKey={work?.submitted.length}
+      />
 
       {current && (
         <section aria-live="polite">

@@ -74,3 +74,7 @@ Check query: `select 'quiz' = any(public.dbq_applicable_steps(N)) as has_quiz_st
 - Worksheet flag `table.graphdoc: true` adds graph / document / choose-model pages (`tableSheetModel.ts`, `WorksheetWizard.tsx`, teacher view `TableWorksheet.tsx`).
 - Graph logic with asserted answers lives in `src/dbquest/graph.ts`; the prompt text in `s06.json` must contain the same pair lists (checked in `s06.test.tsx`).
 - Names/data used in the warm-up must not appear in any graded prompt (tested).
+
+## ห้ามมีคำตอบให้กดใต้ช่องพิมพ์ (ครูสั่ง 2026-12-28)
+
+ใบงาน/ช่องตอบทุกแบบ นักเรียนต้องพิมพ์เอง: ห้ามเพิ่มปุ่มตัวเลือกคำตอบใต้ input/textarea · ช่วยนำด้วย hint/placeholder ได้

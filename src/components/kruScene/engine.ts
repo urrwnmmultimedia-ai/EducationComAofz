@@ -31,7 +31,8 @@ const ACTS = {
   brace: [[T(3, 5, 1.06, 0.93), T(3, 5, 1.06, 0.93, 0.8), T(3, 5, 1.06, 0.93, -0.8)], 140],
   charged: [[T(-4, 3), T(-8, -3, 1.04, 1.04, 1), T(-6, 2, 1.02, 1.02, -1), T(-4, 3)], 260],
   joy: [[T(), T(4, 0, 1.1, 0.88), T(-28, -8, 0.95, 1.08), T(-30, 8, 0.95, 1.08), T(0, 0, 1.1, 0.9), T()], 850],
-  spin: [[T(), T(-34, 180, 0.8, 0.8), T(-20, 360), T()], 900, true],
+  // หมุนรอบแกนตั้ง (หมุนในระนาบจอจะจมพื้น เพราะจุดหมุนอยู่ที่เท้า)
+  spin: [[0, -34, -20, 0].map((y, i) => ({ transform: `translate(0%,${y}%) rotateY(${[0, 180, 360, 360][i]}deg)` })), 900, true],
   walk: [[T(), T(-6, -5), T(), T(-6, 5), T()], 420],
   chomp: [[T(), T(9, -17, 1.02, 0.96), T(6, -11), T(9, -17, 1.02, 0.96), T(6, -11), T()], 900, true],
   ponder: [[T(), T(0, 9), T(0, 9), T(0, -6), T()], 2600],
@@ -301,6 +302,7 @@ export function playScene(root: HTMLElement, { status, animal, pops, evolves, ev
     face('shout')
     events.say(`รับ${thing}ไปก่อน แล้วกลับไปแก้งานนะ! ${animal === 'monkey' ? '🍌' : '🌿'}`)
     if (canMove) {
+      const mouth = animal === 'monkey' ? 0.5 : 0.18
       for (let i = 0; i < 3; i++) {
         arm(-105)
         await wait(420)
@@ -308,14 +310,13 @@ export function playScene(root: HTMLElement, { status, animal, pops, evolves, ev
         await wait(140)
         const a = spot(q('hand'), 0.5, 0.5)
         const k = (scene.clientWidth / 900) * 1.25
-        food.push({ a, b: spot(box, 0.12 + i * 0.3, 0.93), x: a.x, y: a.y, rot: 0, t: 0, dur: 0.8, lift: 130 * k, k })
+        food.push({ a, b: spot(box, mouth - 0.5 + i * 0.25, 0.93), x: a.x, y: a.y, rot: 0, t: 0, dur: 0.8, lift: 130 * k, k })
         await wait(380)
       }
       arm(68)
       face('smile')
       await wait(500)
       events.say('ง่ำ ๆ… กินก่อนค่อยแก้')
-      const mouth = animal === 'monkey' ? 0.5 : 0.18
       for (const f of [...food].sort((a, b) => a.b.x - b.b.x)) {
         act('walk')
         await walkTo(f.b.x - (spot(box, mouth, 0).x - at), 700)

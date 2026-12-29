@@ -6,18 +6,23 @@ export type Rubric = z.infer<typeof rubricSchema>
 
 // ใบงานแบบไกด์ (ไม่บังคับ ทุกช่องเสียได้โดยไม่ทำให้ตารางพัง):
 //   rowLabels  ป้ายคอลัมน์แรกของแต่ละแถว (กรอกให้เอง นักเรียนแก้ไม่ได้) เช่น อดีต / ปัจจุบัน / อนาคต
-//   hints      ตัวอย่างประโยคเริ่มในช่องของแต่ละคอลัมน์ · chips  คำให้แตะเติมในช่องของแต่ละคอลัมน์
+//   hints      ตัวอย่างประโยคเริ่มในช่องของแต่ละคอลัมน์ · chips  ไม่แสดงแล้ว (ไม่มีปุ่มคำตอบให้กด)
 //   steps      ขั้นตอนทำใบงาน · topic  ช่อง "เลือกเรื่อง" ก่อนกรอกตาราง (เก็บใน content.text)
 //   example    ตัวอย่างที่ทำเสร็จแล้ว (เรื่องอื่น) ให้กดดู
+// ข้อความในข้อมูลคาบเดิมยังพูดถึงปุ่มคำตอบที่เอาออกแล้ว จึงตัดออกตอนอ่าน config
+export const dropTapHint = (s: string) =>
+  s.replace(/\s*\(แตะคำ[^)]*\)/g, '').replace(/\s*หรือแตะเลือกด้านล่าง/g, '').replace(/^แตะคำ\S*ด้านล่าง แล้ว/, '')
+const text = z.string().transform(dropTapHint)
+
 const loose = <T extends z.ZodType>(t: T) => t.optional().catch(undefined)
 export const tableConfigSchema = z.object({
   columns: z.array(z.string()).min(1).max(8).default(['คำตอบ']),
   rows: z.number().int().min(1).max(30).default(3),
   rowLabels: loose(z.array(z.string())),
-  hints: loose(z.array(z.string())),
+  hints: loose(z.array(text)),
   chips: loose(z.array(z.array(z.string()))),
-  steps: loose(z.array(z.string())),
-  topic: loose(z.object({ label: z.string(), hint: z.string().optional(), choices: z.array(z.string()).optional() })),
+  steps: loose(z.array(text)),
+  topic: loose(z.object({ label: z.string(), hint: text.optional(), choices: z.array(z.string()).optional() })),
   example: loose(z.object({ topic: z.string().optional(), rows: z.array(z.array(z.string())) })),
   // layout "quest" = ทำทีละภารกิจ (1 แถว = 1 ภารกิจ) มีตราประทับ แผนที่ภารกิจ และบัตรสรุปตอนจบ · คำตอบยังอยู่ใน rows เหมือนเดิม
   layout: loose(z.enum(['cards', 'quest'])),
@@ -28,7 +33,7 @@ export const tableConfigSchema = z.object({
         icon: z.string().default('🔍'),
         story: z.string().default(''),
         fields: z.array(z.string()).optional(),
-        hints: z.array(z.string()).optional(),
+        hints: z.array(text).optional(),
         chips: z.array(z.array(z.string())).optional(),
       }),
     ),

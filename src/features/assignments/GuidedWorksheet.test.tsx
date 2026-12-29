@@ -18,7 +18,9 @@ describe('ใบงานคาบ 2 แบบไกด์', () => {
     const html = renderToString(<GuidedWorksheet config={config} content={{}} locked={false} onChange={() => undefined} />).replace(/<!-- -->/g, '')
     expect(html).toContain('อดีต')
     expect(html).toContain('กรอกแล้ว 0/7 ช่อง')
-    expect(html).toContain('ความรู้วิทยาศาสตร์')
+    // ไม่มีปุ่มคำตอบให้กดใต้ช่องพิมพ์ และข้อความในช่องไม่ชี้ไปหาปุ่ม
+    expect(html).not.toContain('ความรู้วิทยาศาสตร์')
+    expect(html).not.toMatch(/แตะคำ|แตะเลือก/)
   })
 })
 

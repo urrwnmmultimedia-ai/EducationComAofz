@@ -18,8 +18,6 @@ const navBtn =
 const nextBtn =
   'tq-press min-h-12 rounded-2xl bg-action px-6 font-semibold text-white shadow-action hover:bg-brand-600 disabled:opacity-50 disabled:shadow-none'
 
-const SYSTEMS = ['ร้านชานม', 'ห้องสมุด', 'ชมรมในโรงเรียน', 'แอปเกม', 'ร้านค้าออนไลน์']
-const DBMS_NAMES = ['MySQL', 'PostgreSQL', 'SQLite', 'Microsoft Access', 'Oracle', 'MongoDB']
 const MODEL_NAMES = ['แบบตาราง', 'แบบต้นไม้', 'แบบเครือข่าย']
 const MODEL_NAMES_6 = ['แบบตาราง', 'แบบกราฟ', 'แบบเอกสาร']
 
@@ -180,26 +178,9 @@ export function WorksheetWizard({
 
           {page.id === 'system' && (
             <>
-              <Field label="ระบบที่เลือก" hint="ระบบที่เราเคยใช้จริง แตะเลือกหรือพิมพ์เองก็ได้">
+              <Field label="ระบบที่เลือก" hint="พิมพ์ระบบที่เราเคยใช้จริง">
                 <input className={`${input} ${tone(sheet.system)}`} maxLength={100} disabled={disabled} placeholder="เช่น ร้านชานม" value={sheet.system} onChange={(e) => set({ system: e.target.value })} />
               </Field>
-              {!disabled && (
-                <div className="flex flex-wrap gap-2">
-                  {SYSTEMS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      aria-pressed={sheet.system === s}
-                      onClick={() => set({ system: s })}
-                      className={`tq-press min-h-10 rounded-xl px-3 font-display ${
-                        sheet.system === s ? 'bg-action text-white shadow-action' : 'bg-white text-dq-700 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-100 dark:ring-dq-700'
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
               {cfg.why && (
                 <Field label="1. ระบบนี้ใช้ฐานข้อมูลเก็บอะไร และทำไมต้องใช้ฐานข้อมูล" hint="นึกถึงการ์ด 1: ข้อมูลเยอะ ต้องเป็นระเบียบ ค้นหาให้เร็ว">
                   <textarea
@@ -421,7 +402,7 @@ export function WorksheetWizard({
               <p>
                 ฐานข้อมูลของเราไม่ได้ทำงานเอง ต้องมี <strong>ระบบจัดการฐานข้อมูล (DBMS)</strong> คอยเก็บ ค้นหา ตรวจ และกันข้อมูลให้
               </p>
-              <Field label="4. ระบบนี้ใช้โปรแกรม DBMS ตัวไหนได้" hint="แตะเลือกหรือพิมพ์เอง">
+              <Field label="4. ระบบนี้ใช้โปรแกรม DBMS ตัวไหนได้" hint="พิมพ์ชื่อโปรแกรม">
                 <input
                   className={`${input} ${tone(sheet.dbmsName)}`}
                   maxLength={80}
@@ -431,23 +412,6 @@ export function WorksheetWizard({
                   onChange={(e) => set({ dbmsName: e.target.value })}
                 />
               </Field>
-              {!disabled && (
-                <div className="flex flex-wrap gap-2">
-                  {DBMS_NAMES.map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      aria-pressed={sheet.dbmsName === d}
-                      onClick={() => set({ dbmsName: d })}
-                      className={`tq-press min-h-10 rounded-xl px-3 font-display ${
-                        sheet.dbmsName === d ? 'bg-action text-white shadow-action' : 'bg-white text-dq-700 ring-1 ring-dq-200 hover:bg-dq-50 dark:bg-dq-900 dark:text-dq-100 dark:ring-dq-700'
-                      }`}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                </div>
-              )}
               <Field label={`หน้าที่ของ DBMS อย่างน้อย 3 อย่าง ที่ช่วยระบบ${sheet.system.trim() || 'นี้'}`} hint="บอกว่า DBMS ทำอะไร และช่วยตารางของเราอย่างไร">
                 <textarea
                   className={`${input} ${tone(sheet.dbmsJobs)} min-h-28`}

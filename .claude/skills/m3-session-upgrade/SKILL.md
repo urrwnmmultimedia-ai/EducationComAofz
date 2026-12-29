@@ -103,3 +103,7 @@ Different system: content is frontend JSON `src/content/units/sNN.json` (no SQL;
 
 ## Session 6 (unit review, 2026-12-23)
 Pattern for an ม.3 review session: warm-up activity `factor-link` (`FactorWarmup.tsx`, reuses the exported helpers of `RiceWarmup.tsx`), 3 auto widgets in `FactorAnimations.tsx` (one "what goes wrong" calculation: `solar-payback`), game `factor-hunter` (existing `sort` stream engine, 16 cards + 4 bonus), quest worksheet (4 missions, same title as before so the key stays linked), buddy lines `BY_SESSION.m3[6]`, SQL `supabase/updates/m3_session6_unit1_review.sql`. Tests: `factorWarmup.test.tsx`.
+
+## ห้ามมีคำตอบให้กดใต้ช่องพิมพ์ (ครูสั่ง 2026-12-28)
+
+ใบงาน/ช่องตอบทุกแบบ นักเรียนต้องพิมพ์เอง: ไม่ใส่ปุ่มคำช่วยหรือคำตอบให้แตะใต้ช่องข้อความ ไม่ต้องใส่ `chips` / `missions[].chips` ใน config (ตัวแสดงผลไม่แสดงแล้ว) และ `steps` ห้ามเขียนว่า "แตะคำช่วยได้" · ช่วยนำด้วย placeholder/ตัวอย่างประโยคได้

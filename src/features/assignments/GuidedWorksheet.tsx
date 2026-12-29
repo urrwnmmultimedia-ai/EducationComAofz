@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { guidedProgress, normalizeRows, type SubmissionContent, type TableConfig } from './assignmentModel'
 
-// ใบงานตารางแบบไกด์: ขั้นตอนทำ → เลือกเรื่อง → การ์ดทีละแถวเรียงเป็นเส้นเวลา (ป้ายแถว + ช่องมีตัวอย่างประโยค + คำให้แตะเติม)
+// ใบงานตารางแบบไกด์: ขั้นตอนทำ → เลือกเรื่อง → การ์ดทีละแถวเรียงเป็นเส้นเวลา (ป้ายแถว + ช่องมีตัวอย่างประโยค)
+// ไม่มีปุ่มคำตอบให้กดใต้ช่องพิมพ์ นักเรียนพิมพ์เอง (config.chips / topic.choices ไม่ถูกแสดง)
 // เก็บคำตอบรูปแบบเดิม (content.rows / content.text) ครูตรวจในตารางเหมือนเดิม
 
 const ROW_TONE = [
@@ -35,11 +36,6 @@ export function GuidedWorksheet({
 
   const setCell = (r: number, c: number, v: string) =>
     onChange({ rows: normalizeRows(content.rows, config).map((row, ri) => (ri === r ? row.map((cell, ci) => (ci === c ? v : cell)) : row)) })
-  const addChip = (r: number, c: number, word: string) => {
-    const cur = rows[r]?.[c] ?? ''
-    if (cur.includes(word)) return
-    setCell(r, c, cur.trim() ? `${cur.trim()}, ${word}` : word)
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -140,23 +136,6 @@ export function GuidedWorksheet({
               onChange={(e) => onChange({ text: e.target.value })}
             />
           </label>
-          {config.topic.choices && !locked && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              <span className="self-center text-sm text-slate-500">แตะเลือกได้:</span>
-              {config.topic.choices.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={content.text === t}
-                  onClick={() => onChange({ text: t })}
-                  className="tq-chip px-3 py-1.5 text-sm"
-                  data-state={content.text === t ? 'picked' : undefined}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
         </section>
       )}
 
@@ -186,7 +165,6 @@ export function GuidedWorksheet({
                 <div className={`grid gap-3 ${editable.length > 1 ? 'md:grid-cols-2' : ''}`}>
                   {editable.map((c) => {
                     const v = row[c] ?? ''
-                    const chips = config.chips?.[c]
                     return (
                       <label key={c} className="flex flex-col gap-1.5">
                         <span className={`self-start rounded-lg px-2.5 py-1 text-sm font-display ${tone.chip}`}>{config.columns[c]}</span>
@@ -199,23 +177,6 @@ export function GuidedWorksheet({
                           value={v}
                           onChange={(e) => setCell(r, c, e.target.value)}
                         />
-                        {chips && chips.length > 0 && !locked && (
-                          <span className="flex flex-wrap gap-1">
-                            {chips.map((w) => (
-                              <button
-                                key={w}
-                                type="button"
-                                onClick={() => addChip(r, c, w)}
-                                className={`rounded-full px-2 py-0.5 text-xs ring-1 transition ${
-                                  v.includes(w) ? 'bg-action text-white ring-action' : 'bg-white text-brand-700 ring-brand-200 hover:bg-brand-50'
-                                }`}
-                              >
-                                {v.includes(w) ? '✓ ' : '+ '}
-                                {w}
-                              </button>
-                            ))}
-                          </span>
-                        )}
                       </label>
                     )
                   })}

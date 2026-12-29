@@ -4,7 +4,8 @@ import { guidedProgress, normalizeRows, type SubmissionContent, type TableConfig
 
 // ใบงานแบบภารกิจ (config.layout = "quest") — ทำทีละหน้า ไม่ต้องเห็นตารางยาวทั้งแผ่น
 //   หน้า 0  เลือกเรื่อง (topic) เป็นการ์ดใหญ่ให้แตะ หรือพิมพ์เอง
-//   หน้า 1…n ภารกิจละ 1 แถว: เรื่องเล่า + 2 ช่อง (ชื่อช่อง/ตัวอย่าง/คำให้แตะ ของภารกิจนั้นจาก config.missions)
+//   หน้า 1…n ภารกิจละ 1 แถว: เรื่องเล่า + 2 ช่อง (ชื่อช่อง/ตัวอย่าง ของภารกิจนั้นจาก config.missions)
+//            ไม่มีปุ่มคำตอบให้กดใต้ช่องพิมพ์ นักเรียนพิมพ์เอง
 //            กรอกครบ = ได้ตราประทับ ✓ ไปภารกิจต่อไป · แตะตราบนแผนที่ย้อนกลับไปแก้ได้
 //   หน้าสุดท้าย บัตรสรุป + ระดับนักสืบ (นับเทคโนโลยีที่พบในช่องแรกของภารกิจที่ countRows กำหนด)
 // คำตอบเก็บรูปแบบเดิม (content.rows / content.text) ครูตรวจในตารางเหมือนใบงานอื่น
@@ -58,11 +59,6 @@ export function QuestWorksheet({
 
   const setCell = (r: number, c: number, v: string) =>
     onChange({ rows: normalizeRows(content.rows, config).map((row, ri) => (ri === r ? row.map((cell, ci) => (ci === c ? v : cell)) : row)) })
-  const addChip = (r: number, c: number, word: string) => {
-    const cur = rows[r]?.[c] ?? ''
-    if (cur.includes(word)) return
-    setCell(r, c, cur.trim() ? `${cur.trim()}, ${word}` : word)
-  }
   // ไปหน้าถัดไปได้เมื่อหน้าก่อนหน้าครบ (ครูดู/ส่งแล้ว = ไปได้ทุกหน้า)
   const pageDone = (p: number) => (hasTopic && p === 0 ? topicDone : p < lastPage ? rowDone(p - (hasTopic ? 1 : 0)) : true)
   const reachable = (p: number) => locked || Array.from({ length: p }, (_, i) => i).every(pageDone)
@@ -187,7 +183,6 @@ export function QuestWorksheet({
                 {[1, 2].filter((c) => c < config.columns.length).map((c) => {
                   const v = rows[r]?.[c] ?? ''
                   const label = mission?.fields?.[c - 1] ?? config.columns[c] ?? ''
-                  const chips = mission?.chips?.[c - 1] ?? config.chips?.[c]
                   return (
                     <label key={c} className="flex flex-col gap-1.5">
                       <span className="self-start rounded-lg bg-brand-100 px-2.5 py-1 font-display text-sm text-brand-900">{label}</span>
@@ -200,23 +195,6 @@ export function QuestWorksheet({
                         value={v}
                         onChange={(e) => setCell(r, c, e.target.value)}
                       />
-                      {chips && chips.length > 0 && !locked && (
-                        <span className="flex flex-wrap gap-1">
-                          {chips.map((w) => (
-                            <button
-                              key={w}
-                              type="button"
-                              onClick={() => addChip(r, c, w)}
-                              className={`rounded-full px-2 py-0.5 text-xs ring-1 transition ${
-                                v.includes(w) ? 'bg-action text-white ring-action' : 'bg-white text-brand-700 ring-brand-200 hover:bg-brand-50'
-                              }`}
-                            >
-                              {v.includes(w) ? '✓ ' : '+ '}
-                              {w}
-                            </button>
-                          ))}
-                        </span>
-                      )}
                     </label>
                   )
                 })}

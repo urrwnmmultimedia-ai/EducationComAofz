@@ -1,5 +1,6 @@
-import { useId } from 'react'
+import { useContext, useId } from 'react'
 import { DepthDefs, tone } from '@/components/evolution/depth'
+import { ArtGender, Bow, BOW, Lashes } from '@/components/evolution/gender'
 
 // ภาพวิวัฒนาการ ม.3 8 ขั้น (SVG ในโค้ด สไตล์เดียวกัน): ลิงน้อย → … → มนุษย์นักเทคโนโลยี
 // ทุกขั้นยืนบนเงาพื้นเดียวกัน ตัวละครไล่เฉดให้ดูนูน
@@ -39,6 +40,7 @@ function Ground() {
 }
 
 function MonkeyHead({ cx, cy, r, g }: { cx: number; cy: number; r: number; g: G }) {
+  const female = useContext(ArtGender)
   return (
     <g className="ev-head">
       <circle cx={cx - r * 0.95} cy={cy + 1} r={r * 0.38} fill={C.fur} />
@@ -56,13 +58,25 @@ function MonkeyHead({ cx, cy, r, g }: { cx: number; cy: number; r: number; g: G 
       <circle cx={cx - r * 0.1} cy={cy + r * 0.25} r={r * 0.05} fill={C.furDark} />
       <circle cx={cx + r * 0.1} cy={cy + r * 0.25} r={r * 0.05} fill={C.furDark} />
       <path d={`M${cx - r * 0.22} ${cy + r * 0.45} Q${cx} ${cy + r * 0.62} ${cx + r * 0.22} ${cy + r * 0.45}`} fill="none" stroke={C.furDark} strokeWidth="1.6" strokeLinecap="round" />
+      {female && (
+        <>
+          <Lashes x={cx - r * 0.3} y={cy - r * 0.1} r={r * 0.17} side={-1} />
+          <Lashes x={cx + r * 0.3} y={cy - r * 0.1} r={r * 0.17} side={1} />
+          <Bow x={cx + r * 0.5} y={cy - r * 0.85} s={r / 17} />
+        </>
+      )}
     </g>
   )
 }
 
 function HumanHead({ cx, cy, r, g, hair }: { cx: number; cy: number; r: number; g: G; hair: 'messy' | 'neat' }) {
+  const female = useContext(ArtGender)
   return (
     <g className="ev-head">
+      {female && (
+        // ผมยาวของร่างหญิง (อยู่หลังหน้า)
+        <path d={`M${cx - r * 1.05} ${cy - r * 0.3}Q${cx - r * 1.5} ${cy + r} ${cx - r * 1.15} ${cy + r * 1.6}Q${cx - r * 0.45} ${cy + r * 1.5} ${cx - r * 0.6} ${cy + r * 0.5}H${cx + r * 0.6}Q${cx + r * 0.45} ${cy + r * 1.5} ${cx + r * 1.15} ${cy + r * 1.6}Q${cx + r * 1.5} ${cy + r} ${cx + r * 1.05} ${cy - r * 0.3}Q${cx} ${cy - r * 1.7} ${cx - r * 1.05} ${cy - r * 0.3}Z`} fill={C.hair} />
+      )}
       <circle cx={cx - r * 0.98} cy={cy + 2} r={r * 0.22} fill={C.skinShade} />
       <circle cx={cx + r * 0.98} cy={cy + 2} r={r * 0.22} fill={C.skinShade} />
       {hair === 'messy' && (
@@ -74,7 +88,7 @@ function HumanHead({ cx, cy, r, g, hair }: { cx: number; cy: number; r: number; 
         </g>
       )}
       <circle cx={cx} cy={cy} r={r} fill={`url(#${g.skin})`} />
-      {hair === 'messy' ? (
+      {hair === 'messy' && !female ? (
         // เคราของมนุษย์ถ้ำ (เว้นช่องปาก)
         <path
           d={`M${cx - r * 0.85} ${cy + r * 0.1} Q${cx - r * 0.7} ${cy + r * 1.25} ${cx} ${cy + r * 1.15} Q${cx + r * 0.7} ${cy + r * 1.25} ${cx + r * 0.85} ${cy + r * 0.1} Q${cx + r * 0.5} ${cy + r * 0.75} ${cx} ${cy + r * 0.62} Q${cx - r * 0.5} ${cy + r * 0.75} ${cx - r * 0.85} ${cy + r * 0.1} Z`}
@@ -93,6 +107,13 @@ function HumanHead({ cx, cy, r, g, hair }: { cx: number; cy: number; r: number; 
       <circle cx={cx - r * 0.6} cy={cy + r * 0.38} r={r * 0.13} fill="#f39a8f" opacity="0.45" />
       <circle cx={cx + r * 0.6} cy={cy + r * 0.38} r={r * 0.13} fill="#f39a8f" opacity="0.45" />
       <path d={`M${cx - r * 0.25} ${cy + r * 0.42} Q${cx} ${cy + r * 0.62} ${cx + r * 0.25} ${cy + r * 0.42}`} fill="none" stroke="#8a3b2e" strokeWidth="1.6" strokeLinecap="round" />
+      {female && (
+        <>
+          <Lashes x={cx - r * 0.35} y={cy + r * 0.05} r={r * 0.15} side={-1} />
+          <Lashes x={cx + r * 0.35} y={cy + r * 0.05} r={r * 0.15} side={1} />
+          <Bow x={cx + r * 0.6} y={cy - r * 0.85} s={r / 17} />
+        </>
+      )}
     </g>
   )
 }
@@ -318,6 +339,7 @@ function Sparkle({ x, y, s }: { x: number; y: number; s: number }) {
 
 // 7 มนุษย์นักเทคโนโลยี: ชุดนักเรียน เหรียญทอง ถือแท็บเล็ตที่จอเรืองแสง
 function Stage5({ g }: { g: G }) {
+  const female = useContext(ArtGender)
   return (
     <>
       <Ground />
@@ -330,7 +352,7 @@ function Stage5({ g }: { g: G }) {
       <Limb d="M67 104 L67 106" color="#fff" w={6} />
       <ellipse cx="51" cy="108.5" rx="6.5" ry="3.2" fill="#1b1f33" />
       <ellipse cx="69" cy="108.5" rx="6.5" ry="3.2" fill="#1b1f33" />
-      <rect x="46" y="86" width="28" height="12" rx="3" fill={C.navy} />
+      {female ? <path data-skirt d="M46 86h28l6 15q-20 5-40 0z" fill={C.navy} /> : <rect x="46" y="86" width="28" height="12" rx="3" fill={C.navy} />}
       <rect x="45" y="61" width="30" height="29" rx="8" fill="#fff" stroke={C.line} strokeWidth="1.2" />
       <path d="M53 61 L60 68 L67 61" fill="none" stroke={C.line} strokeWidth="1.5" />
       <path d="M55 62 L60 72 L65 62" fill="none" stroke={C.navy} strokeWidth="1.6" />
@@ -444,12 +466,13 @@ function StageCrouch({ g }: { g: G }) {
 }
 
 // สีที่ได้เฉดนูน
-const SHADED = [C.fur, C.furDark, C.face, C.skin, C.skinShade, C.hair, C.tunic, C.stone, C.navy, C.sky, C.gold, C.leaf, C.pot, C.apron, C.violet, '#fff', '#fff3b0']
+const SHADED = [C.fur, C.furDark, C.face, C.skin, C.skinShade, C.hair, C.tunic, C.stone, C.navy, C.sky, C.gold, C.leaf, C.pot, C.apron, C.violet, '#fff', '#fff3b0', BOW]
 
 // ลำดับภาพ = ลำดับขั้นทั้งหมด (M3_STAGES): ขั้นแรก + ขั้นย่อย 4 ภาพ + ขั้นหลัก 7 ภาพ
 const STAGES = [Stage0, StageClimb, StageSparkle, StageStick, StageCrouch, Stage1, Stage2, Stage3, StageFarmer, Stage4, StageDesigner, Stage5]
 
-export function EvolutionArtM3({ stage, className = '', title }: { stage: number; className?: string; title?: string }) {
+export function EvolutionArtM3({ stage, className = '', title, female }: { stage: number; className?: string; title?: string; female?: boolean }) {
+  const own = useContext(ArtGender)
   const id = `ev${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const g: G = { fur: `${id}fur`, skin: `${id}skin`, glow: `${id}glow` }
   const Stage = STAGES[Math.max(0, Math.min(STAGES.length - 1, stage))] ?? Stage0
@@ -474,7 +497,9 @@ export function EvolutionArtM3({ stage, className = '', title }: { stage: number
       <DepthDefs id={id} colors={SHADED} />
       <ellipse cx="60" cy="111" rx="44" ry="10" fill={`url(#${id}floor)`} />
       <g filter={`url(#${id}body)`}>
-        <Stage g={g} />
+        <ArtGender.Provider value={female ?? own}>
+          <Stage g={g} />
+        </ArtGender.Provider>
       </g>
     </svg>
   )

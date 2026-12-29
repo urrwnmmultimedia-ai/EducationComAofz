@@ -16,7 +16,7 @@ export function AdminGradebookPage() {
     const [source, settings] = await Promise.all([fetchGradebookSource(), fetchSettings()])
     return { source, settings }
   }, [])
-  useLive(state.reload, 'all')
+  useLive(state.reload, 'teacher')
   if (state.status === 'loading') return <LoadingBlock label="กำลังโหลดสมุดคะแนน…" />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   return <Gradebook source={state.data.source} settings={state.data.settings} />
@@ -197,8 +197,11 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
         />
       ) : (
         <div className="max-h-[75vh] overflow-y-auto overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
-          {/* table-fixed + หัวคอลัมน์ตะแคง: ทุกงานแบ่งความกว้างพอดีกรอบ ไม่ต้องเลื่อนแนวนอน (ชื่องานเต็มอยู่ใน tooltip) */}
-          <table className="w-full table-fixed border-separate border-spacing-0 text-xs max-md:min-w-[48rem] sm:text-sm">
+          {/* table-fixed + หัวคอลัมน์ตะแคง · แต่ละช่องมีความกว้างขั้นต่ำ เกินจอแล้วเลื่อนแนวนอน โดยชื่อค้างซ้าย (ชื่องานเต็มอยู่ใน tooltip) */}
+          <table
+            className="w-full table-fixed border-separate border-spacing-0 text-xs sm:text-sm"
+            style={{ minWidth: `${17 + assignments.length * 3.25 + (rows[0]?.score.categories.length ?? 0) * 3}rem` }}
+          >
             {/* table-fixed อ่านความกว้างจาก colgroup (แถวแรกเป็นหัวกลุ่มแบบ colSpan) */}
             <colgroup>
               <col className="w-32 sm:w-44" />
@@ -213,7 +216,7 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
             </colgroup>
             <thead className="sticky top-0 z-20 bg-brand-50">
               <tr className="text-[11px]">
-                <th className="bg-brand-50" />
+                <th className="sticky left-0 z-10 bg-brand-50" />
                 {groups.map((g, i) => (
                   <th
                     key={`${g.cat}${i}`}
@@ -232,7 +235,7 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
                 </th>
               </tr>
               <tr>
-                <th className="w-32 bg-brand-50 px-2 py-2 text-left align-bottom font-medium sm:w-44">นักเรียน</th>
+                <th className="sticky left-0 z-10 w-32 bg-brand-50 px-2 py-2 text-left align-bottom font-medium sm:w-44">นักเรียน</th>
                 {assignments.map((a) => (
                   <th
                     key={a.id}
@@ -263,7 +266,7 @@ function Gradebook({ source, settings }: { source: GradebookSource; settings: Ap
             <tbody>
               {rows.map(({ student, score }) => (
                 <tr key={student.id} className="even:bg-slate-50/50 hover:bg-sky-50/40">
-                  <td className="border-t border-brand-50 px-2 py-1.5">
+                  <td className="sticky left-0 z-10 border-t border-brand-50 bg-white px-2 py-1.5">
                     <span className="text-slate-400">{student.number ?? '-'}.</span> {fullName(student)}
                   </td>
                   {assignments.map((a) => {

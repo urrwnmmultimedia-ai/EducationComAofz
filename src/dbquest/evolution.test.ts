@@ -54,3 +54,25 @@ describe('ภาพวิวัฒนาการ DB Quest', () => {
     expect(new Set(html.map((h) => h.replace(/aria-label="[^"]*"/, ''))).size).toBe(EVO_STAGES.length)
   })
 })
+
+describe('ร่างชาย/หญิงตามคำนำหน้า', () => {
+  it('คำนำหน้าหญิงและชาย', async () => {
+    const { isFemale } = await import('@/components/evolution/gender')
+    for (const p of ['เด็กหญิง', 'ด.ญ.', 'นางสาว', 'น.ส.', 'นาง']) expect(isFemale(p)).toBe(true)
+    for (const p of ['เด็กชาย', 'ด.ช.', 'นาย', '', null, undefined]) expect(isFemale(p)).toBe(false)
+  })
+
+  it('ทุกขั้นของทั้งลิงและทุย ร่างหญิงต่างจากร่างชาย', async () => {
+    const { renderToString } = await import('react-dom/server')
+    const { createElement } = await import('react')
+    const { EvolutionArt } = await import('./EvolutionArt')
+    const { EvolutionArtM3 } = await import('@/features/student/EvolutionArtM3')
+    for (const Art of [EvolutionArt, EvolutionArtM3]) {
+      for (const s of EVO_STAGES) {
+        const draw = (female: boolean) => renderToString(createElement(Art, { stage: s.art, female })).replace(/ev[a-zA-Z0-9_]+/g, 'ev')
+        expect(draw(true)).toContain('data-bow')
+        expect(draw(false)).not.toContain('data-bow')
+      }
+    }
+  })
+})

@@ -33,12 +33,12 @@ export function GradingBoard({
           <span className="rounded-full bg-orange-100 px-3 py-1 text-orange-900">↩ ส่งคืนรอนักเรียนแก้ {board.totalReturned}</span>
         )}
       </div>
-      <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
-        {/* table-fixed: แบ่งความกว้างให้ทุกห้องเท่ากัน พอดีกรอบ ไม่ต้องเลื่อน */}
-        <table className="w-full table-fixed text-sm">
+      <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
+        {/* table-fixed: ทุกห้องกว้างเท่ากัน มีขั้นต่ำต่อห้อง เกินจอแล้วเลื่อนแนวนอน ชื่องานค้างซ้าย */}
+        <table className="w-full table-fixed text-sm" style={{ minWidth: `${9 + board.rooms.length * 4.75}rem` }}>
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th className="w-32 bg-slate-50 px-2 py-2 text-left font-medium sm:w-48">งาน</th>
+              <th className="sticky left-0 z-10 w-32 bg-slate-50 px-2 py-2 text-left font-medium sm:w-48">งาน</th>
               {board.rooms.map((r) => (
                 <th key={r.id} className="px-1 py-2 text-center text-xs font-medium sm:text-sm">
                   {r.name}
@@ -50,7 +50,7 @@ export function GradingBoard({
           <tbody>
             {board.rows.map((row) => (
               <tr key={row.assignment.id} className="border-t border-slate-100">
-                <th scope="row" className="bg-white px-2 py-2 text-left text-xs font-normal sm:text-sm">
+                <th scope="row" className="sticky left-0 z-10 bg-white px-2 py-2 text-left text-xs font-normal sm:text-sm">
                   {row.assignment.session_no != null && <span className="block font-display text-slate-500">คาบ {row.assignment.session_no}</span>}
                   <span className="line-clamp-2">{row.assignment.title}</span>
                 </th>

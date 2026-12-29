@@ -3,11 +3,18 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Lock, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/Button'
+import { EvoWall } from '@/components/evolution/EvoWall'
+import { isFemale } from '@/components/evolution/gender'
+import { ViewTabs } from '@/components/gradebook/GradebookKit'
+import { buildGradebook, fetchSettings, policyFromSettings } from '@/features/assignments/gradebookData'
+import { EvolutionArtM3 } from '@/features/student/EvolutionArtM3'
+import { M3_STAGES } from '@/features/student/evolutionM3'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { fullName } from '@/features/assignments/gradebookData'
 import { formatGrade } from '@/lib/grade'
 import { CATEGORY_LABELS, type StudentScore } from '@/lib/scoring'
 import { useAsync } from '@/lib/useAsync'
+import { fetchGradebookSource } from './adminAssignmentsApi'
 import { fetchProgressList, fetchStudentProgress, resetSessionProgress, type SessionProgress } from './studentProgress'
 
 const panel = 'rounded-3xl bg-white p-4 shadow-sm ring-1 ring-brand-100 sm:p-5'
@@ -18,12 +25,26 @@ const dateFmt = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyl
 const formatDateTime = (iso: string | null | undefined) => (iso ? dateFmt.format(new Date(iso)) : '-')
 const displayName = (s: Parameters<typeof fullName>[0] & { nickname: string }) => (s.nickname ? `${fullName(s)} (${s.nickname})` : fullName(s))
 
+// คะแนนรวมของทุกคน (สูตรเดียวกับสมุดคะแนนและการ์ดของนักเรียน)
+async function fetchScores() {
+  const [source, settings] = await Promise.all([fetchGradebookSource(), fetchSettings()])
+  const xp = new Map<string, number>()
+  for (const e of source.xp) xp.set(e.student_id, (xp.get(e.student_id) ?? 0) + e.xp)
+  const rows = buildGradebook(source.students, source.assignments, source.submissions, policyFromSettings(settings), xp, source.games)
+  return new Map(rows.map((r) => [r.student.id, r.score]))
+}
+
 // ความคืบหน้านักเรียน ม.3 (แบบเดียวกับหน้าครู DB Quest) — แก้รายชื่อ/นำเข้าอยู่ที่ /admin/students
 export function AdminProgressPage() {
   const [params, setParams] = useSearchParams()
   const room = params.get('room')
   const res = useAsync(() => fetchProgressList(room), [room])
-  useLive(res.reload, 'all')
+  const scores = useAsync(fetchScores, [])
+  const [view, setView] = useState<'cards' | 'table'>('cards')
+  useLive(() => {
+    res.reload()
+    scores.reload()
+  }, 'teacher')
 
   return (
     <div className="flex flex-col gap-5">
@@ -53,7 +74,40 @@ export function AdminProgressPage() {
       </div>
       {res.status === 'loading' && <LoadingBlock />}
       {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}
-      {res.status === 'success' && (
+      <div>
+        <ViewTabs
+          value={view}
+          onChange={setView}
+          tabs={[
+            { id: 'cards', label: '🐒 การ์ดวิวัฒนาการ' },
+            { id: 'table', label: '📋 ตารางความคืบหน้า' },
+          ]}
+        />
+      </div>
+      {view === 'cards' && scores.status === 'loading' && <LoadingBlock />}
+      {view === 'cards' && scores.status === 'error' && <ErrorBlock message={scores.error} onRetry={scores.reload} />}
+      {view === 'cards' && res.status === 'success' && scores.status === 'success' && (
+        <EvoWall
+          stages={M3_STAGES}
+          art={EvolutionArtM3}
+          rows={res.data.rows
+            .filter((r) => r.student.is_active)
+            .map((r) => {
+              const score = scores.data.get(r.student.id)
+              return {
+                id: r.student.id,
+                name: displayName(r.student),
+                room: r.roomName,
+                number: r.student.number,
+                score: score?.total ?? 0,
+                grade: formatGrade(score?.grade ?? 0),
+                to: `/admin/progress/${r.student.id}`,
+                female: isFemale(r.student.prefix),
+              }
+            })}
+        />
+      )}
+      {view === 'table' && res.status === 'success' && (
         <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
           {res.data.rows.length === 0 ? (
             <p className="p-5 text-slate-500">ยังไม่มีนักเรียนในห้องนี้</p>
@@ -132,6 +186,7 @@ function ScoreBreakdown({ score }: { score: StudentScore }) {
 export function AdminStudentProgressPage() {
   const id = useParams().studentId ?? ''
   const res = useAsync(() => fetchStudentProgress(id), [id])
+  useLive(res.reload, 'teacher')
   if (res.status === 'loading') return <LoadingBlock />
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
   const d = res.data

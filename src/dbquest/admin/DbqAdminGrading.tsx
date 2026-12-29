@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useState } from 'react'
 import { FeedbackChips, ScoreQuickPicks } from '@/components/QuickGrade'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
@@ -41,6 +42,7 @@ export function DbqAdminGrading() {
     res.reload()
     boardRes.reload()
   }
+  useLive(reloadAll, 'teacher')
 
   return (
     <div className="space-y-4">

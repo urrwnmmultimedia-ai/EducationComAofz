@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Check, Maximize2, QrCode, X } from 'lucide-react'
@@ -23,6 +24,7 @@ function QrImage({ size }: { size: number }) {
 // ครู: QR ให้นักเรียนสแกน + รูปที่รออนุมัติ (กดผ่าน/ไม่ผ่านทีละรูป หรืออนุมัติทั้งหมด)
 export function AdminPhotosPage({ course = 'design_m3' }: { course?: Course }) {
   const queue = useAsync(fetchPhotoQueue, [])
+  useLive(queue.reload, 'teacher')
   const [full, setFull] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)

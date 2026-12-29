@@ -1,87 +1,54 @@
-import { useState } from 'react'
-import { Lock, LockOpen } from 'lucide-react'
+import { Link } from 'react-router'
+import { Eye } from 'lucide-react'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
-import { course } from '@/content/course'
-import { btn, PageHeader, panel, useRooms } from './adminUi'
-import { setUnlock } from './dbqAdminApi'
+import { UnlockBoard } from '@/components/unlock/UnlockBoard'
+import { unlockAction } from '@/components/unlock/unlockStyles'
+import { course, findUnit } from '@/content/course'
+import { useAsync } from '@/lib/useAsync'
+import { useLive } from '@/lib/useLive'
+import { useRooms } from './adminUi'
+import { fetchOverview, setUnlock } from './dbqAdminApi'
 
-// ปลดล็อกคาบให้ห้อง — คาบเปิดเฉพาะที่ครูเปิดตรงนี้เท่านั้น (ไม่มีเปิดเองอัตโนมัติ)
+// เปิดคาบให้ห้อง — คาบเปิดเฉพาะที่ครูเปิดตรงนี้เท่านั้น (ไม่มีเปิดเองอัตโนมัติ)
 export function DbqAdminUnlock() {
   const rooms = useRooms()
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const toggle = async (key: string, session: number, on: boolean, roomId: string | null) => {
-    setBusy(key)
-    setError(null)
-    try {
-      await setUnlock(session, on, roomId)
-      rooms.reload()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ')
-    } finally {
-      setBusy(null)
-    }
-  }
+  // จำนวนคนเข้าเรียนรายคาบจากภาพรวม (รวมทุกห้อง จึงใช้เป็นรายห้องได้เมื่อมีห้องเดียว)
+  const overview = useAsync(fetchOverview, [])
+  useLive(() => {
+    rooms.reload()
+    overview.reload()
+  }, 'teacher')
 
   if (rooms.status === 'loading') return <LoadingBlock />
   if (rooms.status === 'error') return <ErrorBlock message={rooms.error} onRetry={rooms.reload} />
+  const started = overview.status === 'success' && rooms.data.length === 1 ? new Map(overview.data.sessions.map((s) => [s.session_no, s.started])) : null
+  const open = new Set(rooms.data.flatMap((r) => r.unlocked.map((no) => `${no}:${r.classroom_id}`)))
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="ปลดล็อกคาบ" />
-      <p className="text-slate-600">
-        นักเรียนเข้าได้เฉพาะคาบที่ครูเปิดให้ห้องตรงนี้ คาบที่ล็อกไว้ นักเรียนเปิดไม่ได้แม้ทำคาบก่อนหน้าครบแล้ว
-      </p>
-      {error && <p className="text-rose-600">{error}</p>}
-      {rooms.data.length === 0 && <p className={`${panel} text-slate-500`}>ยังไม่มีห้อง ม.5</p>}
-      {rooms.data.map((r) => (
-        <section key={r.classroom_id} className={panel}>
-          <h2 className="mb-3 text-lg text-dq-900">
-            {r.name} <span className="text-sm text-slate-500">({r.students} คน)</span>
-          </h2>
-          <ul className="flex flex-wrap gap-2">
-            {course.sessions.map((s) => {
-              const on = s.no === 1 || r.unlocked.includes(s.no)
-              const key = `${r.classroom_id}:${s.no}`
-              return (
-                <li key={s.no}>
-                  <button
-                    type="button"
-                    disabled={s.no === 1 || busy !== null}
-                    aria-pressed={on}
-                    title={s.title}
-                    onClick={() => void toggle(key, s.no, !on, r.classroom_id)}
-                    className={`inline-flex min-h-10 min-w-12 items-center gap-1 rounded-xl px-3 font-display text-sm ring-2 transition disabled:cursor-default ${
-                      on ? 'bg-dq-600 text-white ring-dq-600' : 'bg-white text-slate-500 ring-dq-100 hover:ring-dq-300'
-                    } ${busy === key ? 'opacity-50' : ''}`}
-                  >
-                    {on ? <LockOpen className="size-4" aria-hidden /> : <Lock className="size-4" aria-hidden />} {s.no}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
-      {rooms.data.length > 1 && (
-        <section className={panel}>
-          <h2 className="mb-3 text-lg text-dq-900">ทุกห้องพร้อมกัน</h2>
-          <ul className="flex flex-wrap gap-2">
-            {course.sessions.slice(1).map((s) => (
-              <li key={s.no} className="flex items-center gap-1 rounded-xl bg-dq-50 px-2 py-1 text-sm">
-                <span className="font-display">คาบ {s.no}</span>
-                <button type="button" className={btn.secondary} disabled={busy !== null} onClick={() => void toggle(`all:${s.no}`, s.no, true, null)}>
-                  เปิด
-                </button>
-                <button type="button" className={btn.danger} disabled={busy !== null} onClick={() => void toggle(`all:${s.no}`, s.no, false, null)}>
-                  ปิด
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-2xl text-ink">บทเรียน / เปิดคาบ</h1>
+        <p className="text-sm text-ink-2">นักเรียนเข้าได้เฉพาะคาบที่ครูเปิดให้ห้องตรงนี้</p>
+      </div>
+      {rooms.data.length === 0 && <p className="rounded-2xl bg-white p-4 text-ink-2 ring-1 ring-line">ยังไม่มีห้อง ม.5</p>}
+      <UnlockBoard
+        rooms={rooms.data.map((r) => ({ id: r.classroom_id, name: r.name, students: r.students }))}
+        sessions={course.sessions.map((s) => {
+          const u = findUnit(s.unit)
+          return { no: s.no, title: s.title, group: u ? `หน่วย ${u.no} · ${u.title}` : 'นอกหน่วย', alwaysOpen: s.no === 1 }
+        })}
+        isOpen={(no, room) => open.has(`${no}:${room}`)}
+        attended={started ? (no) => started.get(no) ?? 0 : undefined}
+        onSet={async (no, on, room) => {
+          await setUnlock(no, on, room)
+          rooms.reload()
+        }}
+        actions={(s) => (
+          <Link to={`/db/lesson/${s.no}`} className={unlockAction} aria-label={`ดูตัวอย่างคาบ ${s.no}`} title="ดูตัวอย่างแบบนักเรียน">
+            <Eye className="size-4" aria-hidden />
+          </Link>
+        )}
+      />
     </div>
   )
 }

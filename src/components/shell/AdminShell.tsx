@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { Eye, LogOut } from 'lucide-react'
+import { Eye, LogOut, Menu, X } from 'lucide-react'
 import { BRAND, type CourseKey } from '@/app/brand'
 import { useAuth } from '@/app/AuthContext'
 import { Backdrop, CrestMedallion, type NavItem } from './Shell'
+import { TeacherInbox } from './TeacherInbox'
+
+const TABS: Record<CourseKey, [string, string][]> = {
+  m3: [['/admin', 'ภาพรวม'], ['/admin/assignments', 'ตรวจงาน'], ['/admin/gradebook', 'คะแนน'], ['/admin/progress', 'นักเรียน']],
+  db: [['/db/admin', 'ภาพรวม'], ['/db/admin/grading', 'ตรวจงาน'], ['/db/admin/gradebook', 'คะแนน'], ['/db/admin/students', 'นักเรียน']],
+}
 
 // กรอบหน้าครูที่ใช้ร่วมกันทั้งสองวิชา: แบรนด์ · สลับวิชา · เมนู · ดูหน้านักเรียน · ออก
 export function AdminShell({ course, nav, previewTo, title }: { course: CourseKey; nav: NavItem[]; previewTo: string; title: string }) {
@@ -11,19 +17,26 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
   const navigate = useNavigate()
   const [leaving, setLeaving] = useState(false)
   const { pathname } = useLocation()
-  const menu = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false)
+  // แถบล่างบนมือถือ: เมนูที่ใช้บ่อยระหว่างสอน ที่เหลืออยู่ใน "เมนู"
+  const tabs = TABS[course].flatMap(([to, label]) => {
+    const item = nav.find((n) => n.to === to)
+    return item ? [{ ...item, label }] : []
+  })
 
-  // มือถือ: เมนูเป็นแถบเลื่อนแนวนอน เลื่อนให้เห็นหน้าที่เลือกอยู่เสมอ
   // หน้าครูไม่โชว์แถบเลื่อน
   useEffect(() => {
     document.documentElement.classList.add('tq-no-scrollbar')
     return () => document.documentElement.classList.remove('tq-no-scrollbar')
   }, [])
+  // เปลี่ยนหน้าแล้วปิดแผ่นเมนู
+  useEffect(() => setOpen(false), [pathname])
   useEffect(() => {
-    const nav = menu.current
-    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (nav && active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
-  }, [pathname])
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => (e.key === 'Escape' ? setOpen(false) : undefined)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
 
   useEffect(() => {
     const prev = document.title
@@ -42,27 +55,23 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr]">
       <Backdrop variant="faint" />
-      <aside className="tq-hide-scrollbar border-b border-line bg-gradient-to-b from-white to-surface/60 shadow-[8px_0_30px_-22px_rgb(20_45_100/0.45)] md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-b-0 md:border-r">
-        <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
+      <aside className="tq-hide-scrollbar sticky top-0 z-30 border-b border-line bg-white md:bg-gradient-to-b md:from-white md:to-surface/60 shadow-[8px_0_30px_-22px_rgb(20_45_100/0.45)] md:h-dvh md:overflow-y-auto md:border-b-0 md:border-r">
+        <div className="flex items-center gap-2.5 px-4 py-2 md:pb-3 md:pt-4">
           <CrestMedallion className="size-10" />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="font-bold tracking-tight text-ink">{BRAND.name}</p>
             <p className="text-xs text-ink-2">หน้าครู</p>
           </div>
-          <button
-            type="button"
-            onClick={() => void onLogout()}
-            disabled={leaving}
-            className="tq-press grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface disabled:opacity-50 md:hidden"
-            aria-label="ออกจากระบบ"
-          >
-            <LogOut className="size-5" aria-hidden />
-          </button>
+          <div className="w-32 shrink-0 md:hidden">
+            <CourseSwitch current={course} />
+          </div>
         </div>
 
-        <CourseSwitch current={course} />
+        <div className="hidden md:mx-3 md:mb-3 md:block">
+          <CourseSwitch current={course} />
+        </div>
 
-        <nav ref={menu} className="tq-hide-scrollbar relative flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:pb-0" aria-label="เมนูครู">
+        <nav className="hidden flex-col gap-1 px-3 md:flex" aria-label="เมนูครู">
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -97,9 +106,76 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
         </div>
       </aside>
       {/* หน้าครูใช้ความกว้างเต็มจอ (px ไม่ใช่ rem เพราะรากฟอนต์เปลี่ยนตามจอ) ตารางจะได้พอดีไม่ต้องเลื่อน */}
-      <main className="mx-auto w-full min-w-0 px-4 py-6 md:px-8 md:py-8">
+      <main className="mx-auto w-full min-w-0 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 md:px-8 md:pb-20 md:pt-8">
         <Outlet />
       </main>
+      <TeacherInbox course={course} />
+
+      {open && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด">
+          <button type="button" className="absolute inset-0 bg-ink/40" aria-label="ปิดเมนู" onClick={() => setOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="font-bold text-ink">เมนูทั้งหมด</p>
+              <button type="button" onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded-full text-ink-2 hover:bg-surface" aria-label="ปิด">
+                <X className="size-5" aria-hidden />
+              </button>
+            </div>
+            <nav className="grid grid-cols-3 gap-2" aria-label="เมนูครู">
+              {nav.map(({ to, label, icon: Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    `tq-press flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl p-2 text-center text-xs font-semibold ring-1 ${
+                      isActive ? 'bg-action-soft text-action-strong ring-action/40' : 'bg-surface/60 text-ink ring-line'
+                    }`
+                  }
+                >
+                  <Icon className="size-6 shrink-0" aria-hidden />
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Link to={previewTo} className="tq-press flex min-h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-ink ring-1 ring-line">
+                <Eye className="size-4" aria-hidden /> ดูหน้านักเรียน
+              </Link>
+              <button
+                type="button"
+                onClick={() => void onLogout()}
+                disabled={leaving}
+                className="tq-press flex min-h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-700 ring-1 ring-rose-200 disabled:opacity-50"
+              >
+                <LogOut className="size-4" aria-hidden /> {leaving ? 'กำลังออก…' : 'ออกจากระบบ'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="เมนูด่วน">
+        {tabs.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${isActive ? 'text-action-strong' : 'text-ink-2'}`}
+          >
+            <span className="relative">
+              <Icon className="size-6" aria-hidden />
+              {label === 'ตรวจงาน' && <span id="tq-inbox-slot" className="absolute -right-4 -top-1.5" />}
+            </span>
+            {label}
+          </NavLink>
+        ))}
+        <button type="button" onClick={() => setOpen(true)} aria-expanded={open} className="flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-ink-2">
+          <Menu className="size-6" aria-hidden />
+          เมนู
+        </button>
+      </nav>
     </div>
   )
 }
@@ -118,7 +194,7 @@ function CourseSwitch({ current }: { current: CourseKey }) {
     </Link>
   )
   return (
-    <div className="mx-3 mb-3 flex gap-1 rounded-2xl bg-surface p-1 ring-1 ring-line" role="group" aria-label="สลับวิชา">
+    <div className="flex gap-1 rounded-2xl bg-surface p-1 ring-1 ring-line" role="group" aria-label="สลับวิชา">
       {item('m3', '/admin', 'bg-m3-500')}
       {item('db', '/db/admin', 'bg-db-500')}
     </div>

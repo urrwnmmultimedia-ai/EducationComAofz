@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { Link } from 'react-router'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { CATEGORIES, CATEGORY_LABELS, parseWeights } from '@/lib/scoring'
@@ -15,6 +16,7 @@ export function AdminAssignmentsPage() {
     return { ...data, board, weights: parseWeights(settings.score_weights) }
   }, [])
 
+  useLive(state.reload, 'teacher')
   if (state.status === 'loading') return <LoadingBlock />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   const { assignments, sessions, weights, pending, board } = state.data

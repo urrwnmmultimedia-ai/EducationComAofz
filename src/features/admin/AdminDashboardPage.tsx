@@ -36,7 +36,7 @@ async function fetchDashboard() {
 
 export function AdminDashboardPage() {
   const state = useAsync(fetchDashboard, [])
-  useLive(state.reload, 'all')
+  useLive(state.reload, 'teacher')
   if (state.status === 'loading') return <LoadingBlock label="กำลังโหลดแดชบอร์ด…" />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   const { source, settings, online, attempts, questions, plan } = state.data

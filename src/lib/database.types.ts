@@ -257,6 +257,7 @@ export type LeaderboardRow = {
   number?: number | null // 036
   is_me: boolean
   score?: number // 040: คะแนนเก็บ 0–100
+  female?: boolean // 043: เพศของตัวละคร
 }
 
 export type SessionListItem = {

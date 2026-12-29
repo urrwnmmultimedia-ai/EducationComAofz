@@ -13,9 +13,10 @@ export interface BoardRow {
   classroom_name?: string | null
   number?: number | null
   score?: number // คะแนนเก็บ 0–100 (migration 040) · ฐานข้อมูลเก่าไม่มี
+  female?: boolean // เพศของตัวละคร (migration 043) · ฐานข้อมูลเก่าไม่มี
 }
 
-type Art = ComponentType<{ stage: number; className?: string; title?: string }>
+type Art = ComponentType<{ stage: number; className?: string; title?: string; female?: boolean }>
 
 // ข้อมูลเล็กใต้ชื่อ: ห้อง · เลขที่ (ฐานข้อมูลก่อน 036 ไม่มีเลขที่)
 export const rowMeta = (r: BoardRow) => [r.classroom_name, r.number != null ? `เลขที่ ${r.number}` : null].filter(Boolean).join(' · ')
@@ -120,7 +121,7 @@ export function LeaderboardList({
     const stage = scoreEvolutionOf(r.score ?? 0, stages).stage
     return (
       <span className="relative inline-block shrink-0" style={{ width: size, height: size }}>
-        <ArtC stage={stage.art} className={`size-full drop-shadow-[0_8px_6px_rgb(0_0_0/0.45)]`} title={stage.name} />
+        <ArtC stage={stage.art} className={`size-full drop-shadow-[0_8px_6px_rgb(0_0_0/0.45)]`} title={stage.name} female={r.female ?? (r.is_me ? undefined : false)} />
         {crowned && <Crown at={HEAD[world][stage.art] ?? [50, 25]} />}
         <span className={`absolute bottom-[14%] -right-[10%] block w-[40%] overflow-hidden rounded-full bg-white shadow-lg ring-gold-300 ${ring}`}>
           <Avatar name={r.avatar} className="aspect-square h-auto w-full rounded-full object-cover" />

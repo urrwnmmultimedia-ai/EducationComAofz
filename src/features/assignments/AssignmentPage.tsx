@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useEffect, useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { useViewer } from '@/features/student/viewer'
@@ -34,13 +35,19 @@ export function AssignmentView({ id, embedded = false, onSubmitted }: { id: stri
   const { student, isPreview } = useViewer()
   const studentId = student?.id ?? ''
   const state = useAsync(() => fetchAssignmentForStudent(id, studentId), [id, studentId])
+  useLive(state.reload, isPreview ? null : studentId || null)
+  // ฟอร์มเริ่มใหม่เฉพาะเมื่อครูตรวจ/ส่งคืน (การบันทึกของนักเรียนเองไม่ล้างสิ่งที่กำลังพิมพ์)
+  const graded = useRef({ id, stamp: '' })
+  if (graded.current.id !== id) graded.current = { id, stamp: '' }
+  const latest = state.data?.submission
+  if (latest && (latest.status === 'graded' || latest.status === 'returned')) graded.current.stamp = `${latest.status}:${latest.score}:${latest.feedback}`
 
   if (state.status === 'loading') return <LoadingBlock />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   if (!state.data) return <ErrorBlock message="ไม่พบงานนี้ หรือคาบของงานยังไม่เปิด" />
   return (
     <AssignmentForm
-      key={state.data.assignment.id}
+      key={`${state.data.assignment.id}:${graded.current.stamp}`}
       assignment={state.data.assignment}
       initial={state.data.submission}
       studentId={studentId}

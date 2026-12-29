@@ -51,6 +51,7 @@ const leaderboardSchema = z.object({
       number: z.number().nullable().optional(), // 036
       is_me: z.boolean().catch(false),
       score: num.optional(), // 040: คะแนนเก็บ 0–100
+      female: z.boolean().optional(), // 043
     }),
   ),
   // ห้อง ม.5 ให้ครูเลือก (นักเรียนได้รายการว่าง · ฐานข้อมูลก่อน 033 ไม่มี)

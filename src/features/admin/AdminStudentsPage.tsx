@@ -72,7 +72,7 @@ export function AdminStudentsPage({ course = M3 }: { course?: CourseKey }) {
       <ImportPanel course={course} onImported={state.reload} />
 
       <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-brand-100">
-        <table className={`w-full text-left text-sm ${editing ? 'max-md:min-w-[46rem]' : 'max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(5)]:hidden max-md:[&_tr>*:nth-child(6)]:hidden max-md:[&_td:first-child]:whitespace-nowrap'}`}>
+        <table className={`w-full text-left text-sm ${editing ? 'max-md:min-w-[46rem] max-md:[&_.roster-last]:hidden' : 'max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden max-md:[&_tr>*:nth-child(5)]:hidden max-md:[&_tr>*:nth-child(6)]:hidden max-md:[&_td:first-child]:whitespace-nowrap'}`}>
           <thead className="bg-brand-50 text-slate-600">
             <tr>
               <th className="px-3 py-2 font-medium">รหัส</th>
@@ -160,7 +160,11 @@ function ViewRow({ student: s, roomName, onEdit, onChanged }: { student: Student
     <tr className={`border-t border-brand-50 ${s.is_active ? '' : 'text-slate-400'}`}>
       <td className="px-3 py-2 font-mono">{s.student_code}</td>
       <td className="px-3 py-2">{s.prefix}</td>
-      <td className="px-3 py-2">{s.first_name}</td>
+      <td className="px-3 py-2">
+        {s.first_name}
+        {/* มือถือ: รวมนามสกุลไว้ช่องเดียวกับชื่อ */}
+        <span className="roster-last md:hidden"> {s.last_name}</span>
+      </td>
       <td className="px-3 py-2">{s.last_name}</td>
       <td className="px-3 py-2">{s.nickname}</td>
       <td className="px-3 py-2">{roomName}</td>

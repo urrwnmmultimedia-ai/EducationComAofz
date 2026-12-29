@@ -1,18 +1,29 @@
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useState } from 'react'
 import { Lock, RotateCcw } from 'lucide-react'
+import { EvoWall } from '@/components/evolution/EvoWall'
+import { isFemale } from '@/components/evolution/gender'
+import { ViewTabs } from '@/components/gradebook/GradebookKit'
+import { useLive } from '@/lib/useLive'
 import { ErrorBlock, LoadingBlock } from '@/components/StatusViews'
 import { useAsync } from '@/lib/useAsync'
 import { btn, displayName, formatDateTime, PageHeader, panel, RoomSelect } from './adminUi'
-import { CATEGORIES, CATEGORY_LABEL, evoScore, fetchStudentDetail, fetchStudents, resetSession, type Scores, type StudentDetail } from './dbqAdminApi'
+import { CATEGORIES, CATEGORY_LABEL, evoScore, fetchGradebook, fetchStudentDetail, fetchStudents, resetSession, type Scores, type StudentDetail } from './dbqAdminApi'
 import { gradeOf } from './gradebookModel'
-import { evolutionOf } from '../evolution'
+import { EVO_STAGES, evolutionOf } from '../evolution'
+import { EvolutionArt } from '../EvolutionArt'
 import { fetchGameTitles, gameTitle } from '../gameTitles'
 
 export function DbqAdminStudents() {
   const [params, setParams] = useSearchParams()
   const room = params.get('room')
   const res = useAsync(() => fetchStudents(room), [room])
+  const gb = useAsync(() => fetchGradebook(room), [room])
+  const [view, setView] = useState<'cards' | 'table'>('cards')
+  useLive(() => {
+    res.reload()
+    gb.reload()
+  }, 'teacher')
 
   return (
     <div className="space-y-4">
@@ -24,7 +35,35 @@ export function DbqAdminStudents() {
       </PageHeader>
       {res.status === 'loading' && <LoadingBlock />}
       {res.status === 'error' && <ErrorBlock message={res.error} onRetry={res.reload} />}
-      {res.status === 'success' && (
+      <ViewTabs
+        value={view}
+        onChange={setView}
+        tabs={[
+          { id: 'cards', label: '🐃 การ์ดวิวัฒนาการ' },
+          { id: 'table', label: '📋 ตารางความคืบหน้า' },
+        ]}
+      />
+      {view === 'cards' && gb.status === 'loading' && <LoadingBlock />}
+      {view === 'cards' && gb.status === 'error' && <ErrorBlock message={gb.error} onRetry={gb.reload} />}
+      {view === 'cards' && gb.status === 'success' && (
+        <EvoWall
+          stages={EVO_STAGES}
+          art={EvolutionArt}
+          rows={gb.data.rows
+            .filter((r) => r.is_active)
+            .map((r) => ({
+              id: r.id,
+              name: displayName(r),
+              room: r.classroom_name ?? '-',
+              number: r.number,
+              score: evoScore(r.scores),
+              grade: gradeOf(r.scores),
+              to: `/db/admin/students/${r.id}`,
+              female: isFemale(r.name), // ชื่อเต็มขึ้นต้นด้วยคำนำหน้า
+            }))}
+        />
+      )}
+      {view === 'table' && res.status === 'success' && (
         <div className={`${panel} overflow-x-auto`}>
           {res.data.length === 0 ? (
             <p className="text-slate-500">ยังไม่มีนักเรียนในห้องนี้</p>
@@ -106,6 +145,7 @@ export function ScoreBreakdown({ scores }: { scores: Scores }) {
 export function DbqAdminStudentDetail() {
   const id = useParams().studentId ?? ''
   const res = useAsync(() => Promise.all([fetchStudentDetail(id), fetchGameTitles()]), [id])
+  useLive(res.reload, 'teacher')
   if (res.status === 'loading') return <LoadingBlock />
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
   const [d, titles] = res.data

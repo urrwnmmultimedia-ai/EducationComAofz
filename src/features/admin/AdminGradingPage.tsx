@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/useLive'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Button } from '@/components/Button'
@@ -34,6 +35,7 @@ const STATUS_TEXT: Record<SubmissionRow['status'] | 'none', string> = {
 export function AdminGradingPage() {
   const id = useParams().id ?? ''
   const state = useAsync(() => fetchGradingData(id), [id])
+  useLive(state.reload, 'teacher')
   if (state.status === 'loading') return <LoadingBlock />
   if (state.status === 'error') return <ErrorBlock message={state.error} onRetry={state.reload} />
   if (!state.data) return <ErrorBlock message="ไม่พบงานนี้" />
@@ -43,6 +45,8 @@ export function AdminGradingPage() {
 function Grader({ data }: { data: GradingData }) {
   const { assignment, classrooms } = data
   const [subs, setSubs] = useState<SubmissionRow[]>(data.submissions)
+  // นักเรียนส่งงานเข้ามาระหว่างตรวจ: รายชื่อและสถานะอัปเดตเอง (คะแนน/คอมเมนต์ที่กำลังพิมพ์ไม่หาย)
+  useEffect(() => setSubs(data.submissions), [data.submissions])
   // มาจากตารางสถานะการตรวจ: ?room=<ห้อง>&show=pending|returned|all
   const [params] = useSearchParams()
   const roomParam = params.get('room')
@@ -59,6 +63,10 @@ function Grader({ data }: { data: GradingData }) {
   const visible = filter === 'all' ? students : students.filter((s) => subByStudent.get(s.id)?.status === (filter === 'pending' ? 'submitted' : 'returned'))
   const [selectedId, setSelectedId] = useState<string | null>(visible[0]?.id ?? null)
   const selected = students.find((s) => s.id === selectedId) ?? visible[0] ?? null
+  // ล็อกคนที่กำลังตรวจไว้ งานใหม่ที่แทรกเข้ามาจะได้ไม่สลับแผงตรวจกลางคัน
+  useEffect(() => {
+    if (selected && selected.id !== selectedId) setSelectedId(selected.id)
+  }, [selected, selectedId])
 
   const pendingCount = students.filter((s) => subByStudent.get(s.id)?.status === 'submitted').length
   // รอตรวจของแต่ละห้อง (บอกในตัวเลือกห้อง ว่าห้องไหนตรวจครบแล้ว)
@@ -149,20 +157,20 @@ function Grader({ data }: { data: GradingData }) {
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-        <aside className="max-h-[70vh] overflow-y-auto rounded-3xl bg-white p-2 shadow-sm ring-1 ring-brand-100">
+        <aside className="min-w-0 overflow-x-auto lg:max-h-[70vh] lg:overflow-y-auto rounded-3xl bg-white p-2 shadow-sm ring-1 ring-brand-100">
           {visible.length === 0 ? (
             <p className="p-4 text-center text-sm text-slate-500">{filter === 'pending' ? 'ไม่มีงานรอตรวจ 🎉' : 'ไม่มีนักเรียน'}</p>
           ) : (
-            <ul>
+            <ul className="flex gap-1 lg:block">
               {visible.map((s) => {
                 const sub = subByStudent.get(s.id)
                 const st = sub?.status ?? 'none'
                 return (
-                  <li key={s.id}>
+                  <li key={s.id} className="shrink-0">
                     <button
                       type="button"
                       onClick={() => setSelectedId(s.id)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm ${selected?.id === s.id ? 'bg-brand-100' : 'hover:bg-brand-50'}`}
+                      className={`flex min-h-11 w-full items-center whitespace-nowrap lg:whitespace-normal justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm ${selected?.id === s.id ? 'bg-brand-100' : 'hover:bg-brand-50'}`}
                     >
                       <span className="min-w-0 break-words">
                         <span className="text-slate-400">{s.number ?? '-'}.</span> {s.nickname || s.first_name}
@@ -233,7 +241,8 @@ function GradePanel({
     return () => {
       cancelled = true
     }
-  }, [submission?.file_paths])
+    // โหลดลิงก์ไฟล์ใหม่เฉพาะเมื่อรายการไฟล์เปลี่ยนจริง
+  }, [submission?.file_paths.join('|')])
 
   const late = submission?.submitted_at ? isLate({ dueAt: assignment.due_at }, { submittedAt: submission.submitted_at }) : false
 
@@ -392,7 +401,8 @@ function GradePanel({
             min={0}
             max={max}
             step={0.5}
-            autoFocus
+            // จอสัมผัส: ไม่โฟกัสเอง ไม่งั้นจอเด้งข้ามงานนักเรียนและคีย์บอร์ดบัง
+            autoFocus={window.matchMedia?.('(pointer: fine)').matches}
             className="rounded-xl border-2 border-brand-100 bg-white px-3 py-2 font-display text-xl"
             value={score}
             onChange={(e) => {
@@ -437,23 +447,23 @@ function GradePanel({
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button loading={status === 'saving'} onClick={() => void save('graded', true)}>
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 grid grid-cols-3 items-center gap-2 border-t border-line bg-white/95 px-4 py-2 backdrop-blur md:static md:mx-0 md:flex md:flex-wrap md:gap-3 md:border-0 md:bg-transparent md:p-0">
+        <Button className="col-span-3" loading={status === 'saving'} onClick={() => void save('graded', true)}>
           บันทึกคะแนน แล้วไปคนถัดไป
         </Button>
-        <Button variant="secondary" disabled={status === 'saving'} onClick={() => void save('graded', true, max)}>
-          ✓ ให้เต็ม {max} แล้วไปคนถัดไป
+        <Button variant="secondary" className="max-md:px-2 max-md:text-xs" disabled={status === 'saving'} onClick={() => void save('graded', true, max)}>
+          ✓ ให้เต็ม {max} <span className="max-md:hidden">แล้วไปคนถัดไป</span>
         </Button>
-        <Button variant="secondary" disabled={status === 'saving'} onClick={() => void save('graded', false)}>
+        <Button variant="secondary" className="max-md:px-2 max-md:text-xs" disabled={status === 'saving'} onClick={() => void save('graded', false)}>
           บันทึกคะแนน
         </Button>
         {assignment.type !== 'score_only' && submission && submission.status !== 'draft' && submission.status !== 'returned' && (
-          <Button variant="ghost" disabled={status === 'saving'} onClick={() => void save('returned', true)}>
+          <Button variant="ghost" className="max-md:px-2 max-md:text-xs" disabled={status === 'saving'} onClick={() => void save('returned', true)}>
             ↩ ส่งคืนให้แก้
           </Button>
         )}
-        {status === 'saved' && <span className="text-mint-500">บันทึกแล้ว ✓</span>}
-        {message && <span className="text-rose-600">{message}</span>}
+        {status === 'saved' && <span className="col-span-3 text-mint-500">บันทึกแล้ว ✓</span>}
+        {message && <span className="col-span-3 text-rose-600">{message}</span>}
       </div>
     </section>
   )

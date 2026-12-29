@@ -32,19 +32,20 @@ export function throttled(run: () => void, gapMs: number, delayMs: () => number,
 }
 
 // โหลดใหม่เมื่อคะแนน/ความคืบหน้าเปลี่ยน
-//   who = id นักเรียน (เฉพาะของคนนั้น + ส่วนกลาง) · 'all' (ของทุกคน: อันดับ/หน้าครู) · null = ไม่ฟัง
+//   who = id นักเรียน (เฉพาะของคนนั้น + ส่วนกลาง) · 'all' (ของทุกคน: อันดับ) · 'teacher' (ของทุกคน แต่ครูคนเดียว จึงอัปเดตเร็วกว่า) · null = ไม่ฟัง
 export function useLive(reload: () => void, who: string | null) {
   const latest = useRef(reload)
   latest.current = reload
 
   useEffect(() => {
     if (!who) return
-    const all = who === 'all'
+    const teacher = who === 'teacher'
+    const all = who === 'all' || teacher
     // หน้ารวมทุกคนมีสัญญาณถี่และคิดหนักกว่า จึงเว้น 10 วินาที · สุ่มหน่วงกันทั้งห้องยิงพร้อมกัน
     const t = throttled(
       () => latest.current(),
-      all ? 10_000 : 3_000,
-      () => 800 + Math.random() * (all ? 4_000 : 1_000),
+      teacher ? 5_000 : all ? 10_000 : 3_000,
+      () => (teacher ? 500 : 800 + Math.random() * (all ? 4_000 : 1_000)),
       () => document.visibilityState !== 'hidden',
     )
     let dropped = false

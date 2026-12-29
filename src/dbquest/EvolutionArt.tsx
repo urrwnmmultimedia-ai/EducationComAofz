@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from 'react'
+import { useContext, useId, type ReactNode } from 'react'
 import { DepthDefs } from '@/components/evolution/depth'
+import { ArtGender, Bow, BOW, Lashes } from '@/components/evolution/gender'
 
-// ภาพวิวัฒนาการ 8 ขั้น (SVG ในโค้ด สไตล์เดียวกัน): เจ้าทุยน้อย → … → มนุษย์ฐานข้อมูล
+// ภาพวิวัฒนาการ 8 ขั้นหลัก + 4 ขั้นย่อย (SVG ในโค้ด สไตล์เดียวกัน): เจ้าทุยน้อย → … → มนุษย์ฐานข้อมูล
 
 const C = {
   hide: '#7b8aa3',
@@ -22,12 +23,13 @@ const C = {
   book: '#1f56d6',
   sky: '#1c8bdf',
   suit: '#1d2b63',
-  cape: '#6a3fd4',
-  neon: '#2fd4f0',
+  // สีระหว่างทางจากหนังควายเป็นผิวคน
+  mid1: '#a99ca3',
+  mid2: '#dcb59c',
 }
 
-// ความยาวเขาของแต่ละภาพ: ควายเขายาว → พัฒนาขึ้นเขาสั้นลง → เป็นคนไม่มีเขา (เรียงตาม STAGES)
-const HORN = { calf: 1.5, walk: 1.42, ears: 1.34, pencil: 1.26, rise: 1.18, ask: 1.05, read: 0.95, note: 0.84, stand: 0.72, key: 0.6, half: 0.46 }
+// ความยาวเขา: ลูกควายเขางอกยาวขึ้น (0–40) แล้วสั้นลงเรื่อย ๆ เมื่อกลายเป็นคน (50–75)
+const HORN = { calf: 0.45, walk: 0.62, ears: 0.78, pencil: 0.92, rise: 1.05, ask: 1.05, read: 0.96, note: 0.86, stand: 0.76, key: 0.62, half: 0.44 }
 
 // เขาหนึ่งข้าง: โคนอยู่ที่ (x, y) ต้องวาดก่อนหัว ให้หัวทับโคนจะได้ติดกับตัว · dir -1 = ซ้าย, 1 = ขวา
 function Horn({ x, y, dir, size }: { x: number; y: number; dir: 1 | -1; size: number }) {
@@ -39,65 +41,75 @@ function Horn({ x, y, dir, size }: { x: number; y: number; dir: 1 | -1; size: nu
   )
 }
 
-function BuffaloFace({ cy = 42, glasses = false, horn }: { cy?: number; glasses?: boolean; horn: number }) {
+// หัวตัวเดียวกันทุกขั้น: m = 0 หัวควาย → 1 หน้าคน (ปากยื่นหด หูเล็กลง สีผิวเปลี่ยน มีผม)
+function Head({ cy, horn, m = 0, skin = C.hide, glasses = false }: { cy: number; horn: number; m?: number; skin?: string; glasses?: boolean }) {
+  const rx = 20 - 4 * m
+  const ear = 60 - rx - 2
+  const female = useContext(ArtGender)
   return (
     <g className="ev-head">
-      <Horn x={47} y={cy - 11} dir={-1} size={horn} />
-      <Horn x={73} y={cy - 11} dir={1} size={horn} />
-      <ellipse cx="38" cy={cy - 4} rx="7" ry="4" fill={C.hideDark} transform={`rotate(-20 38 ${cy - 4})`} />
-      <ellipse cx="82" cy={cy - 4} rx="7" ry="4" fill={C.hideDark} transform={`rotate(20 82 ${cy - 4})`} />
-      <ellipse cx="60" cy={cy} rx="20" ry="18" fill={C.hide} />
-      <ellipse cx="60" cy={cy + 9} rx="13" ry="8" fill={C.nose} />
-      <circle cx="55" cy={cy + 9} r="1.8" fill={C.hideDark} />
-      <circle cx="65" cy={cy + 9} r="1.8" fill={C.hideDark} />
-      <circle cx="52" cy={cy - 3} r="2.6" fill={C.eye} />
-      <circle cx="68" cy={cy - 3} r="2.6" fill={C.eye} />
-      <circle cx="52.8" cy={cy - 3.8} r="0.9" fill="#fff" />
-      <circle cx="68.8" cy={cy - 3.8} r="0.9" fill="#fff" />
+      {female && m >= 0.8 && (
+        // ผมยาวของร่างหญิง (อยู่หลังหน้า)
+        <path d={`M${60 - rx - 1} ${cy - 6}Q${60 - rx - 7} ${cy + 16} ${60 - rx - 2} ${cy + 24}Q${60 - rx + 8} ${cy + 22} ${60 - rx + 5} ${cy + 6}H${60 + rx - 5}Q${60 + rx - 8} ${cy + 22} ${60 + rx + 2} ${cy + 24}Q${60 + rx + 7} ${cy + 16} ${60 + rx + 1} ${cy - 6}Q60 ${cy - 30} ${60 - rx - 1} ${cy - 6}Z`} fill={C.hair} />
+      )}
+      {horn > 0 && <Horn x={60 - rx + 7} y={cy - 11} dir={-1} size={horn} />}
+      {horn > 0 && <Horn x={60 + rx - 7} y={cy - 11} dir={1} size={horn} />}
+      {m < 1 ? (
+        <>
+          <ellipse cx={ear} cy={cy - 3} rx={7 - 2 * m} ry={4 - m} fill={skin} transform={`rotate(-20 ${ear} ${cy - 3})`} />
+          <ellipse cx={120 - ear} cy={cy - 3} rx={7 - 2 * m} ry={4 - m} fill={skin} transform={`rotate(20 ${120 - ear} ${cy - 3})`} />
+        </>
+      ) : (
+        // คนเต็มตัว: หูกลมข้างหัว
+        [60 - rx, 60 + rx].map((x) => <ellipse key={x} cx={x} cy={cy + 1} rx="3.4" ry="4.6" fill={skin} />)
+      )}
+      <ellipse cx="60" cy={cy} rx={rx} ry={18 - 2 * m} fill={skin} />
+      {m > 0 && <path d={`M${60 - rx + 2} ${cy - 7}q${rx - 2} ${-14 - 6 * m} ${2 * rx - 4} 0q${-rx + 2} ${-3 - 2 * m} ${-2 * rx + 4} 0z`} fill={C.hair} />}
+      <ellipse cx="60" cy={cy + 9 - m} rx={13 - 9 * m} ry={8 - 5.4 * m} fill={m > 0.5 ? C.skinShade : C.nose} />
+      <circle cx={60 - 5 + 3 * m} cy={cy + 9 - m} r={1.8 - m} fill={C.hideDark} />
+      <circle cx={60 + 5 - 3 * m} cy={cy + 9 - m} r={1.8 - m} fill={C.hideDark} />
+      {m > 0 && <path d={`M55 ${cy + 12}q5 ${2 + 2 * m} 10 0`} stroke={C.eye} strokeWidth="1.5" fill="none" strokeLinecap="round" />}
+      {[52, 68].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy={cy - 2} r="2.6" fill={C.eye} />
+          <circle cx={x + 0.8} cy={cy - 2.8} r="0.9" fill="#fff" />
+        </g>
+      ))}
+      {female && (
+        <>
+          <Lashes x={52} y={cy - 2} r={glasses ? 5.5 : 3} side={-1} />
+          <Lashes x={68} y={cy - 2} r={glasses ? 5.5 : 3} side={1} />
+        </>
+      )}
       {glasses && (
         <g fill="none" stroke={C.line} strokeWidth="1.8">
-          <circle cx="52" cy={cy - 3} r="6" />
-          <circle cx="68" cy={cy - 3} r="6" />
-          <path d={`M58 ${cy - 3}h4`} />
+          <circle cx="52" cy={cy - 2} r="6" />
+          <circle cx="68" cy={cy - 2} r="6" />
+          <path d={`M58 ${cy - 2}h4`} />
         </g>
       )}
+      {female && <Bow x={60 + rx - 7} y={cy - 16 + m * 2} s={0.95} />}
     </g>
   )
 }
 
-function Stage0() {
-  // ควายเดินสี่ขา (มองข้าง)
-  return (
-    <>
-      <ellipse cx="60" cy="102" rx="38" ry="5" fill="#0f1f3d" opacity=".08" />
-      <path d="M95 70c8 2 10 10 6 16" stroke={C.hideDark} strokeWidth="3" fill="none" strokeLinecap="round" />
-      {[44, 54, 78, 88].map((x) => (
-        <rect key={x} x={x - 4} y="76" width="8" height="24" rx="3" fill={C.hideDark} />
-      ))}
-      <ellipse cx="68" cy="70" rx="30" ry="18" fill={C.hide} />
-      <ellipse cx="66" cy="78" rx="18" ry="8" fill={C.belly} opacity=".6" />
-      <Horn x={32} y={47} dir={-1} size={HORN.calf} />
-      <Horn x={45} y={47} dir={1} size={HORN.calf} />
-      <ellipse cx="38" cy="58" rx="16" ry="14" fill={C.hide} />
-      <ellipse cx="28" cy="64" rx="9" ry="7" fill={C.nose} />
-      <circle cx="25" cy="64" r="1.5" fill={C.hideDark} />
-      <circle cx="40" cy="54" r="2.6" fill={C.eye} />
-      <circle cx="40.8" cy="53.2" r="0.9" fill="#fff" />
-    </>
-  )
+function Shadow({ rx = 30, cy = 106 }: { rx?: number; cy?: number }) {
+  return <ellipse cx="60" cy={cy} rx={rx} ry="4.5" fill="#0f1f3d" opacity=".1" />
 }
 
-function Stage1() {
-  // นั่ง + เครื่องหมายคำถามทอง
+function StageAsk() {
+  // ทุยช่างสงสัย: นั่งกับพื้น ยกมือเกาคาง มีเครื่องหมายคำถาม
   return (
     <>
-      <ellipse cx="60" cy="104" rx="30" ry="5" fill="#0f1f3d" opacity=".08" />
-      <ellipse cx="60" cy="84" rx="26" ry="20" fill={C.hide} />
-      <ellipse cx="60" cy="88" rx="15" ry="12" fill={C.belly} opacity=".7" />
-      <ellipse cx="42" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <ellipse cx="78" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <BuffaloFace cy={50} horn={HORN.ask} />
-      <g transform="translate(103 14)">
+      <Shadow />
+      <ellipse cx="60" cy="90" rx="23" ry="15" fill={C.hide} />
+      <ellipse cx="60" cy="93" rx="13" ry="9" fill={C.belly} opacity=".7" />
+      <ellipse cx="42" cy="102" rx="10" ry="5" fill={C.hideDark} />
+      <ellipse cx="78" cy="102" rx="10" ry="5" fill={C.hideDark} />
+      <Head cy={60} horn={HORN.ask} />
+      <path d="M82 92q4-10-9-14" stroke={C.hide} strokeWidth="8" fill="none" strokeLinecap="round" />
+      <circle cx="73" cy="78" r="4.5" fill={C.hideDark} />
+      <g transform="translate(103 24)">
         <circle r="11" fill={C.gold} />
         <path d="M-3.5-3c0-4 7-4 7 0 0 3-3.5 3-3.5 6" stroke="#fff" strokeWidth="2.6" fill="none" strokeLinecap="round" />
         <circle cy="7" r="1.6" fill="#fff" />
@@ -106,44 +118,133 @@ function Stage1() {
   )
 }
 
-function Stage2() {
-  // นั่งอ่านหนังสือ + แว่น
+function StageRead() {
+  // ทุยหัดอ่าน: คุกเข่าตัวสูงขึ้น ใส่แว่น อ่านตาราง
   return (
     <>
-      <ellipse cx="60" cy="104" rx="30" ry="5" fill="#0f1f3d" opacity=".08" />
-      <ellipse cx="60" cy="84" rx="26" ry="20" fill={C.hide} />
-      <ellipse cx="42" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <ellipse cx="78" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <BuffaloFace cy={48} glasses horn={HORN.read} />
-      <path d="M40 80l20 4 20-4v18l-20 4-20-4z" fill={C.book} />
-      <path d="M60 84v18" stroke="#fff" strokeWidth="1.5" />
-      <path d="M45 86h10M45 90h10M65 86h10M65 90h10" stroke="#fff" strokeWidth="1.2" opacity=".8" />
-      <ellipse cx="38" cy="88" rx="5" ry="6" fill={C.hideDark} />
-      <ellipse cx="82" cy="88" rx="5" ry="6" fill={C.hideDark} />
+      <Shadow />
+      <ellipse cx="60" cy="85" rx="22" ry="19" fill={C.hide} />
+      <ellipse cx="45" cy="102" rx="12" ry="5.5" fill={C.hideDark} />
+      <ellipse cx="75" cy="102" rx="12" ry="5.5" fill={C.hideDark} />
+      <Head cy={52} horn={HORN.read} glasses />
+      <path d="M38 76l22 5 22-5v19l-22 5-22-5z" fill={C.book} />
+      <path d="M60 81v19" stroke="#fff" strokeWidth="1.5" />
+      <path d="M43 83l12 2.6M43 89l12 2.6M65 85.6l12-2.6M65 91.6l12-2.6" stroke="#fff" strokeWidth="1.3" opacity=".85" />
+      <circle cx="38" cy="86" r="5.5" fill={C.hideDark} />
+      <circle cx="82" cy="86" r="5.5" fill={C.hideDark} />
     </>
   )
 }
 
 function StageNote() {
-  // ทุยนักจดบันทึก: นั่งจดข้อมูลลงตารางบนคลิปบอร์ด ถือดินสอ
+  // ทุยนักจดบันทึก: ย่อเข่ากำลังจะลุก สะพายกระเป๋า จดลงตาราง
   return (
     <>
-      <ellipse cx="60" cy="104" rx="30" ry="5" fill="#0f1f3d" opacity=".08" />
-      <ellipse cx="60" cy="84" rx="26" ry="20" fill={C.hide} />
-      <ellipse cx="42" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <ellipse cx="78" cy="100" rx="9" ry="5" fill={C.hideDark} />
-      <BuffaloFace cy={46} glasses horn={HORN.note} />
-      <rect x="40" y="72" width="34" height="28" rx="3" fill="#b07a45" />
-      <rect x="43" y="76" width="28" height="22" rx="1.5" fill="#fff" />
-      <rect x="51" y="70" width="12" height="5" rx="1.5" fill="#8d9cb6" />
-      <path d="M43 82h28M43 88h28M43 93h28M52 76v22M62 76v22" stroke={C.book} strokeWidth="1" opacity=".75" />
-      <rect x="43" y="76" width="28" height="6" fill={C.book} opacity=".25" />
-      <ellipse cx="38" cy="88" rx="5" ry="6" fill={C.hideDark} />
-      <g transform="rotate(-35 82 82)">
-        <rect x="79" y="70" width="5" height="20" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
-        <path d="M79 90h5l-2.5 5z" fill="#f3e6c8" />
+      <Shadow rx={26} />
+      <path d="M50 86q-14 6-4 18M70 86q14 6 4 18" stroke={C.hideDark} strokeWidth="10" fill="none" strokeLinecap="round" />
+      <ellipse cx="60" cy="77" rx="20" ry="19" fill={C.hide} />
+      <path d="M46 62l24 26" stroke={C.shorts} strokeWidth="4" />
+      <rect x="68" y="82" width="15" height="13" rx="4" fill={C.shorts} />
+      <Head cy={46} horn={HORN.note} glasses />
+      <rect x="34" y="68" width="30" height="27" rx="3" fill="#b07a45" />
+      <rect x="37" y="72" width="24" height="21" rx="1.5" fill="#fff" />
+      <rect x="44" y="66" width="10" height="5" rx="1.5" fill="#8d9cb6" />
+      <rect x="37" y="72" width="24" height="6" fill={C.book} opacity=".3" />
+      <path d="M37 78h24M37 84h24M37 89h24M45 72v21M53 72v21" stroke={C.book} strokeWidth="1" opacity=".75" />
+      <circle cx="35" cy="84" r="5" fill={C.hideDark} />
+      <g transform="rotate(35 68 80)">
+        <rect x="66" y="68" width="4.5" height="18" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
+        <path d="M66 86h4.5l-2.25 5z" fill="#f3e6c8" />
       </g>
-      <ellipse cx="80" cy="88" rx="5" ry="6" fill={C.hideDark} />
+      <circle cx="69" cy="80" r="5" fill={C.hideDark} />
+    </>
+  )
+}
+
+// ร่างยืนสองขา (65–75): ยิ่งคะแนนสูง ตัวยิ่งสูง · skin = สีแขนขาที่ค่อย ๆ เป็นสีผิวคน
+function Standing({ top, skin, hoof }: { top: number; skin: string; hoof: string }) {
+  const hip = top + 27
+  const female = useContext(ArtGender)
+  return (
+    <>
+      <Shadow rx={24} cy={108} />
+      {[48, 63].map((x) => (
+        <g key={x}>
+          <rect x={x} y={hip + 6} width="9" height={101 - hip} rx="3" fill={skin} />
+          <rect x={x - 1.5} y="102" width="12" height="6" rx="3" fill={hoof} />
+        </g>
+      ))}
+      {female ? (
+        <path data-skirt d={`M43 ${hip}h34l6 16q-23 5-46 0z`} fill={C.shorts} />
+      ) : (
+        <rect x="42" y={hip} width="36" height="11" rx="3" fill={C.shorts} />
+      )}
+      <Shirt y={top} h={29} />
+    </>
+  )
+}
+
+function StageStand() {
+  // ทุยยืนสองขา: ยืนตรงครั้งแรก ใส่เสื้อนักเรียน ถือแผนผังความสัมพันธ์ของตาราง
+  return (
+    <>
+      <Standing top={58} skin={C.hide} hoof={C.hideDark} />
+      <path d="M41 65L32 82M79 65l9 14" stroke={C.hide} strokeWidth="8.5" fill="none" strokeLinecap="round" />
+      <circle cx="32" cy="83" r="5" fill={C.hideDark} />
+      <rect x="80" y="72" width="28" height="24" rx="3" fill="#fff" stroke={C.book} strokeWidth="1.6" />
+      <g fill={C.book}>
+        <rect x="84" y="76" width="9" height="7" rx="1" />
+        <rect x="96" y="76" width="9" height="7" rx="1" />
+        <rect x="90" y="87" width="9" height="6" rx="1" />
+      </g>
+      <path d="M88.500 83v2.500h12v-2.500M94.500 85.500v2" stroke={C.book} strokeWidth="1.2" fill="none" />
+      <circle cx="82" cy="84" r="5" fill={C.hideDark} />
+      <Head cy={40} horn={HORN.stand} glasses />
+    </>
+  )
+}
+
+function StageKey() {
+  // ทุยถือกุญแจ: สูงขึ้น หน้าเริ่มเป็นคน ผูกเนกไท ชูกุญแจทอง (คีย์หลัก)
+  return (
+    <>
+      <Standing top={54} skin={C.mid1} hoof={C.hideDark} />
+      <path d="M60 60l-4 6 4 16 4-16z" fill={C.book} />
+      <path d="M41 61L31 80" stroke={C.mid1} strokeWidth="8.5" fill="none" strokeLinecap="round" />
+      <circle cx="31" cy="81" r="4.5" fill={C.mid1} />
+      <path d="M79 61q12-2 13-19" stroke={C.mid1} strokeWidth="8.5" fill="none" strokeLinecap="round" />
+      <g transform="translate(97 20) rotate(20)">
+        <circle r="8" fill={C.gold} stroke={C.goldDark} strokeWidth="1.4" />
+        <circle r="3.2" fill="#fff7dc" stroke={C.goldDark} strokeWidth="1" />
+        <rect x="-2" y="7" width="4" height="18" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth="1" />
+        <rect x="2" y="17" width="5" height="3" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
+        <rect x="2" y="21" width="4" height="3" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
+      </g>
+      <circle cx="92" cy="42" r="4.5" fill={C.mid1} />
+      <text x="105" y="58" textAnchor="middle" fontSize="8" fontWeight="800" fill={C.goldDark}>
+        PK
+      </text>
+      <Head cy={36} horn={HORN.key} m={0.4} skin={C.mid1} glasses />
+    </>
+  )
+}
+
+function StageHalf() {
+  // ครึ่งทุยครึ่งคน: หน้าคนแล้ว ยังมีเขาและหูทุยเล็ก ๆ พิมพ์ SQL บนแท็บเล็ต
+  return (
+    <>
+      <Standing top={50} skin={C.mid2} hoof={C.suit} />
+      <path d="M60 56l-4 6 4 15 4-15z" fill={C.book} />
+      <path d="M41 57q-13 8-2 24M79 57q13 8 2 24" stroke={C.mid2} strokeWidth="8" fill="none" strokeLinecap="round" />
+      <rect x="39" y="66" width="42" height="26" rx="3.5" fill={C.line} />
+      <rect x="42" y="69" width="36" height="20" rx="1.5" fill={C.sky} />
+      <text x="60" y="77" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="#fff">
+        SELECT *
+      </text>
+      <path d="M45 81h30M45 85h30M55 81v8M66 81v8" stroke="#fff" strokeWidth=".9" opacity=".85" />
+      <circle cx="39" cy="82" r="4.5" fill={C.mid2} />
+      <circle cx="81" cy="82" r="4.5" fill={C.mid2} />
+      <Head cy={32} horn={HORN.half} m={0.8} skin={C.mid2} glasses />
     </>
   )
 }
@@ -158,151 +259,58 @@ function Shirt({ y = 62, h = 30 }: { y?: number; h?: number }) {
   )
 }
 
-function Stage3() {
-  // ยืนสองขา ใส่เสื้อนักเรียน ถือหนังสือ
-  return (
-    <>
-      <ellipse cx="60" cy="108" rx="24" ry="4" fill="#0f1f3d" opacity=".08" />
-      <rect x="47" y="90" width="10" height="16" rx="3" fill={C.hideDark} />
-      <rect x="63" y="90" width="10" height="16" rx="3" fill={C.hideDark} />
-      <rect x="42" y="86" width="36" height="10" rx="3" fill={C.shorts} />
-      <Shirt y={56} h={30} />
-      <rect x="30" y="62" width="9" height="22" rx="4" fill={C.hide} />
-      <rect x="81" y="62" width="9" height="22" rx="4" fill={C.hide} />
-      <rect x="84" y="70" width="14" height="18" rx="2" fill={C.book} />
-      <BuffaloFace cy={36} glasses horn={HORN.stand} />
-    </>
-  )
-}
-
-function StageKey() {
-  // ทุยถือกุญแจ: ยืนสองขา ชูกุญแจทอง (คีย์หลัก)
-  return (
-    <>
-      <ellipse cx="60" cy="108" rx="24" ry="4" fill="#0f1f3d" opacity=".08" />
-      <rect x="47" y="90" width="10" height="16" rx="3" fill={C.hideDark} />
-      <rect x="63" y="90" width="10" height="16" rx="3" fill={C.hideDark} />
-      <rect x="42" y="86" width="36" height="10" rx="3" fill={C.shorts} />
-      <Shirt y={56} h={30} />
-      <rect x="30" y="62" width="9" height="22" rx="4" fill={C.hide} />
-      <path d="M81 66 C88 60 90 52 90 46" stroke={C.hide} strokeWidth="9" strokeLinecap="round" fill="none" />
-      <g transform="translate(92 26) rotate(20)">
-        <circle r="8" fill={C.gold} stroke={C.goldDark} strokeWidth="1.4" />
-        <circle r="3.2" fill="#fff7dc" stroke={C.goldDark} strokeWidth="1" />
-        <rect x="-2" y="7" width="4" height="18" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth="1" />
-        <rect x="2" y="17" width="5" height="3" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
-        <rect x="2" y="21" width="4" height="3" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
-      </g>
-      <text x="100" y="58" textAnchor="middle" fontSize="8" fontWeight="800" fill={C.goldDark}>
-        PK
-      </text>
-      <BuffaloFace cy={36} glasses horn={HORN.key} />
-    </>
-  )
-}
-
-function Stage4() {
-  // ครึ่งทุยครึ่งคน: หน้าคน แต่ยังมีเขาเล็ก ๆ หูทุย ถือแท็บเล็ต
-  return (
-    <>
-      <ellipse cx="60" cy="110" rx="24" ry="4" fill="#0f1f3d" opacity=".08" />
-      <rect x="48" y="92" width="9" height="16" rx="3" fill={C.skin} />
-      <rect x="63" y="92" width="9" height="16" rx="3" fill={C.skin} />
-      <rect x="42" y="86" width="36" height="10" rx="3" fill={C.shorts} />
-      <Shirt y={56} h={30} />
-      <rect x="31" y="62" width="8" height="22" rx="4" fill={C.skin} />
-      <rect x="81" y="62" width="8" height="22" rx="4" fill={C.skin} />
-      <rect x="44" y="70" width="32" height="20" rx="3" fill={C.line} />
-      <rect x="47" y="73" width="26" height="14" rx="1.5" fill={C.sky} />
-      <path d="M50 77h20M50 80h20M50 83h20M56 74v12M64 74v12" stroke="#fff" strokeWidth=".9" opacity=".8" />
-      <Horn x={50} y={27} dir={-1} size={HORN.half} />
-      <Horn x={70} y={27} dir={1} size={HORN.half} />
-      <ellipse cx="40" cy="38" rx="6" ry="3.5" fill={C.hide} transform="rotate(-20 40 38)" />
-      <ellipse cx="80" cy="38" rx="6" ry="3.5" fill={C.hide} transform="rotate(20 80 38)" />
-      <circle cx="60" cy="38" r="16" fill={C.skin} />
-      <path d="M45 34c2-10 26-12 30 0-6-4-24-4-30 0z" fill={C.hair} />
-      <g fill="none" stroke={C.line} strokeWidth="1.6">
-        <circle cx="54" cy="39" r="5" />
-        <circle cx="66" cy="39" r="5" />
-        <path d="M59 39h2" />
-      </g>
-      <circle cx="54" cy="39" r="1.8" fill={C.eye} />
-      <circle cx="66" cy="39" r="1.8" fill={C.eye} />
-      <path d="M55 46q5 4 10 0" stroke={C.skinShade} strokeWidth="1.8" fill="none" strokeLinecap="round" />
-    </>
-  )
-}
-
 function Stage5() {
-  // มนุษย์ฐานข้อมูล (ร่างสูงสุด): ฮีโร่สายข้อมูล ผ้าคลุม ชุดเกราะเรืองแสง ไวเซอร์ ฐานข้อมูลโฮโลแกรมในมือ
+  const female = useContext(ArtGender)
+  // มนุษย์ฐานข้อมูล: คนเดิมจากร่างก่อนหน้า (หัว ชุด แว่น สัดส่วนเดียวกัน) โตเต็มที่ ใส่เสื้อสูท ชูฐานข้อมูล
   return (
     <>
-      <ellipse cx="60" cy="111" rx="30" ry="4.5" fill="#0f1f3d" opacity=".14" />
-      {/* วงแหวนข้อมูลหลังตัว */}
-      <circle cx="60" cy="52" r="45" fill={C.neon} opacity=".12" />
-      <circle cx="60" cy="52" r="45" fill="none" stroke={C.gold} strokeWidth="1.6" strokeDasharray="34 7 4 7" />
-      <circle cx="60" cy="52" r="38" fill="none" stroke={C.neon} strokeWidth=".9" strokeDasharray="2 5" />
-      <g stroke={C.neon} strokeWidth="1" fill={C.neon}>
-        <path d="M17 39L12 58L21 75" fill="none" opacity=".7" />
-        <circle cx="17" cy="39" r="2.6" />
-        <circle cx="12" cy="58" r="2" />
-        <circle cx="21" cy="75" r="2.6" />
+      <Standing top={48} skin={C.skin} hoof={C.suit} />
+      {/* ขายาว + เสื้อสูททับเสื้อนักเรียน */}
+      {female ? <path data-skirt d="M41 80h38l6 17q-25 5-50 0z" fill={C.shorts} /> : <path d="M48 82h9v20h-9zM63 82h9v20h-9z" fill={C.shorts} />}
+      <path d="M40 52c3-3 7-4 12-4l8 20 8-20c5 0 9 1 12 4l4 33H36z" fill={C.suit} />
+      <path d="M52 48l8 8 8-8-8 20z" fill={C.shirt} stroke={C.line} strokeWidth="1" />
+      <path d="M60 55l-3.5 5 3.5 13 3.5-13z" fill={C.book} />
+      <g transform="translate(70 66)">
+        <circle r="5" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
+        <path d="M-2.6-1.8v3.6c0 1.6 5.2 1.6 5.2 0v-3.6M-2.6 0c0 1.6 5.2 1.6 5.2 0" stroke="#fff" strokeWidth=".8" fill="none" />
+        <ellipse cy="-1.8" rx="2.6" ry="1" fill="#fff" />
       </g>
-      {/* ผ้าคลุมปลิว */}
-      <path d="M45 56C34 68 30 88 17 105C30 101 35 108 45 103C52 110 66 108 74 103C84 108 90 101 103 104C90 88 86 68 75 56z" fill={C.cape} />
-      <path d="M17 105C30 101 35 108 45 103C52 110 66 108 74 103C84 108 90 101 103 104" fill="none" stroke={C.gold} strokeWidth="1.8" strokeLinecap="round" />
-      {/* ขา + รองเท้า */}
-      <path d="M47 86h12l-2 22h-10zM61 86h12v22H63z" fill={C.suit} />
-      <path d="M45 102h13v8H43q0-6 2-8zM62 102h13q2 2 2 8H62z" fill={C.gold} />
-      <path d="M52 90v10M68 90v10" stroke={C.neon} strokeWidth="1.4" strokeLinecap="round" />
-      {/* ลำตัวเกราะ */}
-      <path d="M43 57q17-6 34 0l-5 31H48z" fill={C.suit} />
-      <path d="M46 84h28v6H46z" fill={C.gold} />
-      <path d="M50 62l10 7 10-7M60 80v4" fill="none" stroke={C.neon} strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="60" cy="74" r="7.5" fill={C.suit} stroke={C.neon} strokeWidth="1.4" />
-      <g transform="translate(60 74)" fill={C.neon}>
-        <ellipse cy="-3" rx="4" ry="1.4" />
-        <path d="M-4-1.6q4 2.4 8 0v2q-4 2.4-8 0zM-4 1.8q4 2.4 8 0v2q-4 2.4-8 0z" />
-      </g>
-      {/* แขนซ้ายเท้าเอว · แขนขวาชูฐานข้อมูล */}
-      <path d="M45 62L31 74L44 83" stroke={C.suit} strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M75 62L89 70L98 56" stroke={C.suit} strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="44" cy="83" r="4" fill={C.skin} />
-      <circle cx="99" cy="53" r="4.5" fill={C.skin} />
-      {/* เกราะไหล่ */}
-      <path d="M38 64q0-12 16-10l-4 9zM82 64q0-12-16-10l4 9z" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
-      {/* ฐานข้อมูลโฮโลแกรม */}
-      <path d="M99 49L89 22h22z" fill={C.neon} opacity=".22" />
-      <g transform="translate(100 17)" stroke="#e6fbff" strokeWidth=".8">
+      <path d="M41 56q-12 9-5 24" stroke={C.suit} strokeWidth="8.5" fill="none" strokeLinecap="round" />
+      <circle cx="36" cy="82" r="4.5" fill={C.skin} />
+      <path d="M79 56q12 2 17-11" stroke={C.suit} strokeWidth="8.5" fill="none" strokeLinecap="round" />
+      <circle cx="96.500" cy="43" r="4.5" fill={C.skin} />
+      <g transform="translate(98 17)" stroke={C.line} strokeWidth="1">
         {[14, 7, 0].map((y) => (
           <g key={y} transform={`translate(0 ${y})`}>
-            <path d="M-11 0v5c0 2 5 3.4 11 3.4s11-1.4 11-3.4V0z" fill={C.neon} />
-            <ellipse rx="11" ry="3.4" fill="#b8f3ff" />
+            <path d="M-11 0v5c0 2 5 3.4 11 3.4s11-1.4 11-3.4V0z" fill={C.sky} />
+            <ellipse rx="11" ry="3.4" fill="#b8e4ff" />
           </g>
         ))}
       </g>
-      {/* หัว: ผมตั้ง ไวเซอร์เรืองแสง หูฟังทอง */}
-      <g className="ev-head">
-        <circle cx="60" cy="38" r="16" fill={C.skin} />
-        <path d="M43 38C40 24 48 18 55 19L58 12L63 19L72 14L71 22C79 24 79 31 77 38C74 29 66 29 60 30C53 28 47 31 43 38z" fill={C.hair} />
-        <path d="M45 35q15-4 30 0l-2 8q-6 2-10-2h-6q-4 4-10 2z" fill={C.neon} stroke={C.suit} strokeWidth="1.4" />
-        <path d="M49 37l7-1M64 36l4 .4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
-        <path d="M54 47q7 5 13-1" stroke="#a85f3c" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        <rect x="40" y="35" width="6" height="11" rx="3" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
-        <rect x="74" y="35" width="6" height="11" rx="3" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
-      </g>
-      <Sparkle x={20} y={20} s={1.3} />
-      <Sparkle x={38} y={8} s={0.7} fill={C.neon} />
-      <Sparkle x={108} y={68} s={0.9} />
+      <Head cy={30} horn={0} m={1} skin={C.skin} glasses />
+      <Sparkle x={20} y={24} s={1.2} />
+      <Sparkle x={32} y={9} s={0.7} fill={C.sky} />
+      <Sparkle x={108} y={66} s={0.9} />
+    </>
+  )
+}
+
+function Stage0() {
+  // เจ้าทุยน้อย: ลูกควายตัวเล็กที่สุด เขาเพิ่งโผล่
+  return (
+    <>
+      <ellipse cx="62" cy="102" rx="30" ry="4.5" fill="#0f1f3d" opacity=".1" />
+      <Calf size={0.72} horn={HORN.calf} />
     </>
   )
 }
 
 // ---------- วิวัฒนาการย่อยช่วงเกรด 0 (10/20/30/40 คะแนน): ลูกควายค่อย ๆ โตและลุกขึ้น ----------
 // ตัวลูกควายเดินสี่ขา (ใช้ร่วม) — tilt = ยกตัวด้านหน้าขึ้น (หมุนรอบขาหลัง) · step = ก้าวขาหน้า · earsUp = หูผึ่ง
-function Calf({ tilt = 0, step = 0, earsUp = false, horn, children }: { tilt?: number; step?: number; earsUp?: boolean; horn: number; children?: ReactNode }) {
+function Calf({ size = 1, tilt = 0, step = 0, earsUp = false, horn, children }: { tilt?: number; step?: number; earsUp?: boolean; horn: number; size?: number; children?: ReactNode }) {
+  const female = useContext(ArtGender)
   return (
-    <g transform={`rotate(${tilt} 88 100)`}>
+    <g transform={`translate(64 100) scale(${size}) translate(-64 -100) rotate(${tilt} 88 100)`}>
       <path d="M95 70c8 2 10 10 6 16" stroke={C.hideDark} strokeWidth="3" fill="none" strokeLinecap="round" />
       {[78, 88].map((x) => (
         <rect key={x} x={x - 4} y="76" width="8" height="24" rx="3" fill={C.hideDark} />
@@ -334,6 +342,12 @@ function Calf({ tilt = 0, step = 0, earsUp = false, horn, children }: { tilt?: n
       <circle cx="25" cy="64" r="1.5" fill={C.hideDark} />
       <circle cx="40" cy="54" r="2.8" fill={C.eye} />
       <circle cx="41" cy="53" r="1.1" fill="#fff" />
+      {female && (
+        <>
+          <Lashes x={40} y={54} r={3.2} side={1} />
+          <Bow x={39} y={45} s={0.9} />
+        </>
+      )}
       {children}
     </g>
   )
@@ -354,7 +368,7 @@ function StageWalk() {
         <circle cx="113" cy="100" r="2.4" />
       </g>
       <path d="M100 80h10M103 86h8" stroke="#a9b5c8" strokeWidth="2" strokeLinecap="round" />
-      <Calf horn={HORN.walk} step={-22} />
+      <Calf size={0.8} horn={HORN.walk} step={-22} />
     </>
   )
 }
@@ -364,7 +378,7 @@ function StageEars() {
   return (
     <>
       <ellipse cx="62" cy="102" rx="40" ry="5" fill="#0f1f3d" opacity=".1" />
-      <Calf horn={HORN.ears} earsUp step={-8} />
+      <Calf size={0.87} horn={HORN.ears} earsUp step={-8} />
       <g fill={C.sky} transform="translate(-4 -9)">
         <path d="M10 26v-12l9-3v12" stroke={C.sky} strokeWidth="1.8" fill="none" />
         <circle cx="8" cy="27" r="3" />
@@ -384,7 +398,7 @@ function StagePencil() {
         <rect x="94" y="80" width="20" height="22" rx="2" fill="#fff" stroke="#c3cfe1" />
         <path d="M97 86h14M97 91h14M97 96h10" stroke={C.book} strokeWidth="1.2" opacity=".7" />
       </g>
-      <Calf horn={HORN.pencil} earsUp step={-6}>
+      <Calf size={0.94} horn={HORN.pencil} earsUp step={-6}>
         <g transform="rotate(-12 22 68)">
           <rect x="4" y="66" width="26" height="5" rx="1" fill={C.gold} stroke={C.goldDark} strokeWidth=".8" />
           <path d="M4 66l-5 2.5 5 2.5z" fill="#f3e6c8" />
@@ -410,12 +424,13 @@ function StageRise() {
 }
 
 // สีที่ได้เฉดนูน (สีตา/ดำเล็ก ๆ ไม่ต้อง)
-const SHADED = [C.hide, C.hideDark, C.belly, C.horn, C.nose, C.skin, C.hair, C.shirt, C.shorts, C.gold, C.book, C.sky, C.suit, C.cape, '#b07a45', '#c3cfe1']
+const SHADED = [C.hide, C.hideDark, C.belly, C.horn, C.nose, C.skin, C.hair, C.shirt, C.shorts, C.gold, C.book, C.sky, C.suit, C.mid1, C.mid2, C.skinShade, '#b07a45', '#c3cfe1', BOW]
 
 // ลำดับภาพ = ลำดับขั้นทั้งหมด (EVO_STAGES): ขั้นแรก + ขั้นย่อย 4 ภาพ + ขั้นหลัก 7 ภาพ
-const STAGES = [Stage0, StageWalk, StageEars, StagePencil, StageRise, Stage1, Stage2, StageNote, Stage3, StageKey, Stage4, Stage5]
+const STAGES = [Stage0, StageWalk, StageEars, StagePencil, StageRise, StageAsk, StageRead, StageNote, StageStand, StageKey, StageHalf, Stage5]
 
-export function EvolutionArt({ stage, className = 'size-24', title }: { stage: number; className?: string; title?: string }) {
+export function EvolutionArt({ stage, className = 'size-24', title, female }: { stage: number; className?: string; title?: string; female?: boolean }) {
+  const own = useContext(ArtGender)
   const Art = STAGES[Math.max(0, Math.min(STAGES.length - 1, stage))] ?? Stage0
   const id = `ev${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
@@ -423,7 +438,9 @@ export function EvolutionArt({ stage, className = 'size-24', title }: { stage: n
       <DepthDefs id={id} colors={SHADED} />
       <ellipse cx="62" cy="106" rx="46" ry="10" fill={`url(#${id}floor)`} />
       <g filter={`url(#${id}body)`}>
-        <Art />
+        <ArtGender.Provider value={female ?? own}>
+          <Art />
+        </ArtGender.Provider>
       </g>
     </svg>
   )

@@ -51,7 +51,7 @@ const pointsOf = (a: ExamAttemptRow): Record<string, number | null> => {
 export function AdminExamResultsPage() {
   const id = useParams().id ?? ''
   const state = useAsync(() => fetchData(id), [id])
-  useLive(state.reload, 'all')
+  useLive(state.reload, 'teacher')
   const [roomId, setRoomId] = useState('all')
   const [openAttempt, setOpenAttempt] = useState<string | null>(null)
   const [rescoring, setRescoring] = useState(false)

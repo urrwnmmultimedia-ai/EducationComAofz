@@ -1,3 +1,4 @@
+import { ArtGender, GenderSwitch, isFemale } from '@/components/evolution/gender'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import {
@@ -89,7 +90,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [status, identity, login, logout, refresh],
   )
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  // ครูไม่มีคำนำหน้า: เลือกเองว่าจะดูร่างไหน
+  const [previewFemale, setPreviewFemale] = useState(false)
+  const isAdmin = identity.role === 'admin'
+  const genderSwitch = useMemo(() => (isAdmin ? { female: previewFemale, set: setPreviewFemale } : null), [isAdmin, previewFemale])
+
+  return (
+    <AuthContext.Provider value={value}>
+      <GenderSwitch.Provider value={genderSwitch}>
+        <ArtGender.Provider value={isAdmin ? previewFemale : isFemale(identity.student?.prefix)}>{children}</ArtGender.Provider>
+      </GenderSwitch.Provider>
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth(): AuthContextValue {

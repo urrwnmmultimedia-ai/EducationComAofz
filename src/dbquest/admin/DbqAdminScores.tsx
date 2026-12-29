@@ -23,7 +23,7 @@ import { buildGradebookSheet, gradeOf, manualMax, parseScoreInput } from './grad
 export function DbqAdminGradebook() {
   const [room, setRoom] = useState<string | null>(null)
   const res = useAsync(() => fetchGradebook(room), [room])
-  useLive(res.reload, 'all')
+  useLive(res.reload, 'teacher')
   const [exporting, setExporting] = useState(false)
   const [view, setView] = useState<'summary' | 'detail'>('summary')
   const rooms = useRooms()
@@ -133,9 +133,10 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
   const shownCats = CATEGORIES.filter((c) => Number(gb.weights[c] ?? 0) > 0)
   if (gb.rows.length === 0) return <p className={`${panel} text-slate-500`}>ยังไม่มีนักเรียน</p>
   return (
-    <div className={`${panel} overflow-hidden p-0`}>
-      {/* table-fixed: ทุกคอลัมน์แบ่งความกว้างพอดีกรอบ ไม่ต้องเลื่อน */}
-      <table className="w-full table-fixed text-left text-xs sm:text-sm">
+    <div className={`${panel} overflow-x-auto p-0`}>
+      {/* table-fixed + ความกว้างขั้นต่ำต่อคอลัมน์: เกินจอแล้วเลื่อนแนวนอน ชื่อค้างซ้าย */}
+      <table
+        style={{ minWidth: `${17 + (gb.assignments.length + gb.quizzes.length + shownCats.length) * 3.5}rem` }} className="w-full table-fixed text-left text-xs sm:text-sm">
         <colgroup>
           <col className="w-28 sm:w-40" />
           {gb.assignments.map((a) => (
@@ -152,7 +153,7 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
         </colgroup>
         <thead className="bg-dq-50 text-slate-600">
           <tr className="text-[11px]">
-            <th className="bg-dq-50" />
+            <th className="sticky left-0 z-10 bg-dq-50" />
             {gb.assignments.length > 0 && (
               <th colSpan={gb.assignments.length} className="border-x border-white bg-sky-100 px-1 py-1 text-center font-semibold text-sky-800">
                 ใบงานรายคาบ (คะแนนดิบ)
@@ -168,7 +169,7 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
             </th>
           </tr>
           <tr>
-            <th className="bg-dq-50 px-2 py-2">นักเรียน</th>
+            <th className="sticky left-0 z-10 bg-dq-50 px-2 py-2">นักเรียน</th>
             {gb.assignments.map((a) => (
               <th key={a.id} className="px-0.5 py-2 text-center font-normal" title={a.title}>
                 คาบ {a.session_no}
@@ -197,7 +198,7 @@ function GradebookTable({ gb }: { gb: Gradebook }) {
         <tbody>
           {gb.rows.map((r) => (
             <tr key={r.id} className="border-t border-dq-50 even:bg-slate-50/50 hover:bg-sky-50/40">
-              <td className="px-2 py-2">
+              <td className="sticky left-0 z-10 bg-white px-2 py-2">
                 <Link to={`/db/admin/students/${r.id}`} className="text-dq-700 hover:underline">
                   {r.number ?? '-'}. {displayName(r)}
                 </Link>

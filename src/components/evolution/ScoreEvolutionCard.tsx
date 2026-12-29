@@ -1,6 +1,7 @@
 import { useCallback, useState, type ComponentType, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EvolutionCelebrationModal, useEvolutionCelebration } from './EvolutionCelebration'
+import { TeacherGenderToggle } from './gender'
 import { JourneyScene } from './JourneyScene'
 import type { World } from './journeyScenery'
 import { computeGrade, formatGrade, type GradeStep } from '@/lib/grade'
@@ -117,6 +118,7 @@ export function ScoreEvolutionCard({
         <div className="min-w-0 flex-1">
           <p className={`flex items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-2 dark:text-dq-300 ${compact ? 'flex-wrap lg:flex-nowrap' : 'flex-wrap'}`}>
             <span className="whitespace-nowrap">วิวัฒนาการของฉัน</span>
+            <TeacherGenderToggle />
             <span className="whitespace-nowrap rounded-full break-words bg-gold-300/50 px-2 py-px font-semibold text-ink dark:text-white">
               เกรด {grade}
               {gradeLabel && ` · ${gradeLabel}`}

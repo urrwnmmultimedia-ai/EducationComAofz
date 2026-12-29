@@ -10,7 +10,7 @@ import { CATEGORIES, CATEGORY_LABEL, fetchGradebook, fetchOverview, fetchUnlocks
 // ภาพรวม DB Quest: หัวหน้า + ทางลัด · ตัวเลขสำคัญ · รายห้อง · ความคืบหน้ารายคาบ (ตามหน่วย) · คะแนนเฉลี่ยรายหมวด
 export function DbqAdminHome() {
   const res = useAsync(() => Promise.all([fetchOverview(), fetchUnlocks(), fetchGradebook(null)]), [])
-  useLive(res.reload, 'all')
+  useLive(res.reload, 'teacher')
   if (res.status === 'loading') return <LoadingBlock />
   if (res.status === 'error') return <ErrorBlock message={res.error} onRetry={res.reload} />
   const [o, unlocks, gb] = res.data

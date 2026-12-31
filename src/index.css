@@ -150,9 +150,13 @@
     text-wrap: balance;
   }
   :focus-visible {
-    outline: 3px solid var(--color-gold-400);
+    outline: 3px solid var(--color-gold-600);
     outline-offset: 2px;
     border-radius: 10px;
+  }
+  /* บนพื้นเข้ม/น้ำเงิน ใช้ทองสว่าง (ทองเข้มจะจม) */
+  :is(.dark, .dq-stage, .bg-db-600, .from-db-600, .from-action, .bg-dq-600, .bg-dq-950, .bg-slate-900, .bg-slate-950) :focus-visible {
+    outline-color: var(--color-gold-400);
   }
 }
 

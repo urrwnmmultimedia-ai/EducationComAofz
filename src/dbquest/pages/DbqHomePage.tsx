@@ -4,7 +4,9 @@ import { Link } from 'react-router'
 import { reportEvo } from '@/components/evolution/evoRace'
 import { ArrowRight, Bell, BookOpen, ChevronDown, ChevronRight, CircleCheck, ClipboardList, FileCheck, Flag, Gamepad2, PencilLine, Target } from 'lucide-react'
 import { useAuth } from '@/app/AuthContext'
-import { NongData } from '@/components/illustrations/NongData'
+import { SubjectEmblem } from '@/components/illustrations/SubjectEmblem'
+import { SessionBadge } from '@/components/home/SessionBadge'
+import { LessonsButton } from '@/components/home/LessonsButton'
 import { ErrorBlock, LoadingBlock, ProgressBar } from '@/components/StatusViews'
 import { course } from '@/content/course'
 import { useAsync } from '@/lib/useAsync'
@@ -93,7 +95,6 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
     : [...scores.assignments.filter((a) => a.open && a.status === 'returned'), ...scores.assignments.filter((a) => a.open && a.status === 'missing')]
   const byNo = new Map(map.map((m) => [m.session_no, m]))
   const nextUnit = next ? course.units.find((u) => u.no === next.unit_no) : undefined
-  const UnitIcon = unitIcon(nextUnit?.no ?? 1)
 
   return (
     <>
@@ -102,42 +103,43 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
         {next ? (
           <div className="tq-stack mb-4 mt-1 flex min-w-0 flex-col lg:mb-6 lg:mt-2">
             <section className={`${card} tq-arrive relative flex flex-1 flex-col p-5 sm:p-7`}>
-              <NongData
-                mood="cheer"
-                className="pointer-events-none absolute -right-2 -top-5 size-24 drop-shadow-xl sm:-right-3 sm:-top-9 sm:size-32 lg:-right-4 lg:-top-14 lg:size-40"
-              />
-              <h2 className="pr-20 text-[1.6rem] leading-[1.25] text-ink sm:pr-36 sm:text-[2rem] lg:text-[2.25rem] dark:text-white">{next.title}</h2>
-              <p className="mt-2 pr-20 text-base text-ink-2 sm:pr-36 dark:text-dq-300">
-                คาบ {next.session_no} · {next.pct ? `ทำไปแล้ว ${next.pct}%` : 'ยังไม่ได้เริ่ม'}
-              </p>
-              {next.pct != null && (
-                <div className="mt-4 flex max-w-sm items-center gap-3">
-                  <ProgressBar value={next.pct} className="flex-1" />
-                  <span className="text-sm font-semibold tabular-nums text-ink-2 dark:text-dq-300">{next.pct}%</span>
-                </div>
-              )}
-              <div className="mt-5 space-y-2.5">
-                {nextUnit && (
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-db-700 dark:text-db-200">
-                    <UnitIcon className="size-4" aria-hidden /> หน่วย {nextUnit.no} · {nextUnit.title}
+              {/* องค์ประกอบเดียวกับการ์ดเรียนต่อ ม.3: ตรา+หน่วย · ชื่อคาบ · แถบความคืบหน้า · ป้ายคาบ · ขั้น · ปุ่ม */}
+              <div className="flex items-start gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-3 flex items-center gap-3">
+                    <SubjectEmblem course="db" className="size-12 shrink-0 sm:size-14" />
+                    {nextUnit && (
+                      <p className="min-w-0 text-sm font-semibold text-db-700 dark:text-db-200">
+                        หน่วยที่ {nextUnit.no} · {nextUnit.title}
+                      </p>
+                    )}
+                  </div>
+                  <h2 className="text-[1.6rem] leading-[1.25] text-ink sm:text-[2rem] lg:text-[2.25rem] dark:text-white">{next.title}</h2>
+                  <p className="mt-2 text-ink-2 dark:text-dq-300">
+                    คาบที่ {next.session_no} · {next.pct ? 'เรียนต่อจากที่ค้างไว้' : 'ยังไม่ได้เริ่ม'}
                   </p>
-                )}
+                  <div className="mt-3 flex max-w-sm items-center gap-3">
+                    <ProgressBar value={next.pct ?? 0} className="flex-1" />
+                    <span className="text-sm font-semibold tabular-nums text-ink-2 dark:text-dq-300">{next.pct ?? 0}%</span>
+                  </div>
+                </div>
+                <div className="hidden shrink-0 sm:block">
+                  {/* แผนที่ ม.5 มีแค่ % ไม่มีจำนวนขั้นที่ทำแล้ว ป้ายจึงแสดง % */}
+                  <SessionBadge no={next.session_no} pct={next.pct ?? 0} done={0} total={0} />
+                </div>
+              </div>
+              <div className="mt-4">
                 <StepPreview steps={DBQ_STEPS} />
               </div>
-              <div className="mt-auto flex flex-wrap items-center gap-2 pt-6">
+              <div className="mt-auto flex flex-wrap gap-3 pt-5">
                 <Link
                   to={`/db/lesson/${next.session_no}`}
                   className="tq-press inline-flex min-h-12 items-center gap-2 rounded-2xl bg-action px-6 text-base font-semibold text-white shadow-action hover:-translate-y-px hover:bg-brand-600"
                 >
-                  {next.pct ? 'เรียนต่อ' : 'เริ่มเรียน'}
+                  เข้าห้องเรียน
                   <ArrowRight className="size-5" aria-hidden />
                 </Link>
-                <Link
-                  to="/db/map"
-                  className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl px-3 font-semibold text-ink-2 hover:bg-surface dark:text-dq-200 dark:hover:bg-dq-800"
-                >
-                  <BookOpen className="size-5" aria-hidden /> บทเรียนทั้งหมด
-                </Link>
+                <LessonsButton to="/db/map" />
               </div>
             </section>
           </div>
@@ -167,125 +169,130 @@ function Home({ map, scores }: { map: MapItem[]; scores: Awaited<ReturnType<type
       <CoursePath items={pathItems(map)} current={next?.session_no} medals={scores.preview ? [] : scores.medals} dark />
 
       {/* items-start: การ์ดสูงเท่าเนื้อหาของตัวเอง ไม่ถูกยืดจนโล่ง */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <section className={`${card} p-5 sm:p-6`}>
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-lg text-ink dark:text-white">งานค้าง</h2>
-            <Link to="/db/assignments" className="text-sm font-semibold text-action-strong hover:underline dark:text-brand-300">
-              ดูทั้งหมด
-            </Link>
-          </div>
-          {pending.length === 0 ? (
-            <p className="flex items-center gap-2 py-3 text-ink-2 dark:text-dq-300">
-              <CircleCheck className="size-5 text-mint-500" aria-hidden /> ไม่มีงานค้าง เยี่ยมมาก
-            </p>
-          ) : (
-            <ul className="-mx-3">
-              {pending.slice(0, 5).map((a) => (
-                <li key={a.item_id}>
-                  <Link to={`/db/lesson/${a.session_no}`} className={row}>
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-ink-2 dark:bg-dq-800 dark:text-dq-200">
-                      <ClipboardList className="size-5" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words font-semibold text-ink dark:text-white">{a.title}</span>
-                      <span className="text-sm text-ink-2 dark:text-dq-300">
-                        คาบ {a.session_no} ·{' '}
-                        {a.status === 'returned' ? <span className="font-semibold text-orange-700 dark:text-orange-300">ครูส่งคืนให้แก้</span> : 'ยังไม่ส่ง'}
+      {/* จอกว้าง: หน่วยอยู่ซ้าย งานค้าง+คะแนนซ้อนกันทางขวา · มือถือ/แท็บเล็ต: งานค้างมาก่อนหน่วย */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-6 md:grid-cols-2 lg:order-last lg:grid-cols-1">
+          <section className={`${card} p-5 sm:p-6`}>
+            <div className="mb-2 flex items-baseline justify-between">
+              <h2 className="text-lg text-ink dark:text-white">งานค้าง</h2>
+              <Link to="/db/assignments" className="text-sm font-semibold text-action-strong hover:underline dark:text-brand-300">
+                ดูทั้งหมด
+              </Link>
+            </div>
+            {pending.length === 0 ? (
+              <p className="flex items-center gap-2 py-3 text-ink-2 dark:text-dq-300">
+                <CircleCheck className="size-5 text-mint-500" aria-hidden /> ไม่มีงานค้าง เยี่ยมมาก
+              </p>
+            ) : (
+              <ul className="-mx-3">
+                {pending.slice(0, 5).map((a) => (
+                  <li key={a.item_id}>
+                    <Link to={`/db/lesson/${a.session_no}`} className={row}>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-ink-2 dark:bg-dq-800 dark:text-dq-200">
+                        <ClipboardList className="size-5" aria-hidden />
                       </span>
-                    </span>
-                    <ChevronRight className="size-5 text-slate-400" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <ScoreSummaryCard
-          dark
-          total={scores.preview ? 0 : scores.scores.total}
-          grade={scores.preview ? '–' : gradeOf(scores.scores)}
-          note={scores.preview ? 'โหมดครู: ตัวอย่างหน้าตา ไม่มีคะแนนจริง' : `คิดจากคะแนนที่ได้ทั้งเทอม (ที่ยังไม่ทำ = 0)`}
-          cats={CATEGORIES.map((c) => ({
-            key: c,
-            label: CATEGORY_LABEL[c],
-            points: scores.preview ? null : (scores.scores.categories[c]?.points ?? null),
-            weight: scores.preview ? 0 : (scores.scores.categories[c]?.weight ?? 0),
-          }))}
-          to="/db/me"
-        />
-
-        <section className={`${card} p-5 sm:p-6 lg:col-span-2`}>
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-lg text-ink dark:text-white">หน่วยการเรียนรู้</h2>
-            <Link to="/db/map" className="text-sm font-semibold text-action-strong hover:underline dark:text-brand-300">
-              ดูทั้งหมด
-            </Link>
-          </div>
-          <ul className="-mx-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3 min-[100rem]:grid-cols-4">
-            {course.units.map((u) => {
-              const lessons = course.sessions.filter((s) => s.unit === u.no && s.kind === 'lesson')
-              const pct = Math.round(lessons.reduce((sum, s) => sum + (byNo.get(s.no)?.pct ?? 0), 0) / Math.max(1, lessons.length))
-              const open = lessons.some((s) => byNo.get(s.no)?.open)
-              const Icon = unitIcon(u.no)
-              const first = lessons[0]
-              const body = (
-                <>
-                  <span
-                    className={`grid size-10 shrink-0 place-items-center rounded-xl ${open ? 'bg-db-50 text-db-700 dark:bg-db-700/30 dark:text-db-100' : 'bg-surface text-slate-400 dark:bg-dq-800'}`}
-                  >
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold text-ink-2 dark:text-dq-300">หน่วย {u.no}</span>
-                    <span className={`block font-semibold leading-snug ${open ? 'text-ink dark:text-white' : 'text-slate-500'}`}>
-                      {u.title}
-                    </span>
-                    <span className="mt-1 flex items-center gap-2">
-                      <ProgressBar value={pct} className="h-1.5 flex-1" />
-                      <span className="w-10 text-right text-xs tabular-nums text-ink-2 dark:text-dq-300">{pct}%</span>
-                    </span>
-                  </span>
-                </>
-              )
-              return (
-                <li key={u.no}>
-                  {open && first ? (
-                    <Link to={`/db/lesson/${first.no}`} className={row}>
-                      {body}
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-semibold text-ink dark:text-white">{a.title}</span>
+                        <span className="text-sm text-ink-2 dark:text-dq-300">
+                          คาบ {a.session_no} ·{' '}
+                          {a.status === 'returned' ? <span className="font-semibold text-orange-700 dark:text-orange-300">ครูส่งคืนให้แก้</span> : 'ยังไม่ส่ง'}
+                        </span>
+                      </span>
                       <ChevronRight className="size-5 text-slate-400" aria-hidden />
                     </Link>
-                  ) : (
-                    <div className="flex items-center gap-3 px-3 py-3">{body}</div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <details className={`${card} group p-5 sm:p-6`}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-lg font-semibold text-ink dark:text-white [&::-webkit-details-marker]:hidden">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-db-50 text-db-700 dark:bg-db-700/30 dark:text-db-100">
-            <Target className="size-5" aria-hidden />
-          </span>
-          <span className="flex-1">เรียนจบแล้วเราจะทำอะไรได้</span>
-          <span className="text-sm font-normal text-ink-2 dark:text-dq-300">{course.objectives.length} ข้อ</span>
-          <ChevronDown className="size-5 shrink-0 text-ink-2 transition group-open:rotate-180 dark:text-dq-300" aria-hidden />
-        </summary>
-        <ol className="mt-4 space-y-2">
-          {course.objectives.map((o) => (
-            <li key={o.no} className="flex gap-3">
-              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-db-50 text-sm font-bold text-db-700 dark:bg-db-700/30 dark:text-db-100">
-                {o.no}
-              </span>
-              <span className="text-base leading-relaxed">{o.text}</span>
-            </li>
-          ))}
-        </ol>
-      </details>
+          <ScoreSummaryCard
+            dark
+            total={scores.preview ? 0 : scores.scores.total}
+            grade={scores.preview ? '–' : gradeOf(scores.scores)}
+            note={scores.preview ? 'โหมดครู: ตัวอย่างหน้าตา ไม่มีคะแนนจริง' : `คิดจากคะแนนที่ได้ทั้งเทอม (ที่ยังไม่ทำ = 0)`}
+            cats={CATEGORIES.map((c) => ({
+              key: c,
+              label: CATEGORY_LABEL[c],
+              points: scores.preview ? null : (scores.scores.categories[c]?.points ?? null),
+              weight: scores.preview ? 0 : (scores.scores.categories[c]?.weight ?? 0),
+            }))}
+            to="/db/me"
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          <section className={`${card} @container p-5 sm:p-6`}>
+            <div className="mb-2 flex items-baseline justify-between">
+              <h2 className="text-lg text-ink dark:text-white">หน่วยการเรียนรู้</h2>
+              <Link to="/db/map" className="text-sm font-semibold text-action-strong hover:underline dark:text-brand-300">
+                ดูทั้งหมด
+              </Link>
+            </div>
+            <ul className="-mx-3 grid grid-cols-1 gap-x-4 @xl:grid-cols-2">
+              {course.units.map((u) => {
+                const lessons = course.sessions.filter((s) => s.unit === u.no && s.kind === 'lesson')
+                const pct = Math.round(lessons.reduce((sum, s) => sum + (byNo.get(s.no)?.pct ?? 0), 0) / Math.max(1, lessons.length))
+                const open = lessons.some((s) => byNo.get(s.no)?.open)
+                const Icon = unitIcon(u.no)
+                const first = lessons[0]
+                const body = (
+                  <>
+                    <span
+                      className={`grid size-10 shrink-0 place-items-center rounded-xl ${open ? 'bg-db-50 text-db-700 dark:bg-db-700/30 dark:text-db-100' : 'bg-surface text-slate-400 dark:bg-dq-800'}`}
+                    >
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold text-ink-2 dark:text-dq-300">หน่วย {u.no}</span>
+                      <span className={`block font-semibold leading-snug ${open ? 'text-ink dark:text-white' : 'text-slate-500'}`}>
+                        {u.title}
+                      </span>
+                      <span className="mt-1 flex items-center gap-2">
+                        <ProgressBar value={pct} className="h-1.5 flex-1" />
+                        <span className="w-10 text-right text-xs tabular-nums text-ink-2 dark:text-dq-300">{pct}%</span>
+                      </span>
+                    </span>
+                  </>
+                )
+                return (
+                  <li key={u.no}>
+                    {open && first ? (
+                      <Link to={`/db/lesson/${first.no}`} className={row}>
+                        {body}
+                        <ChevronRight className="size-5 text-slate-400" aria-hidden />
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-3 px-3 py-3">{body}</div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+
+        <details className={`${card} group p-5 sm:p-6`}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-lg font-semibold text-ink dark:text-white [&::-webkit-details-marker]:hidden">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-db-50 text-db-700 dark:bg-db-700/30 dark:text-db-100">
+              <Target className="size-5" aria-hidden />
+            </span>
+            <span className="flex-1">เรียนจบแล้วเราจะทำอะไรได้</span>
+            <span className="text-sm font-normal text-ink-2 dark:text-dq-300">{course.objectives.length} ข้อ</span>
+            <ChevronDown className="size-5 shrink-0 text-ink-2 transition group-open:rotate-180 dark:text-dq-300" aria-hidden />
+          </summary>
+          <ol className="mt-4 space-y-2">
+            {course.objectives.map((o) => (
+              <li key={o.no} className="flex gap-3">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-db-50 text-sm font-bold text-db-700 dark:bg-db-700/30 dark:text-db-100">
+                  {o.no}
+                </span>
+                <span className="text-base leading-relaxed">{o.text}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+        </div>
+      </div>
     </>
   )
 }

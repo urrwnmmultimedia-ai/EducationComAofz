@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { CoinIcon } from '@/components/illustrations/GameIcons'
+import { SubjectEmblem } from '@/components/illustrations/SubjectEmblem'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { ArrowLeft, Lock } from 'lucide-react'
@@ -25,7 +26,8 @@ const COURSE_TONE: Record<CourseKey, string> = {
 
 export function CourseChip({ course, className = '' }: { course: CourseKey; className?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${COURSE_TONE[course]} ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs font-semibold ring-1 ${COURSE_TONE[course]} ${className}`}>
+      <SubjectEmblem course={course} className="size-5 shrink-0" />
       {COURSES[course].name}
     </span>
   )

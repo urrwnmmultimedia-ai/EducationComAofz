@@ -20,6 +20,8 @@ import { fetchMyScore } from './myScore'
 import { dueCountdown, fetchMyMedals, fetchStudentStats } from './studentApi'
 import { useViewer } from './viewer'
 import { SessionBadge } from '@/components/home/SessionBadge'
+import { LessonsButton } from '@/components/home/LessonsButton'
+import { SubjectEmblem } from '@/components/illustrations/SubjectEmblem'
 
 // คาบปัจจุบัน = คาบที่ครูปลดล็อกล่าสุด
 function currentSession(list: SessionListItem[]): SessionListItem | null {
@@ -108,6 +110,14 @@ function Dashboard({
                 {/* หัวการ์ด: ชื่อคาบ + ภาพป้ายคาบ/วงแหวนความคืบหน้า (การ์ดไม่โล่งเหมือนรูปหาย) */}
                 <div className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
+                    <div className="mb-3 flex items-center gap-3">
+                      <SubjectEmblem course="m3" className="size-12 shrink-0 sm:size-14" />
+                      {currentUnit && (
+                        <p className="min-w-0 text-sm font-semibold text-m3-700">
+                          หน่วยที่ {currentUnit.no} · {currentUnit.title}
+                        </p>
+                      )}
+                    </div>
                     <h2 className="text-[1.6rem] leading-[1.25] text-ink sm:text-[2rem] lg:text-[2.25rem]">{current.title}</h2>
                     <p className="mt-2 text-ink-2">คาบที่ {current.session_no} · เรียนต่อจากที่ค้างไว้</p>
                     <div className="mt-3 flex max-w-sm items-center gap-3">
@@ -121,16 +131,10 @@ function Dashboard({
                       pct={pct}
                       done={Math.min(current.completed_steps.length, current.total_steps)}
                       total={current.total_steps}
-                      icon={BookOpen}
                     />
                   </div>
                 </div>
                 <div className="mt-4 space-y-2.5">
-                  {currentUnit && (
-                    <p className="text-sm font-semibold text-m3-700">
-                      หน่วยที่ {currentUnit.no} · {currentUnit.title}
-                    </p>
-                  )}
                   <StepPreview steps={M3_STEPS} />
                 </div>
                 <div className="mt-auto flex flex-wrap gap-3 pt-5">
@@ -141,7 +145,7 @@ function Dashboard({
                     เข้าห้องเรียน
                     <ArrowRight className="size-5" aria-hidden />
                   </Link>
-                  <LessonsButton />
+                  <LessonsButton to="/lessons" />
                 </div>
               </>
             ) : (
@@ -149,7 +153,7 @@ function Dashboard({
                 <h2 className="text-2xl text-ink">ยังไม่มีคาบที่เปิด</h2>
                 <p className="mt-2 text-ink-2">รอครูปลดล็อกในชั่วโมงเรียน ระหว่างนี้ดูบทเรียนทั้งหมดได้</p>
                 <div className="mt-5">
-                  <LessonsButton />
+                  <LessonsButton to="/lessons" />
                 </div>
               </>
             )}
@@ -176,7 +180,8 @@ function Dashboard({
 
       <CoursePath items={pathItems(sessions)} current={current?.session_no} medals={medals} />
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      {/* จอกว้าง 3 คอลัมน์: งานค้าง · คะแนน · หน่วย — แท็บเล็ต 2 คอลัมน์ หน่วยเต็มแถว */}
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
         <section className="tq-card p-5 sm:p-6">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg text-ink">งานค้าง</h2>
@@ -226,12 +231,12 @@ function Dashboard({
           to="/profile?tab=scores"
         />
 
-        <section className="tq-card p-5 sm:p-6 lg:col-span-2">
+        <section className="tq-card min-w-0 p-5 sm:p-6 md:col-span-2 lg:col-span-1">
           <h2 className="mb-2 text-lg text-ink">หน่วยการเรียนรู้</h2>
           {units.length === 0 ? (
             <EmptyBlock>ยังไม่มีหน่วยการเรียนรู้</EmptyBlock>
           ) : (
-            <ul className="-mx-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3 min-[100rem]:grid-cols-4">
+            <ul className="-mx-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-1">
               {units.map((u) => {
                 const p = progressPercent(sessions.filter((s) => s.unit_id === u.id))
                 return (
@@ -274,17 +279,4 @@ function pathItems(sessions: SessionListItem[]): PathItem[] {
         to: `/sessions/${s.session_no}`,
       }
     })
-}
-
-// ปุ่มรอง "บทเรียน" (ข้างปุ่มเข้าห้องเรียน): ปุ่มขาวนูน → หน้ารายการคาบทั้งหมด
-function LessonsButton() {
-  return (
-    <Link
-      to="/lessons"
-      className="tq-press inline-flex min-h-12 items-center gap-2 rounded-2xl bg-gradient-to-b from-white to-surface px-5 text-base font-semibold text-action-strong shadow-[inset_0_1px_0_#fff,0_4px_0_#c9d8f2,0_12px_20px_-12px_rgb(20_45_100/0.5)] ring-1 ring-line hover:-translate-y-px"
-    >
-      <BookOpen className="size-5" aria-hidden />
-      บทเรียน
-    </Link>
-  )
 }

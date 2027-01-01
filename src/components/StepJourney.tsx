@@ -1,4 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
+import { useLayoutEffect, useRef } from 'react'
+import { playMotion } from '@/components/shell/playMotion'
 import { Check, Lock } from 'lucide-react'
 
 // เส้นทาง 6 ขั้นในคาบ (ใช้แบบเดียวกันทั้ง ม.3 และ DB Quest)
@@ -29,8 +31,18 @@ export function StepJourney({ steps, current, done, onSelect, label = 'ขั้
   const fill = n > 1 ? (Math.max(lastDone, 0) / (n - 1)) * 100 : 0
   const doneCount = steps.filter((s) => done.has(s.key)).length
 
+  // เปลี่ยนขั้น: เนื้อหาใต้เส้นทางเลื่อนมาจากด้านที่ขั้นนั้นอยู่ (ไปต่อ = จากขวา · ย้อน = จากซ้าย)
+  const navRef = useRef<HTMLElement>(null)
+  const lastIdx = useRef(currentIdx)
+  useLayoutEffect(() => {
+    if (lastIdx.current === currentIdx) return
+    const kind = currentIdx > lastIdx.current ? 'next' : 'prev'
+    lastIdx.current = currentIdx
+    playMotion(navRef.current?.nextElementSibling ?? null, kind)
+  }, [currentIdx])
+
   return (
-    <nav aria-label={label} className="tq-card px-3 pb-2 pt-4 sm:px-5 dark:bg-dq-900 dark:ring-dq-800">
+    <nav ref={navRef} aria-label={label} className="tq-card px-3 pb-2 pt-4 sm:px-5 dark:bg-dq-900 dark:ring-dq-800">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 px-1 text-sm">
         <p className="font-semibold text-ink dark:text-white">
           ขั้นที่ {currentIdx + 1} จาก {n}

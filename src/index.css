@@ -1,3 +1,8 @@
+/* Hallmark · checked: 2026-12-31 · genre: playful · scope: every page · brand: school crest, the students' monkey and buffalo
+ * waive 39b · input.min-h-16 · the student code box is deliberately large, a touch target for young students
+ * answered 47c · bevels, pads and HUD corners are game controls, asked for by the owner
+ * waive 80 · div.tq-float · the monkey and buffalo are the characters students raise in this product
+ * built: the project · redesign: restyle (game, white and sky) · v2.0.0 */
 @import "tailwindcss";
 
 /* =============================================================
@@ -9,8 +14,14 @@
    ============================================================= */
 
 @theme {
-  --font-sans: "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
-  --font-display: "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
+  --font-sans: "Mitr", "Noto Color Emoji", "Noto Sans Thai", system-ui, sans-serif;
+  --font-display: "Mitr", "Noto Color Emoji", "Noto Sans Thai", system-ui, sans-serif;
+  --font-mono: "Mitr", "Noto Color Emoji", "Noto Sans Thai", system-ui, sans-serif;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 400;
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 
   /* พื้น / หมึก */
   --color-ground: #f5f9ff;
@@ -66,7 +77,10 @@
   /* สถานะ */
   --color-mint-400: #3cc48a;
   --color-mint-500: #16935f;
+  --color-coral-50: #fff0f0;
+  --color-coral-200: #fcc9ca;
   --color-coral-400: #f0686a;
+  --color-coral-800: #9a2124;
   --color-sky2-400: #38a8f0;
 
   /* สีประจำวิชา: ม.3 = น้ำเงินกรม · DB Quest = ฟ้า (มาสคอตน้องดาต้าใช้ db-*) */
@@ -107,6 +121,13 @@
     inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -2px 0 rgb(10 30 90 / 0.25), 0 1px 2px rgb(10 30 90 / 0.25),
     0 10px 20px -10px rgb(31 86 214 / 0.65);
 
+  /* สีจากตราและอาคารโรงเรียน (ใช้ในหน้าล็อกอิน ผ่าน .tq-school) */
+  --color-school-navy: #101f5b;
+  --color-school-night: #0a1440;
+  --color-school-gold: #e9b949;
+  --color-school-paper: #f4f4f8;
+  --color-school-line: #dcdde8;
+
   --ease-press: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -134,6 +155,7 @@
     @apply bg-ground text-ink antialiased;
     font-family: var(--font-sans);
     line-height: 1.65;
+    font-weight: 300;
     /* แสงฟ้าจาง ๆ มุมบนขวา + ทองจาง ๆ มุมล่างซ้าย ให้พื้นไม่แบน */
     background-image:
       radial-gradient(1100px 560px at 100% -10%, rgb(170 205 255 / 0.45), transparent 62%),
@@ -259,7 +281,7 @@
 
   /* ปุ่มหลักสีน้ำเงิน: แสงเงาไล่จากบนลงล่าง (ใช้กับทุกที่ที่ใส่ bg-action) */
   .bg-action {
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.18) 0%, rgb(255 255 255 / 0) 55%, rgb(5 20 70 / 0.12) 100%);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.12) 0%, rgb(255 255 255 / 0) 55%, rgb(5 20 70 / 0.12) 100%);
   }
   /* เส้นทองบาง ๆ (ขอบล่าง navbar / ขอบบนแถบเมนูมือถือ) */
   .tq-gold-line {
@@ -292,13 +314,13 @@
   }
   .tq-backdrop--hero::after {
     background:
-      linear-gradient(90deg, rgb(245 249 255 / 0.82) 0%, rgb(245 249 255 / 0.45) 45%, rgb(245 249 255 / 0.1) 100%),
-      linear-gradient(180deg, transparent 55%, rgb(245 249 255 / 0.55) 100%);
-  }
-  @media (max-width: 1023px) {
-    .tq-backdrop--hero::after {
-      background: linear-gradient(180deg, rgb(245 249 255 / 0.35) 0%, rgb(245 249 255 / 0.75) 45%, rgb(245 249 255 / 0.92) 100%);
-    }
+      radial-gradient(60% 45% at 25% 55%, color-mix(in srgb, var(--color-db-200) 55%, transparent), transparent),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, white 94%, transparent) 0%,
+        color-mix(in srgb, var(--color-db-50) 90%, transparent) 55%,
+        color-mix(in srgb, var(--color-db-100) 62%, transparent) 100%
+      );
   }
   .tq-backdrop--band::before {
     bottom: auto;
@@ -1157,4 +1179,380 @@ html.tq-no-scrollbar::-webkit-scrollbar,
 @keyframes tq-arena-ray-strong {
   from { opacity: 0.25; }
   to { opacity: 0.7; }
+}
+
+/* ===== หน้าล็อกอินแบบเกม โทนขาวฟ้า (อยู่นอก @layer จึงทับ utility ได้ และมีผลเฉพาะใน .tq-school) ===== */
+.tq-school {
+  --color-ink: var(--color-school-navy);
+  font-family: var(--font-sans);
+}
+
+.tq-school .tq-medallion {
+  background: white;
+  box-shadow:
+    0 0 0 3px var(--color-db-400),
+    0 0 0 7px white,
+    0 0 30px 6px color-mix(in srgb, var(--color-db-400) 55%, transparent);
+}
+.tq-school .tq-medallion::after {
+  content: none;
+}
+
+/* ช่องตัวละคร: กระจกขาวบนจอใหญ่ */
+@media (min-width: 1024px) {
+  .tq-school .tq-fighter {
+    border: 2px solid white;
+    border-radius: 1.25rem;
+    background: linear-gradient(180deg, color-mix(in srgb, white 88%, transparent), color-mix(in srgb, var(--color-db-100) 80%, transparent));
+    box-shadow:
+      0 0 0 2px var(--color-db-300),
+      0 18px 36px -18px color-mix(in srgb, var(--color-db-700) 60%, transparent);
+  }
+}
+
+/* ฐานยืน: วงแสงหมุน */
+.tq-school .tq-pad::before,
+.tq-school .tq-pad::after {
+  content: "";
+  position: absolute;
+  /* จุดศูนย์กลางอยู่ที่เท้าตัวละคร (ราว 90% ของกรอบภาพ) จึงหมุนอยู่กับที่ */
+  top: 44%;
+  left: 4%;
+  width: 92%;
+  height: 92%;
+  border-radius: 9999px;
+  transform: rotateX(72deg);
+}
+.tq-school .tq-pad::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-db-300) 85%, transparent), transparent 68%);
+}
+.tq-school .tq-pad::after {
+  border: 4px dashed var(--color-db-500);
+  animation: tq-ring 18s linear infinite;
+}
+@keyframes tq-ring {
+  to {
+    transform: rotateX(72deg) rotate(1turn);
+  }
+}
+.tq-school .tq-float {
+  z-index: 1;
+  animation: tq-float 3.2s ease-in-out infinite;
+}
+.tq-school .tq-fighter--db .tq-float {
+  animation-delay: -1.6s;
+}
+@keyframes tq-float {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+/* แผงกรอกรหัสแบบ HUD: มุมเล็งสีฟ้าสี่มุม */
+.tq-school .tq-card {
+  position: relative;
+  border: 2px solid var(--color-db-200);
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, white 94%, transparent);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, white 70%, transparent),
+    0 0 44px color-mix(in srgb, var(--color-db-400) 45%, transparent),
+    0 26px 50px -24px color-mix(in srgb, var(--color-school-navy) 55%, transparent);
+}
+.tq-school .tq-card::before,
+.tq-school .tq-card::after {
+  content: "";
+  position: absolute;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 5px solid var(--color-action);
+  pointer-events: none;
+}
+.tq-school .tq-card::before {
+  top: -10px;
+  left: -10px;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 1.25rem;
+}
+.tq-school .tq-card::after {
+  right: -10px;
+  bottom: -10px;
+  border-left: 0;
+  border-top: 0;
+  border-bottom-right-radius: 1.25rem;
+}
+.tq-school .tq-card h1 {
+  font-weight: 500;
+}
+.tq-school .tq-card :focus-visible {
+  outline-color: var(--color-action);
+}
+
+.tq-school .tq-code {
+  border: 3px solid var(--color-db-300);
+  border-radius: 0.875rem;
+  background: var(--color-db-50);
+  box-shadow: inset 0 4px 10px color-mix(in srgb, var(--color-db-700) 18%, transparent);
+}
+.tq-school .tq-code:focus {
+  border-color: var(--color-action);
+  box-shadow:
+    inset 0 4px 10px color-mix(in srgb, var(--color-db-700) 14%, transparent),
+    0 0 0 5px color-mix(in srgb, var(--color-db-400) 40%, transparent);
+}
+
+/* ปุ่มหลัก: ฟ้านูน กดแล้วยุบ */
+.tq-school .bg-action {
+  border: 2px solid var(--color-db-300);
+  border-radius: 0.875rem;
+  background: linear-gradient(180deg, var(--color-db-600), var(--color-action));
+  font-weight: 500;
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, white 40%, transparent),
+    0 6px 0 var(--color-brand-700),
+    0 14px 24px -8px color-mix(in srgb, var(--color-action) 70%, transparent);
+}
+.tq-school .bg-action:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.tq-school .bg-action:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--color-brand-700);
+}
+
+.tq-school .tq-alt {
+  border: 2px solid var(--color-db-200);
+  border-radius: 0.75rem;
+  color: var(--color-school-navy);
+}
+.tq-school .tq-alt:hover,
+.tq-school .tq-alt:active {
+  border-color: var(--color-action);
+  background: var(--color-db-50);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tq-school .tq-pad::after,
+  .tq-school .tq-float {
+    animation: none;
+  }
+}
+
+/* ===== ธีมเกมขาวฟ้าของทุกหน้า (ต่อจากหน้าล็อกอิน) ===== */
+.tq-card,
+.tq-raised {
+  border: 2px solid var(--color-db-200);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, white 65%, transparent),
+    0 14px 30px -20px color-mix(in srgb, var(--color-db-700) 60%, transparent);
+}
+.dark :is(.tq-card, .tq-raised) {
+  border-color: var(--color-dq-700);
+  box-shadow: 0 0 24px -10px color-mix(in srgb, var(--color-db-400) 50%, transparent);
+}
+/* ปุ่มกดได้ (ไม่รวมแถบความคืบหน้าที่ใช้ bg-action) มีขอบล่างนูน กดแล้วยุบ */
+:is(button, a).bg-action {
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, white 35%, transparent),
+    0 4px 0 var(--color-brand-700),
+    0 12px 20px -10px color-mix(in srgb, var(--color-action) 70%, transparent);
+}
+:is(button, a).bg-action:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-brand-700);
+}
+:is(button, a).bg-action:disabled {
+  box-shadow: none;
+}
+.tq-gold-line {
+  background: linear-gradient(90deg, transparent, var(--color-db-400) 20%, var(--color-db-300) 50%, var(--color-db-400) 80%, transparent);
+  height: 2px;
+}
+.tq-grid-floor {
+  position: absolute;
+  inset: auto -30% 0;
+  height: 42vh;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--color-db-400) 40%, transparent) 0 1px, transparent 1px 72px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--color-db-400) 40%, transparent) 0 1px, transparent 1px 48px);
+  transform: perspective(420px) rotateX(58deg);
+  transform-origin: bottom;
+  mask-image: linear-gradient(0deg, black 30%, transparent);
+}
+.dark .tq-grid-floor {
+  opacity: 0.45;
+}
+.tq-backdrop--faint .tq-grid-floor {
+  display: none;
+}
+
+/* ===== มิติ: การ์ดมีความหนา มีแสงขอบบน และยกตัวเมื่อกดได้ ===== */
+:is(.tq-card, .tq-raised, .rounded-3xl.bg-white) {
+  box-shadow:
+    inset 0 2px 0 white,
+    0 0 0 1px var(--color-db-200),
+    0 5px 0 var(--color-db-200),
+    0 18px 30px -16px color-mix(in srgb, var(--color-db-700) 55%, transparent);
+}
+.dark :is(.tq-card, .tq-raised, .rounded-3xl.bg-white) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 10%, transparent),
+    0 0 0 1px var(--color-dq-700),
+    0 5px 0 var(--color-dq-950),
+    0 18px 30px -16px black;
+}
+:is(a, button):is(.tq-card, .tq-raised, .rounded-3xl.bg-white) {
+  transition: translate 0.18s var(--ease-press);
+}
+:is(a, button):is(.tq-card, .tq-raised, .rounded-3xl.bg-white):hover {
+  translate: 0 -4px;
+}
+:is(a, button):is(.tq-card, .tq-raised, .rounded-3xl.bg-white):active {
+  translate: 0 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(a, button):is(.tq-card, .tq-raised, .rounded-3xl.bg-white) {
+    transition: none;
+    translate: none;
+  }
+}
+
+/* ===== ไอคอนชุดเดียวกันทั้งเว็บ: ลงหลายสีแบบไอคอนเมนู · อีโมจิเป็นชุดสีเดียวกันทุกเครื่อง (Noto Color Emoji) · ไอคอนเส้นเป็นหัวตัดเหลี่ยมเข้ากับฟอนต์ ===== */
+.lucide {
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: var(--color-db-200);
+  filter: drop-shadow(0 1.5px 0 color-mix(in srgb, currentColor 30%, transparent));
+}
+/* ลูกศร เครื่องหมายถูก กากบาท: ไม่ลงสีพื้น */
+.lucide:is([class*="arrow"], [class*="chevron"], [class*="check"], [class*="rotate"], [class*="loader"], .lucide-x) {
+  fill: none;
+}
+.tq-game-icon {
+  filter: drop-shadow(0 1.5px 0 color-mix(in srgb, currentColor 30%, transparent));
+}
+nav a:hover .tq-game-icon,
+nav a[aria-current="page"] .tq-game-icon {
+  scale: 1.18;
+  transition: scale 0.18s var(--ease-press);
+}
+
+/* ===== ตัวหนังสือแบบเกม: หัวข้อหนา มีขอบขาวและเงานูน ===== */
+:is(h1, h2) {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+h1 {
+  text-shadow: 0 2px 0 white;
+}
+.dark h1 {
+  text-shadow: 0 3px 0 var(--color-dq-950), 0 0 18px color-mix(in srgb, var(--color-db-400) 60%, transparent);
+}
+/* หัวข้อบนพื้นน้ำเงิน (ตัวอักษรขาว) ใช้เงาเข้ม ไม่ใช้ขอบขาว */
+h1:is(.text-white, :where(.text-white, .bg-action, .bg-db-600, .from-db-600, .from-action) *) {
+  text-shadow: 0 3px 0 rgb(8 30 80 / 0.45);
+}
+:is(button, a).bg-action {
+  font-weight: 500;
+  text-shadow: 0 2px 0 var(--color-brand-700);
+}
+
+:is(h3, b, strong, th) {
+  font-weight: 500;
+}
+
+/* ไอคอนเมนูแบบเกมต้องใหญ่พอให้เห็นรายละเอียด */
+header nav .tq-game-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+[data-bottom-nav] .tq-game-icon {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+/* สีพื้นของไอคอนตามความหมาย: ของรางวัล/กุญแจ = ทอง · ผิดพลาด/ลบ = แดง · ที่เหลือ = ฟ้า */
+.lucide:is([class*="lock"], [class*="star"], [class*="trophy"], [class*="key"], [class*="lightbulb"], [class*="bell"], [class*="flag"], [class*="medal"], [class*="sparkles"], [class*="play"], [class*="timer"], [class*="clock"]) {
+  fill: var(--color-gold-300);
+}
+.lucide:is([class*="alert"], [class*="trash"], [class*="target"]) {
+  fill: var(--color-coral-200);
+}
+/* บนปุ่มน้ำเงิน/พื้นเข้ม เส้นเป็นสีขาว: ไม่ลงพื้น ให้อ่านรูปออก */
+:is(.bg-action, .bg-db-600, .bg-dq-600, .dq-stage, .dark) .lucide {
+  fill: color-mix(in srgb, currentColor 18%, transparent);
+}
+.lucide:is([class*="arrow"], [class*="chevron"], [class*="check"], [class*="rotate"], [class*="loader"], .lucide-x) {
+  fill: none;
+}
+
+/* ===== ฉากวิวัฒนาการ: หน้าเลือกตัวละครแบบเกม ===== */
+.tq-journey {
+  animation: tq-journey-in 0.42s var(--ease-out-expo);
+}
+@keyframes tq-journey-in {
+  from { opacity: 0; transform: scale(0.88); }
+}
+.tq-journey-plate,
+.tq-journey-chip,
+.tq-journey-btn {
+  background: color-mix(in srgb, white 92%, transparent);
+  border: 2px solid var(--color-db-400);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--color-school-navy) 40%, transparent);
+}
+.tq-journey-plate { border-radius: 1.25rem; }
+.tq-journey-chip { border-radius: 999px; padding: 0.25rem 0.75rem; }
+.tq-journey-btn { border-radius: 1rem; }
+.tq-journey-btn:hover:not(:disabled) { background: white; }
+.tq-journey-btn:active:not(:disabled) { translate: 0 3px; box-shadow: 0 1px 0 var(--color-school-navy); }
+.tq-journey-pad {
+  position: absolute;
+  left: 50%;
+  bottom: 11%;
+  width: min(72%, 26rem);
+  aspect-ratio: 4 / 1;
+  translate: -50% 0;
+  border-radius: 50%;
+  border: 4px solid var(--color-gold-300);
+  background: radial-gradient(color-mix(in srgb, white 75%, transparent), color-mix(in srgb, var(--color-db-400) 45%, transparent) 70%);
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--color-school-navy) 45%, transparent), 0 0 40px var(--color-gold-300);
+}
+.tq-journey-bar {
+  height: 1rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-db-100);
+  border: 2px solid var(--color-school-navy);
+}
+.tq-journey-bar > div {
+  height: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--color-db-400), var(--color-gold-400));
+}
+.tq-level {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 2px solid var(--color-db-200);
+  background: white;
+  box-shadow: 0 4px 0 var(--color-db-200);
+  transition: translate 0.18s var(--ease-press);
+}
+.tq-level--done { border-color: var(--color-db-400); box-shadow: 0 4px 0 var(--color-db-400); }
+.tq-level:hover { translate: 0 -3px; }
+.tq-level:active { translate: 0 2px; }
+.tq-level[aria-pressed="true"] {
+  border-color: var(--color-gold-400);
+  background: color-mix(in srgb, var(--color-gold-300) 30%, white);
+  box-shadow: 0 4px 0 var(--color-gold-500), 0 0 18px var(--color-gold-300);
+}
+.tq-level-mark { position: absolute; top: 0.35rem; right: 0.4rem; }
+@media (prefers-reduced-motion: reduce) {
+  .tq-journey { animation: none; }
+  .tq-level { transition: none; }
+}
+/* มือถือ: ป้ายด้านล่างมีสองแถว ยกแท่นขึ้นไม่ให้บังเท้าตัวละคร */
+@media (width < 64rem) {
+  .tq-journey-pad { bottom: 20%; }
 }

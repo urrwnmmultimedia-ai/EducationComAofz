@@ -3,12 +3,11 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/app/AuthContext'
 import { Button } from '@/components/Button'
 import { FullPageMessage } from '@/components/FullPageMessage'
-import { ArrowLeft, ArrowRight, GraduationCap } from 'lucide-react'
-import { COURSES } from '@/app/brand'
-import { Avatar, Non } from '@/components/characters/Characters'
-import { NongData } from '@/components/illustrations/NongData'
-import { Backdrop, BrandLockup, CourseChip } from '@/components/shell/Shell'
+import { Avatar } from '@/components/characters/Characters'
+import { BackIcon, PlayIcon, TeacherIcon } from '@/components/illustrations/SubjectEmblem'
+import { Backdrop } from '@/components/shell/Shell'
 import { markLoginCelebration } from '@/components/evolution/EvolutionCelebration'
+import { CharacterStage } from './CharacterStage'
 import { homePathFor, photoPathFor, registerLogin, type Identity } from './authApi'
 import { checkCodeFormat, loginErrorMessage, sanitizeStudentInput, type CodeMode } from './code'
 import { useStudentCodeLength } from './useStudentCodeLength'
@@ -73,19 +72,19 @@ export function LoginPage() {
       navigate(destFor(confirming), { replace: true })
     }
     return (
-      <main className="grid min-h-dvh place-items-center px-4 py-10">
+      <main className="tq-school grid min-h-dvh place-items-center px-4 py-10">
         <Backdrop variant="hero" />
-        <section className="tq-card w-full max-w-md p-6 text-center shadow-raise sm:p-8">
+        <section className="tq-card tq-arrive w-full max-w-md p-6 text-center shadow-raise sm:p-8">
           <h1 className="text-2xl text-ink">ใช่ฉันไหม?</h1>
           <Avatar name={st.avatar} className="mx-auto mt-4 size-24 rounded-full bg-surface p-1" />
           <p className="mt-3 text-xl font-semibold text-ink">
             {st.prefix}
             {st.first_name} {st.last_name}
-            {st.nickname && <span className="text-slate-500"> ({st.nickname})</span>}
+            {st.nickname && <span className="text-ink-2"> ({st.nickname})</span>}
           </p>
-          <p className="text-slate-600">
+          <p className="text-ink-2">
             {st.classroom_name ?? 'ยังไม่ระบุห้อง'}
-            {st.number != null && ` · เลขที่ ${st.number}`}
+            {st.number != null && ` เลขที่ ${st.number}`}
           </p>
           <div className="mt-6 flex flex-col gap-3">
             <Button className="w-full text-lg" disabled={cancelling} loading={entering} loadingText="กำลังเข้าเรียน…" onClick={() => void enter()}>
@@ -135,10 +134,10 @@ export function LoginPage() {
   const isStudent = mode === 'student'
 
   return (
-    <main className="relative min-h-dvh overflow-hidden">
+    <main className="tq-school relative min-h-dvh overflow-hidden">
       <Backdrop variant="hero" />
-      <div className="mx-auto grid min-h-dvh max-w-6xl items-center gap-10 px-4 py-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-12">
-        <BrandStory />
+      <div className="mx-auto grid min-h-dvh max-w-6xl items-center content-center gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-12 lg:py-8">
+        <CharacterStage />
 
         <section className="tq-card relative mx-auto w-full max-w-md p-6 sm:p-8 lg:shadow-raise">
           <h1 className="text-[1.75rem] leading-tight text-ink sm:text-3xl">{isStudent ? 'เข้าห้องเรียน' : 'เข้าสู่ระบบสำหรับครู'}</h1>
@@ -166,20 +165,20 @@ export function LoginPage() {
               }}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? 'code-error' : undefined}
-              className={`min-h-16 w-full rounded-2xl border-2 bg-surface/60 px-4 py-3 text-center text-[1.75rem] font-semibold tabular-nums text-ink outline-none transition placeholder:text-slate-300 focus:bg-white ${
+              className={`tq-code min-h-16 w-full rounded-2xl border-2 bg-surface/60 px-4 py-3 text-center text-[1.75rem] font-semibold tabular-nums text-ink outline-none transition placeholder:text-brand-300 focus:bg-white ${
                 isStudent ? 'tracking-[0.45em]' : 'tracking-wide'
               } ${error ? 'border-coral-400' : 'border-line focus:border-action'}`}
             />
 
             {error && (
-              <p id="code-error" role="alert" className="rounded-2xl bg-rose-50 px-4 py-2.5 text-center text-sm text-rose-800 ring-1 ring-rose-200">
+              <p id="code-error" role="alert" className="rounded-2xl bg-coral-50 px-4 py-2.5 text-center text-sm text-coral-800 ring-1 ring-coral-200">
                 {error}
               </p>
             )}
 
             <Button type="submit" loading={submitting} loadingText="กำลังตรวจสอบ…" className="w-full text-lg">
               {isStudent ? 'เข้าเรียน' : 'เข้าสู่หน้าครู'}
-              <ArrowRight className="size-5" aria-hidden />
+              <PlayIcon className="size-5" />
             </Button>
           </form>
 
@@ -187,15 +186,15 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => switchMode(isStudent ? 'admin' : 'student')}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-ink-2 hover:bg-surface hover:text-ink"
+              className="tq-alt inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold"
             >
               {isStudent ? (
                 <>
-                  <GraduationCap className="size-4" aria-hidden /> สำหรับครู
+                  <TeacherIcon className="size-5" /> สำหรับครู
                 </>
               ) : (
                 <>
-                  <ArrowLeft className="size-4" aria-hidden /> กลับไปหน้านักเรียน
+                  <BackIcon className="size-4" /> กลับไปหน้านักเรียน
                 </>
               )}
             </button>
@@ -203,32 +202,5 @@ export function LoginPage() {
         </section>
       </div>
     </main>
-  )
-}
-
-// ฝั่งซ้าย: ตราโรงเรียน + TechQuest + สองวิชาซ้อนกันเป็นชั้น ๆ (มาสคอตยื่นออกนอกการ์ด)
-function BrandStory() {
-  return (
-    <div className="mx-auto w-full max-w-md lg:max-w-none">
-      <BrandLockup />
-
-      <div className="mt-14 hidden grid-cols-2 gap-5 lg:grid">
-        <article className="relative -rotate-2 rounded-[1.75rem] bg-m3-500 p-5 pr-16 text-white shadow-raise">
-          <p className="text-xl font-semibold leading-snug">{COURSES.m3.subject}</p>
-          <p className="mt-4 text-sm text-m3-100">ม.3 · 3 หน่วย · 20 คาบ</p>
-          <Non className="absolute -right-4 -top-10 size-24 drop-shadow-lg" />
-        </article>
-        <article className="relative mt-6 rotate-2 rounded-[1.75rem] bg-db-600 p-5 pr-16 text-white shadow-raise">
-          <p className="text-xl font-semibold leading-snug">{COURSES.db.subject}</p>
-          <p className="mt-4 text-sm text-white">ม.5 · 7 หน่วย · 20 คาบ</p>
-          <NongData mood="cheer" className="absolute -right-4 -top-11 size-24 drop-shadow-lg" />
-        </article>
-      </div>
-
-      <div className="mt-5 flex flex-wrap gap-2 lg:hidden">
-        <CourseChip course="m3" />
-        <CourseChip course="db" />
-      </div>
-    </div>
   )
 }

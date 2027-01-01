@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Eye, LogOut, Menu, X } from 'lucide-react'
 import { BRAND, type CourseKey } from '@/app/brand'
 import { useAuth } from '@/app/AuthContext'
+import { PageStage } from '@/components/shell/PageStage'
 import { Backdrop, CrestMedallion, type NavItem } from './Shell'
 import { TeacherInbox } from './TeacherInbox'
 
@@ -107,7 +108,9 @@ export function AdminShell({ course, nav, previewTo, title }: { course: CourseKe
       </aside>
       {/* หน้าครูใช้ความกว้างเต็มจอ (px ไม่ใช่ rem เพราะรากฟอนต์เปลี่ยนตามจอ) ตารางจะได้พอดีไม่ต้องเลื่อน */}
       <main className="mx-auto w-full min-w-0 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 md:px-8 md:pb-20 md:pt-8">
-        <Outlet />
+        <PageStage calm>
+          <Outlet />
+        </PageStage>
       </main>
       <TeacherInbox course={course} />
 

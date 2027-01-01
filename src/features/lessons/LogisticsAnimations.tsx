@@ -493,13 +493,13 @@ function Barcode({ d13 }: { d13: string }) {
   return (
     <svg viewBox="-9 0 113 60" className="mx-auto h-28 w-full max-w-sm rounded-xl bg-white" role="img" aria-label={`บาร์โค้ด ${d13}`}>
       {bits.split('').map((b, i) => (b === '1' ? <rect key={i} x={i} y={4} width={1} height={guard(i) ? 46 : 40} fill="#0f172a" /> : null))}
-      <text x={-4} y={54} fontSize={7} fontFamily="monospace" fill="#0f172a">
+      <text x={-4} y={54} fontSize={7} fill="#0f172a">
         {d13[0]}
       </text>
-      <text x={24} y={54} fontSize={7} fontFamily="monospace" fill="#0f172a" textAnchor="middle" letterSpacing={1.2}>
+      <text x={24} y={54} fontSize={7} fill="#0f172a" textAnchor="middle" letterSpacing={1.2}>
         {d13.slice(1, 7)}
       </text>
-      <text x={71} y={54} fontSize={7} fontFamily="monospace" fill="#0f172a" textAnchor="middle" letterSpacing={1.2}>
+      <text x={71} y={54} fontSize={7} fill="#0f172a" textAnchor="middle" letterSpacing={1.2}>
         {d13.slice(7)}
       </text>
     </svg>

@@ -1,7 +1,8 @@
+import type { ComponentType } from 'react'
+import { CoinIcon } from '@/components/illustrations/GameIcons'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
-import type { LucideIcon } from 'lucide-react'
-import { ArrowLeft, Lock, Sparkles } from 'lucide-react'
+import { ArrowLeft, Lock } from 'lucide-react'
 import { BRAND, COURSES, type CourseKey } from '@/app/brand'
 
 // โครงหน้าที่ใช้ร่วมกันทั้ง ม.3 และ DB Quest: แถบแบรนด์ด้านบน + แถบเมนูนิ้วโป้งด้านล่าง
@@ -9,7 +10,7 @@ import { BRAND, COURSES, type CourseKey } from '@/app/brand'
 export interface NavItem {
   to: string
   label: string
-  icon: LucideIcon
+  icon: ComponentType<{ className?: string; strokeWidth?: number | string }>
   end?: boolean
   // เมนูที่ยังไม่เปิดใช้: แสดงจาง มีกุญแจ กดไม่ได้
   locked?: boolean
@@ -24,8 +25,7 @@ const COURSE_TONE: Record<CourseKey, string> = {
 
 export function CourseChip({ course, className = '' }: { course: CourseKey; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${COURSE_TONE[course]} ${className}`}>
-      <span className={`size-1.5 rounded-full ${course === 'm3' ? 'bg-m3-500' : 'bg-db-500'}`} aria-hidden />
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${COURSE_TONE[course]} ${className}`}>
       {COURSES[course].name}
     </span>
   )
@@ -43,14 +43,14 @@ export function CrestMedallion({ className = 'size-11', alt = `ตรา ${BRAND
 // ชุดโลโก้เต็ม: เหรียญตรา + TechQuest + ขีดทอง + ชื่อโรงเรียน (หน้าล็อกอิน)
 export function BrandLockup({ className = '' }: { className?: string }) {
   return (
-    <div className={`flex items-center gap-4 ${className}`}>
+    <div className={`tq-lockup flex items-center gap-4 ${className}`}>
       <CrestMedallion className="size-[4.5rem] lg:size-[5.5rem]" />
       <div className="leading-none">
-        <p className="text-[2rem] font-bold tracking-[-0.03em] text-ink [text-shadow:0_1px_0_rgb(255_255_255/0.9),0_8px_18px_rgb(20_45_100/0.16)] lg:text-[2.6rem]">
+        <p className="font-display text-[2rem] font-bold text-ink lg:text-[2.6rem]">
           {BRAND.name}
         </p>
-        <span className="mt-2.5 block h-1 w-10 rounded-full bg-gold-400 shadow-[0_3px_8px_-2px_rgb(217_165_20/0.7)]" aria-hidden />
-        <p className="mt-2.5 text-sm font-semibold tracking-[0.18em] text-ink-2">{BRAND.school.short}</p>
+        <span className="mt-2.5 block h-1 w-10 rounded-full bg-school-gold" aria-hidden />
+        <p className="mt-2.5 text-sm font-semibold text-ink-2">{BRAND.school.short}</p>
       </div>
     </div>
   )
@@ -77,7 +77,7 @@ export function BrandMark({ course, to, compact = false }: { course?: CourseKey;
 export function XpPill({ xp }: { xp: number }) {
   return (
     <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-b from-gold-300 to-gold-400 px-3 py-1 text-sm font-bold min-[420px]:inline-flex text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),inset_0_-1px_0_rgb(140_100_0/0.25),0_4px_10px_-4px_rgb(180_130_0/0.6)] ring-1 ring-gold-500/50">
-      <Sparkles className="size-4 text-gold-600" aria-hidden />
+      <CoinIcon className="size-5" />
       {xp.toLocaleString('th-TH')} XP
     </span>
   )
@@ -129,7 +129,7 @@ export function TopNav({ items }: { items: NavItem[] }) {
               }`
             }
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon className="size-5" aria-hidden />
             {label}
           </NavLink>
         ),
@@ -168,7 +168,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
                 end={end}
                 className={({ isActive }) =>
                   `tq-press flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] text-[0.7rem] font-semibold ${
-                    isActive ? 'bg-action text-white shadow-action' : 'text-ink-2 dark:text-dq-300'
+                    isActive ? 'bg-db-100 text-school-navy ring-2 ring-db-400 dark:bg-dq-800 dark:text-white' : 'text-ink-2 dark:text-dq-300'
                   }`
                 }
               >
@@ -198,5 +198,9 @@ export function BackToAdmin({ to }: { to: string }) {
 // ฉากหลังรูปโรงเรียน: hero = ล็อกอิน · band = หน้าหลักนักเรียน · soft = หน้าเรียน · faint = หน้าครู
 export type BackdropVariant = 'hero' | 'band' | 'soft' | 'faint'
 export function Backdrop({ variant }: { variant: BackdropVariant }) {
-  return <div className={`tq-backdrop tq-backdrop--${variant}`} aria-hidden />
+  return (
+    <div className={`tq-backdrop tq-backdrop--${variant}`} aria-hidden>
+      <div className="tq-grid-floor" />
+    </div>
+  )
 }

@@ -1,19 +1,21 @@
 import { PhotoReminder } from '@/components/avatar/PhotoReminder'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
-import { BookOpen, House, LogOut, Trophy, UserRound } from 'lucide-react'
+import { LogOut } from 'lucide-react'
+import { HomeIcon, MapIcon, TrophyIcon, HeroIcon } from '@/components/illustrations/GameIcons'
 import { useAuth } from '@/app/AuthContext'
 import { Avatar } from '@/components/characters/Characters'
 import { Button } from '@/components/Button'
+import { PageStage } from '@/components/shell/PageStage'
 import { Backdrop, BottomNav, BrandMark, BackToAdmin, TopBar, TopNav, type NavItem } from '@/components/shell/Shell'
 import { useViewer } from './viewer'
 
 // คะแนนรวมอยู่ในหน้า "ฉัน" แล้ว · เกมเล่นจากในคาบเรียน
 const NAV: NavItem[] = [
-  { to: '/home', label: 'หน้าหลัก', icon: House },
-  { to: '/lessons', label: 'บทเรียน', icon: BookOpen },
-  { to: '/leaderboard', label: 'อันดับ', icon: Trophy },
-  { to: '/profile', label: 'ฉัน · คะแนน', icon: UserRound },
+  { to: '/home', label: 'หน้าหลัก', icon: HomeIcon },
+  { to: '/lessons', label: 'บทเรียน', icon: MapIcon },
+  { to: '/leaderboard', label: 'อันดับ', icon: TrophyIcon },
+  { to: '/profile', label: 'ฉัน · คะแนน', icon: HeroIcon },
 ]
 
 export function StudentLayout() {
@@ -55,8 +57,10 @@ export function StudentLayout() {
       </TopBar>
 
       <main className="mx-auto max-w-[110rem] px-3 lg:px-8 py-5 sm:px-4 sm:py-6">
-        <PhotoReminder />
-        <Outlet />
+        <PageStage>
+          <PhotoReminder />
+          <Outlet />
+        </PageStage>
       </main>
 
       <BottomNav items={NAV} />
